@@ -25,7 +25,7 @@ side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="playeranimator"
-mandatory=false
+mandatory=true
 versionRange="[1.0.2,2)"
 ordering="AFTER"
 side="CLIENT"
