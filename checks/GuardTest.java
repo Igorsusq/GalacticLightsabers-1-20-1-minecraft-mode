@@ -19,7 +19,11 @@ public class GuardTest {
         assert GuardRules.pushStrength(4,.80)==0;
         assert GuardRules.pushStrength(4,.83)>0;
         assert GuardRules.pushStrength(4,-1)==0;
-        assert GuardRules.reducedDamage(10)==3.5F;
+        assert GuardRules.reducedDamage(10,25)==0;
+        assert GuardRules.reducedDamage(10,0)==8;
+        assert GuardRules.success(1,.90F);
+        assert GuardRules.success(0,.299F) && !GuardRules.success(0,.30F);
+        assert GuardRules.recover(0,true)==0 && GuardRules.recover(0,false)==4 && GuardRules.recover(99,false)==100;
         System.out.println("Guard sector, 4-tick window, 20-tick cooldown and blocked damage OK");
     }
 }

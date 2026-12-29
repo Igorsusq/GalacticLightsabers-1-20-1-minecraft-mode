@@ -46,13 +46,32 @@ public final class SaberGuard {
     public static boolean facing(LivingEntity a, LivingEntity b) {
         return GuardRules.inFront(a.getYRot(), b.getX()-a.getX(), b.getZ()-a.getZ());
     }
+    private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
+    private static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
+    private static void set(LivingEntity e,int value){
+        if(value==energy(e))return;
+        ENERGY.put(e,value);
+        if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
+    }
+    private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-25));}
+    @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
+        var e=event.getEntity();
+        if(e.level().isClientSide || !ENERGY.containsKey(e))return;
+        set(e,GuardRules.recover(energy(e),raised(e)));
+    }
+    @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event){
+        if(event.getEntity() instanceof ServerPlayer p)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(p,energy(p));
+    }
     static boolean lightningImpact(LivingEntity defender) {
         long tick=defender.level().getGameTime();
-        boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender));
+        boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
+                && GuardRules.success(energy(defender),defender.getRandom().nextFloat());
         if(perfect)LAST_PARRY.put(defender,tick);
+        spend(defender);
         feedback(defender,perfect,true);
         return perfect;
     }
+    static float residual(LivingEntity defender,float amount){return GuardRules.reducedDamage(amount,energy(defender));}
     private static LivingEntity threat(LivingEntity defender, DamageSource source) {
         if (defender.level().isClientSide || !armed(defender) || defender.isInvulnerableTo(source)) return null;
         if (!(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
@@ -76,7 +95,8 @@ public final class SaberGuard {
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
         if (raised(defender)) {
-            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender))) return;
+            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !GuardRules.success(energy(defender),defender.getRandom().nextFloat())) return;
+            spend(defender);
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
             if (defender instanceof ServerPlayer player) SaberStrikes.parry(player);
@@ -115,8 +135,15 @@ public final class SaberGuard {
         var defender = event.getEntity();
         if (event.getAmount() <= 0 || !raised(defender)) return;
         LivingEntity attacker = threat(defender, event.getSource());
-        if (attacker == null) return;
-        event.setAmount(GuardRules.reducedDamage(event.getAmount()));
+        if(attacker==null){
+            if(event.getSource().getDirectEntity() instanceof AbstractArrow arrow && !defender.level().isClientSide
+                    && energy(defender)==0 && GuardRules.inFront(defender.getYRot(),-arrow.getDeltaMovement().x,-arrow.getDeltaMovement().z))
+                event.setAmount(residual(defender,event.getAmount()));
+            return;
+        }
+        float amount=residual(defender,event.getAmount());
+        spend(defender);
+        if(amount==0)event.setCanceled(true);else event.setAmount(amount);
         feedback(defender, false, !armed(attacker));
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -143,6 +170,7 @@ public final class SaberGuard {
                 || arrow.getOwner()==defender) return;
         var v = arrow.getDeltaMovement();
         if (v.lengthSqr()<.01 || !GuardRules.inFront(defender.getYRot(), -v.x, -v.z)) return;
+        if(energy(defender)==0 && !GuardRules.success(0,defender.getRandom().nextFloat()))return;
         // A fresh flight resets vanilla's leftOwner and piercing state. This avoids
         // skipping a full tick of collisions, hitting the defender or cloning pickups.
         if (!(arrow.getType().create(level) instanceof AbstractArrow reflected)) return;
@@ -158,6 +186,7 @@ public final class SaberGuard {
         var aim = defender.getLookAngle();
         reflected.shoot(aim.x, aim.y, aim.z, (float)Math.min(3.2,v.length()), 0);
         if (!level.addFreshEntity(reflected)) return;
+        spend(defender);
         event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
         feedback(defender, true, true);
     }

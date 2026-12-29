@@ -58,9 +58,9 @@ final class SaberAnimations {
         }
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
             float power=oldCast+partial*(cast-oldCast);
-            if(power>0 && name.equals(left?"rightArm":"leftArm")){
-                float sign=left?-1:1;
-                float pulse=pushing?0:(float)Math.sin((age+partial)*1.8);
+            if(power>0 && (name.equals(left?"rightArm":"leftArm") || (!pushing && name.equals(left?"leftArm":"rightArm")))){
+                float sign=name.equals("rightArm")?-1:1;
+                float pulse=pushing?0:(float)Math.sin((age+partial)*1.8+sign);
                 if(type==TransformType.ROTATION){
                     var extended=new Vec3f((float)Math.toRadians(-92+pitchNow+2*pulse+(pushing?45*(1-power):0)),sign*(pushing?.32F-.24F*power:.08F),sign*(-.12F+.06F*pulse));
                     return base.scale(1-power).add(extended.scale(power));

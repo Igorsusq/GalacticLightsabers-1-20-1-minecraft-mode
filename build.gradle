@@ -199,3 +199,15 @@ processResources.doLast {
     paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
     paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
 }
+
+processResources {
+    inputs.file('force-arc.b64')
+    doLast {
+        def assets = new File(destinationDir,'assets/galacticlightsabers')
+        new File(assets,'sounds/force_arc.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-arc.b64').text)
+        def fileJson = new File(assets,'sounds.json')
+        def entries = new groovy.json.JsonSlurper().parse(fileJson)
+        entries['force_arc']=[sounds:['galacticlightsabers:force_arc']]
+        fileJson.text = groovy.json.JsonOutput.toJson(entries)
+    }
+}

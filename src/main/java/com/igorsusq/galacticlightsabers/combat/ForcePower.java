@@ -84,7 +84,7 @@ public final class ForcePower {
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || !casting(p))return;
         int age=(int)(p.level().getGameTime()-active.get(p));
-        if(!allowed(p)||age>=64){stop(p);return;}
+        if(!allowed(p)||age>=244){stop(p);return;}
         if(side(p)==1){
             if(age>=8){stop(p);return;}
             if(age%2==0)ModNetwork.arc(p,p.position(),age,1);
@@ -103,13 +103,14 @@ public final class ForcePower {
         if(age>=4 && hit!=null && hit.getEntity() instanceof LivingEntity target && hostile(p,target)){
             if(SaberGuard.raised(target) && SaberGuard.facing(target,p)){
                 end=target.getEyePosition().add(target.getLookAngle().scale(.68)).add(0,-.24,0);
+                float residual=SaberGuard.residual(target,3F);
                 if(pulse && SaberGuard.lightningImpact(target)){
                     reflected=true;
                     p.hurt(level.damageSources().indirectMagic(target,target),3F);
-                }
+                }else if(pulse && residual>0)target.hurt(level.damageSources().indirectMagic(p,p),residual);
             }else if(pulse)target.hurt(level.damageSources().indirectMagic(p,p),3F);
         }
         ModNetwork.arc(p,end,age,reflected?2:0);
-        if(pulse)level.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.TRIDENT_RETURN,SoundSource.PLAYERS,.45F,1.8F);
+
     }
 }

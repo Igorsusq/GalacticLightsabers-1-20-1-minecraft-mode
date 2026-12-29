@@ -20,8 +20,12 @@ final class GuardRules {
         return 1.65-.1*distance;
     }
 
-    static float reducedDamage(float damage) {
-        return damage * 0.35F;
+    static int recover(int energy,boolean raised){
+        return raised?energy:Math.min(100,energy+4);
+    }
+    static boolean success(int energy,float roll){return energy>0 || roll<.30F;}
+    static float reducedDamage(float damage,int energy) {
+        return energy>0?0:damage*.8F;
     }
 }
 

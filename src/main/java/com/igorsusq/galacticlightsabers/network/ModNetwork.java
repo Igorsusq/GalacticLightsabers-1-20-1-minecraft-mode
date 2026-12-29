@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="8";
+    private static final String PROTOCOL="9";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -56,6 +56,9 @@ public final class ModNetwork {
                 .consumerMainThread((p,c)->{
                     com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks,p.mode);
                 }).add();
+        CHANNEL.messageBuilder(Energy.class,9,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Energy(b.readUnsignedByte()))
+                .consumerMainThread((p,c)->{com.igorsusq.galacticlightsabers.client.ForceClient.energy=p.value;}).add();
         CHANNEL.messageBuilder(Side.class,8,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Side(b.readByte()))
                 .consumerMainThread((p,c)->{
@@ -69,6 +72,8 @@ public final class ModNetwork {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks,mode));
     }
     public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
+    private record Energy(int value){}
+    public static void energy(ServerPlayer p,int value){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Energy(value));}
     private record Side(int value) {}
     private record Request(int target) {}
     private record Strike(int entity,int form,int cut) {}
