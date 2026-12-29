@@ -13,7 +13,14 @@ public class GuardTest {
         for(int t=0;t<10;t++) assert GuardRules.canParry(t,50,null)==(t<4);
         assert !GuardRules.canParry(1,69,50L);
         assert GuardRules.canParry(0,70,50L);
+        assert GuardRules.pushStrength(1,1)>GuardRules.pushStrength(8,1);
+        assert GuardRules.pushStrength(8,1)>0;
+        assert GuardRules.pushStrength(8.01,1)==0;
+        assert GuardRules.pushStrength(4,.80)==0;
+        assert GuardRules.pushStrength(4,.83)>0;
+        assert GuardRules.pushStrength(4,-1)==0;
         assert GuardRules.reducedDamage(10)==3.5F;
         System.out.println("Guard sector, 4-tick window, 20-tick cooldown and blocked damage OK");
     }
 }
+

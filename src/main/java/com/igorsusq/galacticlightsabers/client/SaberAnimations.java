@@ -24,9 +24,11 @@ final class SaberAnimations {
     static final class Layer implements IAnimation {
         private boolean left;
         private float cast,oldCast;
+        private boolean pushing;
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
             oldCast=cast;
+            if(ForceClient.active(player))pushing=ForceClient.pushing(player);
             float target=ForceClient.charge(player);
             cast+=Math.max(-.25F,Math.min(.33F,target-cast));
             boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
@@ -58,9 +60,9 @@ final class SaberAnimations {
             float power=oldCast+partial*(cast-oldCast);
             if(power>0 && name.equals(left?"rightArm":"leftArm")){
                 float sign=left?-1:1;
-                float pulse=(float)Math.sin((age+partial)*1.8);
+                float pulse=pushing?0:(float)Math.sin((age+partial)*1.8);
                 if(type==TransformType.ROTATION){
-                    var extended=new Vec3f((float)Math.toRadians(-92+pitchNow+2*pulse),sign*.08F,sign*(-.12F+.06F*pulse));
+                    var extended=new Vec3f((float)Math.toRadians(-92+pitchNow+2*pulse+(pushing?45*(1-power):0)),sign*(pushing?.32F-.24F*power:.08F),sign*(-.12F+.06F*pulse));
                     return base.scale(1-power).add(extended.scale(power));
                 }
                 if(type==TransformType.POSITION)return base;

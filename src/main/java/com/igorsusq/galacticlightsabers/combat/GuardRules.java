@@ -15,7 +15,13 @@ final class GuardRules {
                 && (lastSuccess == null || tick < lastSuccess || tick - lastSuccess >= 20);
     }
 
+    static double pushStrength(double distance, double alignment) {
+        if (distance<=0 || distance>8 || alignment<Math.cos(Math.toRadians(35))) return 0;
+        return 1.65-.1*distance;
+    }
+
     static float reducedDamage(float damage) {
         return damage * 0.35F;
     }
 }
+

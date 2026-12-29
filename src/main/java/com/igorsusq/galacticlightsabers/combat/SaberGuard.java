@@ -46,6 +46,13 @@ public final class SaberGuard {
     public static boolean facing(LivingEntity a, LivingEntity b) {
         return GuardRules.inFront(a.getYRot(), b.getX()-a.getX(), b.getZ()-a.getZ());
     }
+    static boolean lightningImpact(LivingEntity defender) {
+        long tick=defender.level().getGameTime();
+        boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender));
+        if(perfect)LAST_PARRY.put(defender,tick);
+        feedback(defender,perfect,true);
+        return perfect;
+    }
     private static LivingEntity threat(LivingEntity defender, DamageSource source) {
         if (defender.level().isClientSide || !armed(defender) || defender.isInvulnerableTo(source)) return null;
         if (!(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)

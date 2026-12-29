@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="7";
+    private static final String PROTOCOL="8";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -51,10 +51,10 @@ public final class ModNetwork {
                     if(player!=null) com.igorsusq.galacticlightsabers.combat.ForcePower.input(player,p.action);
                 }).add();
         CHANNEL.messageBuilder(Arc.class,7,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeInt(p.id).writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeInt(p.ticks))
-                .decoder(b->new Arc(b.readInt(),b.readDouble(),b.readDouble(),b.readDouble(),b.readInt()))
+                .encoder((p,b)->b.writeInt(p.id).writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeInt(p.ticks).writeByte(p.mode))
+                .decoder(b->new Arc(b.readInt(),b.readDouble(),b.readDouble(),b.readDouble(),b.readInt(),b.readByte()))
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks);
+                    com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks,p.mode);
                 }).add();
         CHANNEL.messageBuilder(Side.class,8,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Side(b.readByte()))
@@ -64,9 +64,9 @@ public final class ModNetwork {
     }
     public static void force(int action){CHANNEL.sendToServer(new Command(action));}
     private record Command(int action) {}
-    private record Arc(int id,double x,double y,double z,int ticks) {}
-    public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks){
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks));
+    private record Arc(int id,double x,double y,double z,int ticks,int mode) {}
+    public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks,mode));
     }
     public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
     private record Side(int value) {}
