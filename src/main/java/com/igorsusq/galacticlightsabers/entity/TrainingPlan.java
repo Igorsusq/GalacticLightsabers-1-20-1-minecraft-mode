@@ -6,12 +6,20 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 final class TrainingPlan {
     enum Action { WAIT, APPROACH, SIDESTEP, RETREAT, GUARD, WINDUP, HIT }
     private boolean lastMoveGuard;
+    private int counterUntil;
     private int recoverUntil, nextMove = 12, impact = -1, guardUntil, cut, attacks;
     private final CombatForm form;
     TrainingPlan() { this(CombatForm.SHII_CHO); }
     TrainingPlan(CombatForm form) { this.form = form; }
     int cut() { return cut; }
+    void parry(int tick) {
+        if (impact >= 0 || tick >= guardUntil) return;
+        guardUntil = Math.min(guardUntil,tick+3);
+        nextMove = Math.max(recoverUntil,tick+4);
+        counterUntil = tick+20;
+    }
     void stagger(int tick) {
+        counterUntil = 0;
         impact = -1;
         guardUntil = 0;
         recoverUntil = 0;
@@ -28,7 +36,7 @@ final class TrainingPlan {
         if (t < guardUntil) return Action.GUARD;
         if (!visible || distance > 2.85 && !incomingArrow) return Action.APPROACH;
         if (t < nextMove && !incomingArrow) return distance < 1.55 ? Action.RETREAT : Action.SIDESTEP;
-        // A forced guard after two attacks prevents a permanent attack loop.
+        // A forced guard between bursts prevents a permanent attack loop.
         if (incomingArrow || attacks >= form.burst() || !lastMoveGuard && !blocking && charging && chance < form.guardChance()) {
             lastMoveGuard = true;
             guardUntil = t + (incomingArrow ? 12 : form.guardTicks());
@@ -37,7 +45,8 @@ final class TrainingPlan {
             return Action.GUARD;
         }
         if (distance < 1.25) return Action.RETREAT;
-        cut = cut % CombatForm.CUTS + 1;
+        cut = t < counterUntil ? CombatForm.riposte(cut) : cut % CombatForm.CUTS + 1;
+        counterUntil = 0;
         lastMoveGuard = false;
         attacks++;
         impact = t + form.impact(cut);

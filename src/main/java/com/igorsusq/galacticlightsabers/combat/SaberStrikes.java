@@ -43,6 +43,10 @@ public final class SaberStrikes {
         return box.contains(eye) || box.clip(eye,eye.add(p.getLookAngle().scale(p.isCreative()? 5 : 3))).isPresent();
     }
 
+    static void parry(ServerPlayer player) {
+        states.computeIfAbsent(player, ignored -> new State()).clock.parry(player.level().getGameTime());
+    }
+
     public static void interrupt(ServerPlayer p) {
         State s = states.get(p);
         if (s == null || s.weapon == null) return;

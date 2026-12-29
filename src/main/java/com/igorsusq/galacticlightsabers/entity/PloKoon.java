@@ -61,14 +61,15 @@ public final class PloKoon extends PathfinderMob {
         entityData.define(STRIKE, 0);
         entityData.define(FORM, CombatForm.SHII_CHO.ordinal());
     }
-    /** Low three bits encode cut 1..6 or 0 for cancellation; upper bits identify a new event. */
+    /** Low four bits encode cut 1..12 or 0 for cancellation; upper bits identify a new event. */
     public int attackEvent() { return entityData.get(STRIKE); }
-    public int strike() { return attackEvent() & 3; }
+    public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
     private void signalCut(int cut) {
-        entityData.set(STRIKE, ((attackEvent() + 8) & ~7) | cut);
+        entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
     public boolean trainingWith(Player player) { return student == player; }
+    public void parry() { if (plan != null) plan.parry(elapsed); }
     public void stagger() { if (plan != null) { plan.stagger(elapsed); signalCut(0); } stopUsingItem(); }
     private static void message(Player player, String key) {
         player.displayClientMessage(Component.translatable("training.galacticlightsabers."+key), true);

@@ -72,6 +72,8 @@ public final class SaberGuard {
             if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender))) return;
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
+            if (defender instanceof ServerPlayer player) SaberStrikes.parry(player);
+            if (defender instanceof PloKoon trainer) trainer.parry();
             recoil(attacker, defender, .52);
             feedback(defender, true, true);
             return;
@@ -92,7 +94,14 @@ public final class SaberGuard {
         recoil(defender, attacker, .28);
         com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(attacker, true);
         com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, true);
-        feedback(defender, true, true);
+        // One impact between the two combatants instead of a burst on a single shoulder.
+        var centre = defender.getEyePosition().lerp(attacker.getEyePosition(),.5).add(0,-.33,0);
+        var level = (ServerLevel)defender.level();
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,centre.x,centre.y,centre.z,18,.09,.13,.09,.12);
+        level.sendParticles(ParticleTypes.CRIT,centre.x,centre.y,centre.z,7,.04,.04,.04,.22);
+        LightsaberItem saber = (LightsaberItem)defender.getMainHandItem().getItem();
+        level.playSound(null,centre.x,centre.y,centre.z,saber.sounds().hit().get(),SoundSource.PLAYERS,
+                .68F,.96F+level.random.nextFloat()*.22F);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void block(LivingHurtEvent event) {

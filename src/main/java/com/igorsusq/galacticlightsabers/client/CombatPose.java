@@ -4,10 +4,11 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 
 /** Continuous shared pose for first person, PlayerAnimator and humanoid NPCs. */
 final class CombatPose {
-    static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = 7;
+    static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = CombatForm.CUTS + 1;
     private static final int RESET_AFTER = 24;
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut;
     private boolean blocking;
+    private float oldFree, free;
     private float oldGuard, guard, oldGrip, grip, oldRecoil, recoil, pendingImpact;
     private int carryAge = 2;
     private Arc carry = Arc.REST;
@@ -17,18 +18,21 @@ final class CombatPose {
     void setForm(CombatForm next) { form = next == null ? CombatForm.SHII_CHO : next; }
     void guardImpact(boolean parry) { pendingImpact = Math.max(pendingImpact, parry ? 1F : .55F); }
 
-    record Arc(float side, float lift, float reach, float wrist, float overhead) {
+    record Arc(float side, float lift, float reach, float wrist, float overhead, float focus, float stroke) {
+        Arc(float side, float lift, float reach, float wrist, float overhead) {
+            this(side,lift,reach,wrist,overhead,0,0);
+        }
         static final Arc REST = new Arc(0,0,0,0,0);
         Arc plus(Arc other, float weight) {
             return new Arc(side + other.side * weight, lift + other.lift * weight,
                     reach + other.reach * weight, wrist + other.wrist * weight,
-                    overhead + other.overhead * weight);
+                    overhead + other.overhead * weight, focus + other.focus * weight, stroke + other.stroke * weight);
         }
     }
 
     void tick(boolean raised, int swing) { tick(raised, swing, true, 0); }
 
-    /** forcedCut 1..6 = server attack event, -1 = cancel, 0 = ordinary swing sampling. */
+    /** forcedCut 1..12 = server attack event, -1 = cancel, 0 = ordinary swing sampling. */
     void tick(boolean raised, int swing, boolean freeHand, int forcedCut) {
         boolean cancel = forcedCut < 0;
         boolean start = !raised && !cancel && (forcedCut > 0 ||
@@ -39,6 +43,8 @@ final class CombatPose {
             carryAge = 0;
         } else if (carryAge < 2) carryAge++;
 
+        oldFree = free;
+        free = approach(free, freeHand, 1F/3);
         oldGrip = grip;
         grip = approach(grip, freeHand && !form.oneHanded(), 1F/3);
         oldGuard = guard;
@@ -77,6 +83,7 @@ final class CombatPose {
     int clip() { return blocking ? BLOCK : (sinceSwing < attackForm.duration(cut) ? cut : IDLE); }
     static int duration(int clip) { return CombatForm.SHII_CHO.duration(clip); }
     float guard(float partial) { return smooth(oldGuard + partial * (guard - oldGuard)); }
+    float supportWeight(float partial) { return smooth(oldFree + partial * (free - oldFree)); }
     float grip(float partial) { return smooth(oldGrip + partial * (grip - oldGrip)); }
     float recoil(float partial) { return oldRecoil + smooth(partial)*(recoil-oldRecoil); }
     Stance stance(float partial) { return before.toward(stance, smooth(partial)); }
@@ -92,11 +99,6 @@ final class CombatPose {
                 .plus(carry, 1-smooth(t/.20F));
     }
 
-    private static float shoulder(float pitch) {
-        double reach = Math.max(5.5, 10 * Math.abs(Math.sin(Math.toRadians(pitch))));
-        return (float)Math.toDegrees(Math.asin(4.55/reach));
-    }
-
     record Angles(float pitch, float yaw, float roll) {
         Angles toward(Angles b, float t) {
             return new Angles(pitch+(b.pitch-pitch)*t, yaw+(b.yaw-yaw)*t, roll+(b.roll-roll)*t);
@@ -108,19 +110,12 @@ final class CombatPose {
             return new Stance(arm.toward(b.arm,t), blade.toward(b.blade,t), torso+(b.torso-torso)*t);
         }
     }
-    record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean) {}
+    record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean,
+                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis) {}
     Frame frame(float partial, float age) {
-        Arc a = arc(partial);
-        Stance s = stance(partial);
-        float g = guard(partial), h = grip(partial), r = recoil(partial);
-        float breath = (float)Math.sin(age*Math.PI/21) * (1-a.reach);
-        float pitch = -55 -13*h -12*g -19*a.reach -42*a.lift + s.arm.pitch + 1.75F*breath + 9*r;
-        float turn = a.side*(38-19*h) - 5*g + s.arm.yaw;
-        float yaw = -8 + h*(8-shoulder(pitch)) + turn;
-        var main = new Angles(pitch, yaw, (1-h)*(7+9*a.side)+s.arm.roll);
-        var support = new Angles(pitch+9, shoulder(pitch+9)+turn, 0);
-        var blade = new Angles(-6*g + 37*a.overhead -17*a.reach + s.blade.pitch + 13*r,
-                s.blade.yaw + 8*r, 9*h + 30*g -55*a.wrist + s.blade.roll - 19*r);
-        return new Frame(main, support, blade, h, a.side*18 + s.torso + 6*a.overhead, 12*a.reach - 5*a.lift);
+        return frame(partial,age,0,0);
+    }
+    Frame frame(float partial, float age, float yaw, float pitch) {
+        return SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch);
     }
 }

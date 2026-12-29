@@ -16,7 +16,7 @@ public class TrainingTest {
             seen.add(a);
             if(a==WINDUP) {
                 start=tick;
-                assert plan.cut()==(attacks++%6)+1;
+                assert plan.cut()==(attacks++%12)+1;
             }
             if(a==HIT) {
                 assert tick-start==(plan.cut()%3==0?3:2);
@@ -35,7 +35,7 @@ public class TrainingTest {
         assert plan.decide(2,6,true,false,false,true,.2F)==GUARD;
         assert plan.decide(15,2,true,true,false,false,.2F)==SIDESTEP;
         assert plan.decide(16,2,true,true,false,false,.2F)==WINDUP;
-        System.out.println("Trainer: 6 strikes, guard, movement, missed hits and stagger OK");
+        System.out.println("Trainer: 12 strikes, guard, movement, missed hits and stagger OK");
     }
 }
 

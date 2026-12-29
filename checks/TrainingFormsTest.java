@@ -8,7 +8,7 @@ public class TrainingFormsTest {
         for(var form:CombatForm.values()) {
             var clock=new com.igorsusq.galacticlightsabers.combat.StrikeClock();
             int start=0;
-            for(int cut=1;cut<=6;cut++) {
+            for(int cut=1;cut<=12;cut++) {
                 assert clock.begin(start,form)==cut;
                 for(int i=0;i<form.duration(cut);i++) {
                     assert clock.begin(start+i,form)==0;
@@ -22,6 +22,22 @@ public class TrainingFormsTest {
             assert !clock.consume(start+form.impact(1));
             assert clock.begin(start+form.duration(1)-1,form)==0;
             assert clock.begin(start+form.duration(1),form)==1;
+            clock=new com.igorsusq.galacticlightsabers.combat.StrikeClock();
+            for(int i=0;i<5;i++) assert clock.begin(30*i,form)==1+3*(i%4);
+            clock.parry(121);
+            assert clock.begin(121,form)==0;
+            assert clock.begin(132,form)==8;
+            assert clock.begin(144,form)==9;
+            clock.parry(145);
+            assert clock.begin(165,form)==10;
+            var counter=new TrainingPlan(form);
+            assert counter.decide(100,2,true,true,false,false,.01F)==GUARD;
+            counter.parry(101);
+            assert counter.decide(102,2,true,true,false,false,.01F)==GUARD;
+            assert counter.decide(105,2,true,true,false,false,.01F)==WINDUP;
+            assert counter.cut()==7;
+            for(int j=1;j<=form.impact(7);j++)
+                assert counter.decide(105+j,2,true,true,false,false,.01F)==(j==form.impact(7)?HIT:WAIT);
             var recovery=new TrainingPlan(form);
             assert recovery.decide(100,2,true,false,false,false,.99F)==WINDUP;
             for(int i=1;i<form.duration(1);i++)

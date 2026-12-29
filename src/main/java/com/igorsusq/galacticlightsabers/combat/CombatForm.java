@@ -12,7 +12,9 @@ public enum CombatForm {
     JUYO("VII", "Джуйо", "Агрессивные быстрые связки.", 7, 3, 12, 5, .24F, 3, false),
     VAAPAD("VII", "Ваапад", "Контролируемая агрессия и непрерывные связки.", 8, 3, 13, 6, .38F, 3, false);
 
-    public static final int CUTS = 6;
+    public static final int CUTS = 12;
+    /** Pick the opposite line after a parry. */
+    public static int riposte(int previous) { return previous%2==0 ? 7 : 8; }
     public static final String TAG = "GalacticLightsabersCombatForm";
     private final String roman, title, description;
     private final int duration, impact, interval, guardTicks, burst;
@@ -29,8 +31,8 @@ public enum CombatForm {
     public String roman() { return roman; }
     public String title() { return title; }
     public String description() { return description; }
-    public int duration(int cut) { return duration - 2 + (cut == 4 || cut == 3 || cut == 6 ? 1 : 0); }
-    public int impact(int cut) { return impact - 1 + (cut == 3 || cut == 6 ? 1 : 0); }
+    public int duration(int cut) { return duration - 2 + (cut == 4 || cut == 7 || cut == 10 || (cut > 0 && cut%3 == 0) ? 1 : 0); }
+    public int impact(int cut) { return impact - 1 + (cut > 0 && cut%3 == 0 ? 1 : 0); }
     public int interval() { return interval; }
     public int guardTicks() { return guardTicks; }
     public float guardChance() { return guardChance; }

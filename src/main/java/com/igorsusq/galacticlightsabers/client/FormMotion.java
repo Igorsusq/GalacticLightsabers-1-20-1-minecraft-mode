@@ -3,7 +3,7 @@ package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import static com.igorsusq.galacticlightsabers.client.CombatPose.*;
 
-/** Original pose offsets and six hand-authored procedural attack paths per form. */
+/** Original pose offsets and twelve hand-authored procedural attack paths per form. */
 final class FormMotion {
     private FormMotion() {}
 
@@ -40,8 +40,19 @@ final class FormMotion {
     }
 
     static Arc attack(CombatForm form, int cut, float t, float contact) {
-        // Windup peaks before server contact; the follow-through peaks just after it.
+        // Centre each cut on its server tick without slowing the sweep through the target.
         float span = Math.min(.18F, contact*.52F);
+        float focus = envelope(t, contact-span, contact, contact+span);
+        Arc a = path(form,cut,t,contact,span);
+        float stroke = smooth(t/(contact-span))*smooth((1-t)/(1-contact-span));
+        if (focus == 0) return new Arc(a.side(),a.lift(),a.reach(),a.wrist(),a.overhead(),0,stroke);
+        Arc mid = path(form,cut,contact,contact,span);
+        return new Arc(a.side()-mid.side()*focus, a.lift()-mid.lift()*focus, a.reach(),
+                a.wrist()-mid.wrist()*focus, a.overhead()-mid.overhead()*focus, focus, stroke);
+    }
+
+    private static Arc path(CombatForm form, int cut, float t, float contact, float span) {
+        // Windup peaks before server contact; the follow-through peaks just after it.
         float w = envelope(t, 0, contact-span, contact+span);
         float f = envelope(t, contact-span, contact+span, 1);
         float v = envelope(t, 0, contact, 1);
@@ -49,6 +60,7 @@ final class FormMotion {
         if (form == CombatForm.ATARU || form == CombatForm.VAAPAD)
             e += .52F * envelope(t, contact+span, contact+span+(1-contact-span)*.52F, 1);
         float q = envelope(t, 0, contact*.33F, contact*.78F);
+        if (cut >= 7) return finish(form,cut,t,contact,w,f,v,q);
         if (cut >= 4) return secondPhrase(form, cut, t, contact, w, f, v, q);
         return switch(form) {
             case SHII_CHO -> switch(cut) {
@@ -151,6 +163,49 @@ final class FormMotion {
                 case 5 -> new Arc(-1.42F*a,.86F*w+.54F*f,.95F*v,-1.36F*a-1.08F*r,.68F*a);
                 default -> new Arc(1.32F*a-.62F*q,1.17F*w-.64F*f,1.06F*snap,1.25F*a+.94F*r,1.08F*a);
             };
+        };
+    }
+
+    // Two more three-beat phrases. Width, high line, point extension, rotation
+    // and feint are independent so the styles keep their own silhouettes.
+    private record Style(float width, float high, float drive, float roll, float feint) {}
+    private static final Style CLASSIC = new Style(1.27F,.85F,.92F,.76F,.32F);
+    private static final Style DUEL = new Style(.53F,.43F,1.15F,.62F,.88F);
+    private static final Style SHELL = new Style(.61F,.58F,.72F,.86F,.36F);
+    private static final Style WHEEL = new Style(1.42F,1.24F,1.04F,1.32F,.74F);
+    private static final Style DEFLECT = new Style(1.08F,.84F,.88F,-1.06F,.58F);
+    private static final Style POWER = new Style(.96F,1.46F,1.13F,.65F,.20F);
+    private static final Style FLOW = new Style(.82F,.78F,.95F,.8F,.65F);
+    private static final Style RUSH = new Style(1.47F,1.06F,1.12F,1.08F,.46F);
+    private static final Style REVERSE = new Style(1.32F,1.12F,1.04F,-1.25F,.96F);
+
+    private static Arc finish(CombatForm form, int cut, float t, float contact,
+                              float w, float f, float v, float q) {
+        Style s = switch(form) {
+            case SHII_CHO -> CLASSIC;
+            case MAKASHI -> DUEL;
+            case SORESU -> SHELL;
+            case ATARU -> WHEEL;
+            case SHIEN -> DEFLECT;
+            case DJEM_SO -> POWER;
+            case NIMAN -> FLOW;
+            case JUYO -> RUSH;
+            case VAAPAD -> REVERSE;
+        };
+        float a=w-f, x=s.width*a, h=s.high*a, twist=s.roll*a;
+        float bait=q*s.feint;
+        float close=envelope(t,contact+.12F,contact+.60F*(1-contact),1);
+        float lunge=envelope(t,contact*.48F,contact,contact+.8F*(1-contact))*s.drive;
+        float reach=s.drive*v;
+        return switch(cut) {
+            // Inside riposte, outside riposte, rising point through centre.
+            case 7 -> new Arc(x-.76F*bait,-.58F*h+.33F*close,lunge,twist-.68F*close,-.45F*h);
+            case 8 -> new Arc(-x+.52F*bait,.54F*h+.5F*close,reach,-twist+.82F*close,.42F*h);
+            case 9 -> new Arc(.32F*x-.87F*bait,-.78F*h+.25F*bait,lunge,.65F*twist-.52F*close,-.81F*h);
+            // High reverse sweep, low draw cut, closing diagonal and wrist recovery.
+            case 10 -> new Arc(-1.06F*x,.72F*s.high*(w+f)-.6F*bait,reach,-.84F*twist-.68F*close,.56F*a);
+            case 11 -> new Arc(.94F*x-.72F*bait,-.46F*s.high*(w+f)+.68F*bait,lunge,1.1F*twist+.72F*close,-.32F*a);
+            default -> new Arc(-.64F*x+.94F*bait,1.06F*h+.48F*close,reach,-.92F*twist+.82F*close,.94F*h);
         };
     }
 }

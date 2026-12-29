@@ -151,16 +151,17 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
             'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
-            'checks/ComboTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
+            'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
             'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
     classpath = files()
     destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.ComboTest', 'client.FormsTest', 'combat.GuardTest',
+['client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
