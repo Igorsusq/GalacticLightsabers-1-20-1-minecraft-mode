@@ -4,13 +4,13 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.SwordItem;
 
-/** First-pass lightsaber item. Blade state is synchronized by the server packet. */
+/** Lightsaber item with a server-synchronized active state and client-side blade animation progress. */
 public class LightsaberItem extends SwordItem {
     public static final String ACTIVE_TAG = "LightsaberActive";
+    public static final String BLADE_PROGRESS_TAG = "BladeProgress";
 
     public enum Color { BLUE, GREEN, RED, PURPLE }
     private final Color color;
@@ -24,6 +24,10 @@ public class LightsaberItem extends SwordItem {
     public Color getColor() { return color; }
     public static boolean isActive(ItemStack stack) { return stack.getOrCreateTag().getBoolean(ACTIVE_TAG); }
     public static void setActive(ItemStack stack, boolean active) { stack.getOrCreateTag().putBoolean(ACTIVE_TAG, active); }
+    public static float getBladeProgress(ItemStack stack) { return stack.getOrCreateTag().getFloat(BLADE_PROGRESS_TAG); }
+    public static void setBladeProgress(ItemStack stack, float progress) {
+        stack.getOrCreateTag().putFloat(BLADE_PROGRESS_TAG, Math.max(0.0F, Math.min(1.0F, progress)));
+    }
 
     public SoundEvent getIgniteSound() {
         return color == Color.RED ? SoundEvents.WITHER_SPAWN : SoundEvents.BEACON_ACTIVATE;
