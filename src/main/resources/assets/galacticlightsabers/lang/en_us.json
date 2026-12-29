@@ -5,5 +5,10 @@
   "item.galacticlightsabers.red_lightsaber": "Red Lightsaber",
   "item.galacticlightsabers.purple_lightsaber": "Purple Lightsaber",
   "key.galacticlightsabers.toggle": "Toggle Lightsaber",
-  "key.categories.galacticlightsabers": "Galactic Lightsabers"
+  "key.categories.galacticlightsabers": "Galactic Lightsabers",
+  "subtitles.galacticlightsabers.hum": "Lightsaber hums",
+  "subtitles.galacticlightsabers.ignite": "Lightsaber ignites",
+  "subtitles.galacticlightsabers.retract": "Lightsaber retracts",
+  "subtitles.galacticlightsabers.swing": "Lightsaber swings",
+  "subtitles.galacticlightsabers.hit": "Lightsaber strikes"
 }

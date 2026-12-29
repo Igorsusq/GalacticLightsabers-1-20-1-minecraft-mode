@@ -5,5 +5,10 @@
   "item.galacticlightsabers.red_lightsaber": "Красный световой меч",
   "item.galacticlightsabers.purple_lightsaber": "Фиолетовый световой меч",
   "key.galacticlightsabers.toggle": "Включить / выключить световой меч",
-  "key.categories.galacticlightsabers": "Galactic Lightsabers"
+  "key.categories.galacticlightsabers": "Galactic Lightsabers",
+  "subtitles.galacticlightsabers.hum": "Световой меч гудит",
+  "subtitles.galacticlightsabers.ignite": "Световой меч включается",
+  "subtitles.galacticlightsabers.retract": "Световой меч выключается",
+  "subtitles.galacticlightsabers.swing": "Взмах светового меча",
+  "subtitles.galacticlightsabers.hit": "Удар светового меча"
 }
