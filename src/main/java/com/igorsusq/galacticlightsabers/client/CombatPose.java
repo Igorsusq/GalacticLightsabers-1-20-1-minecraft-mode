@@ -4,7 +4,7 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 
 /** Continuous shared pose for first person, PlayerAnimator and humanoid NPCs. */
 final class CombatPose {
-    static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = 4;
+    static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = 7;
     private static final int RESET_AFTER = 24;
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut;
     private boolean blocking;
@@ -28,7 +28,7 @@ final class CombatPose {
 
     void tick(boolean raised, int swing) { tick(raised, swing, true, 0); }
 
-    /** forcedCut 1..3 = server attack event, -1 = cancel, 0 = ordinary swing sampling. */
+    /** forcedCut 1..6 = server attack event, -1 = cancel, 0 = ordinary swing sampling. */
     void tick(boolean raised, int swing, boolean freeHand, int forcedCut) {
         boolean cancel = forcedCut < 0;
         boolean start = !raised && !cancel && (forcedCut > 0 ||
@@ -44,7 +44,7 @@ final class CombatPose {
         oldGuard = guard;
         guard = approach(guard, raised, .5F);
         oldRecoil = recoil;
-        recoil = raised ? Math.max(Math.max(0, recoil-.29F), pendingImpact) : Math.max(0, recoil-.5F);
+        recoil = Math.max(pendingImpact, Math.max(0, recoil-(raised ? .29F : .34F)));
         pendingImpact = 0;
         before = stance;
         stance = stance.toward((raised ? FormMotion.guard(form) : FormMotion.ready(form)), .36F);
@@ -55,7 +55,7 @@ final class CombatPose {
         } else {
             if (sinceSwing <= RESET_AFTER) sinceSwing++;
             if (start) {
-                cut = forcedCut > 0 ? forcedCut : (sinceSwing > RESET_AFTER ? OUTWARD : cut % 3 + 1);
+                cut = forcedCut > 0 ? forcedCut : (sinceSwing > RESET_AFTER ? OUTWARD : cut % CombatForm.CUTS + 1);
                 attackForm = form;
                 sinceSwing = 0;
             }

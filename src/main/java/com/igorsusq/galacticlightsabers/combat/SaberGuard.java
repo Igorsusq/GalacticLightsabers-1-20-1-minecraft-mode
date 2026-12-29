@@ -90,6 +90,8 @@ public final class SaberGuard {
         LAST_CLASH.put(attacker, new Clash(defender.getId(), tick));
         recoil(attacker, defender, .28);
         recoil(defender, attacker, .28);
+        com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(attacker, true);
+        com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, true);
         feedback(defender, true, true);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)

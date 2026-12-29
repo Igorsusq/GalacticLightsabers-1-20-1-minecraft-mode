@@ -11,7 +11,7 @@ public class FormsTest {
         for (var form : CombatForm.values()) {
             assert ready.add(FormMotion.ready(form));
             assert guards.add(FormMotion.guard(form));
-            for (int cut=1; cut<=3; cut++) {
+            for (int cut=1; cut<=6; cut++) {
                 float contact = (float)form.impact(cut)/form.duration(cut);
                 assert FormMotion.attack(form,cut,0,contact).equals(CombatPose.Arc.REST)
                         || close(FormMotion.attack(form,cut,0,contact),CombatPose.Arc.REST);
@@ -19,9 +19,9 @@ public class FormsTest {
                 assert FormMotion.attack(form,cut,contact,contact).reach() > .4F;
             }
         }
-        // Every form offers a different trajectory for each of the three strikes.
-        for(int cut=1;cut<=3;cut++) {
-            var paths = new HashSet<String>();
+        // Every form offers a different trajectory for each of the six strikes.
+        var paths = new HashSet<String>();
+        for(int cut=1;cut<=6;cut++) {
             for(var form: CombatForm.values()) {
                 var path = new StringBuilder();
                 for(int i=1;i<12;i++)
@@ -44,13 +44,19 @@ public class FormsTest {
         assert p.recoil(1)==1F;
         for(int i=0;i<5;i++) p.tick(true,-1);
         assert p.recoil(1)==0;
+        p.tick(false,-1);
+        p.guardImpact(true);
+        p.tick(false,-1);
+        assert p.recoil(1)==1F;
+        for(int i=0;i<4;i++) p.tick(false,-1);
+        assert p.recoil(1)==0;
         var rng = new Random(17);
         var forms = CombatForm.values();
         for(int tick=0;tick<20000;tick++){
             var prev=p.frame(1,tick);
             if(rng.nextInt(8)==0) p.setForm(forms[rng.nextInt(forms.length)]);
             if(rng.nextInt(9)==0) p.guardImpact(rng.nextBoolean());
-            int forced=rng.nextInt(6)==0 ? rng.nextInt(5)-1 : 0;
+            int forced=rng.nextInt(6)==0 ? rng.nextInt(8)-1 : 0;
             p.tick(rng.nextInt(5)==0,-1,rng.nextBoolean(),forced);
             var now=p.frame(0,tick);
             check(prev.main(),now.main()); check(prev.blade(),now.blade());
@@ -62,7 +68,7 @@ public class FormsTest {
                     assert Float.isFinite(angle.pitch()+angle.yaw()+angle.roll());
             }
         }
-        System.out.println("9 unique forms, 27 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
+        System.out.println("9 unique forms, 54 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
     }
     static boolean close(CombatPose.Arc a, CombatPose.Arc b) {
         return Math.abs(a.side()-b.side())<.001 && Math.abs(a.lift()-b.lift())<.001

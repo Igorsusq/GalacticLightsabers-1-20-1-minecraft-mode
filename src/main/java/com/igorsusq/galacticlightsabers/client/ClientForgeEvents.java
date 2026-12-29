@@ -59,7 +59,7 @@ public class ClientForgeEvents {
 
         int cut = 0;
         if (state.event != event) {
-            cut = (event & 3) == 0 ? -1 : event & 3;
+            cut = (event & 7) == 0 ? -1 : event & 7;
             state.event = event;
         }
         state.pose.setForm(trainer.combatForm());

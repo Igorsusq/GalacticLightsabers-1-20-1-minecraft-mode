@@ -8,7 +8,7 @@ public class TrainingFormsTest {
         for(var form:CombatForm.values()) {
             var clock=new com.igorsusq.galacticlightsabers.combat.StrikeClock();
             int start=0;
-            for(int cut=1;cut<=3;cut++) {
+            for(int cut=1;cut<=6;cut++) {
                 assert clock.begin(start,form)==cut;
                 for(int i=0;i<form.duration(cut);i++) {
                     assert clock.begin(start+i,form)==0;

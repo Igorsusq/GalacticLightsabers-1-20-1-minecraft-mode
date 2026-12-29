@@ -3,7 +3,7 @@ package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import static com.igorsusq.galacticlightsabers.client.CombatPose.*;
 
-/** Original pose offsets and three hand-authored procedural attack paths per form. */
+/** Original pose offsets and six hand-authored procedural attack paths per form. */
 final class FormMotion {
     private FormMotion() {}
 
@@ -49,6 +49,7 @@ final class FormMotion {
         if (form == CombatForm.ATARU || form == CombatForm.VAAPAD)
             e += .52F * envelope(t, contact+span, contact+span+(1-contact-span)*.52F, 1);
         float q = envelope(t, 0, contact*.33F, contact*.78F);
+        if (cut >= 4) return secondPhrase(form, cut, t, contact, w, f, v, q);
         return switch(form) {
             case SHII_CHO -> switch(cut) {
                 case OUTWARD -> new Arc(1.38F*(w-f), .16F*w-.09F*f, v, e, 0);
@@ -94,6 +95,61 @@ final class FormMotion {
                 case OUTWARD -> new Arc(-1.35F*w+1.15F*f, .7F*w-.34F*f, .92F*v, -1.2F*e, .25F*e);
                 case RETURN -> new Arc(.92F*w-1.45F*f, 1.18F*w-.48F*f, v, 1.15F*e, .48F*e);
                 default -> new Arc(-.8F*w+.9F*f, .42F*w+.62F*f, v, -.9F*e, .9F*e);
+            };
+        };
+    }
+
+    // q loads the opposite shoulder. The wrist rolls back after the only hit.
+    private static Arc secondPhrase(CombatForm form, int cut, float t, float contact,
+                                    float w, float f, float v, float q) {
+        float a = w-f;
+        float r = envelope(t, contact, contact+.58F*(1-contact), 1);
+        float snap = envelope(t, contact*.52F, contact, contact+.7F*(1-contact));
+        return switch (form) {
+            case SHII_CHO -> switch (cut) {
+                case 4 -> new Arc(-1.35F*a,-.58F*w+.85F*f,v,-a+.38F*r,-.32F*a);
+                case 5 -> new Arc(1.48F*a,.35F*q-.5F*f,v,1.15F*a-.44F*r,.2F*q);
+                default -> new Arc(-.64F*a,1.47F*w-.58F*f,v,-.55F*a,1.24F*a);
+            };
+            case MAKASHI -> switch (cut) {
+                case 4 -> new Arc(.56F*q-.24F*a,-.38F*w+.25F*f,snap,.65F*q-.4F*r,0);
+                case 5 -> new Arc(-.76F*a,.44F*w-.18F*f,.78F*v,-.8F*a+.34F*r,.22F*a);
+                default -> new Arc(-.48F*q+.12F*f,.3F*q-.22F*w,1.18F*snap,.64F*r-.34F*q,-.3F*a);
+            };
+            case SORESU -> switch (cut) {
+                case 4 -> new Arc(-.52F*a,.56F*w,.64F*v,-.86F*a-.55F*r,.36F*a);
+                case 5 -> new Arc(.48F*a,-.23F*w+.36F*f,.66F*snap,.64F*a-.42F*r,-.22F*a);
+                default -> new Arc(.32F*q-.26F*a,.68F*w-.3F*f,.8F*v,.85F*q-.5F*r,.55F*a);
+            };
+            case ATARU -> switch (cut) {
+                case 4 -> new Arc(-1.54F*a,.86F*w+.68F*f,v,-1.34F*a-.96F*r,.85F*a);
+                case 5 -> new Arc(1.48F*a,-.76F*w+1.18F*f,v,1.26F*a+.9F*r,-.72F*a);
+                default -> new Arc(1.16F*a-.52F*q,1.55F*w-.64F*f,1.1F*v,1.12F*a+.78F*r,1.22F*a);
+            };
+            case SHIEN -> switch (cut) {
+                case 4 -> new Arc(-1.18F*a,-.46F*w+.72F*f,.86F*v,1.12F*a+.5F*r,-.45F*a);
+                case 5 -> new Arc(.84F*a,.64F*w+.23F*f,.92F*snap,-1.25F*a-.74F*r,.32F*a);
+                default -> new Arc(-.96F*a+.34F*q,1.1F*w-.59F*f,v,1.18F*a+.62F*r,.85F*a);
+            };
+            case DJEM_SO -> switch (cut) {
+                case 4 -> new Arc(-1.26F*a,.68F*w-.45F*f,v,-.95F*a,.46F*a);
+                case 5 -> new Arc(1.04F*a,-.5F*w+.92F*f,v,.78F*a,-.76F*a);
+                default -> new Arc(.52F*a-.45F*q,1.56F*w-.94F*f,1.15F*snap,.28F*a,1.36F*a);
+            };
+            case NIMAN -> switch (cut) {
+                case 4 -> new Arc(.86F*a,-.38F*w+.64F*f,.88F*v,.72F*a+.56F*r,-.35F*a);
+                case 5 -> new Arc(-.54F*q+.12F*f,.48F*q-.2F*w,snap,-.8F*q+.46F*r,.14F*a);
+                default -> new Arc(-.95F*a,.86F*w-.44F*f,.94F*v,-.82F*a-.52F*r,.72F*a);
+            };
+            case JUYO -> switch (cut) {
+                case 4 -> new Arc(-1.48F*a,1.02F*w-.8F*f,v,-1.28F*a-.48F*r,.46F*a);
+                case 5 -> new Arc(1.59F*a,-.6F*w+.86F*f,snap,1.16F*a+.68F*r,-.52F*a);
+                default -> new Arc(-1.18F*a+.48F*q,1.29F*w-.84F*f,1.12F*v,-1.08F*a,1.02F*a);
+            };
+            case VAAPAD -> switch (cut) {
+                case 4 -> new Arc(1.46F*a,-.62F*w+.98F*f,v,1.28F*a+1.17F*r,-.63F*a);
+                case 5 -> new Arc(-1.42F*a,.86F*w+.54F*f,.95F*v,-1.36F*a-1.08F*r,.68F*a);
+                default -> new Arc(1.32F*a-.62F*q,1.17F*w-.64F*f,1.06F*snap,1.25F*a+.94F*r,1.08F*a);
             };
         };
     }

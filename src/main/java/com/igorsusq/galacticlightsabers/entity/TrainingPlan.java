@@ -37,7 +37,7 @@ final class TrainingPlan {
             return Action.GUARD;
         }
         if (distance < 1.25) return Action.RETREAT;
-        cut = cut % 3 + 1;
+        cut = cut % CombatForm.CUTS + 1;
         lastMoveGuard = false;
         attacks++;
         impact = t + form.impact(cut);

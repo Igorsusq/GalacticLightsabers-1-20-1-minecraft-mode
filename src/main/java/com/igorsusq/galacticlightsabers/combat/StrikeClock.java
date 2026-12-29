@@ -7,7 +7,7 @@ public final class StrikeClock {
     private CombatForm last;
     public int begin(long now, CombatForm form) {
         if (now < ready) return 0;
-        cut = last != form || now-previous>24 ? 1 : cut%3+1;
+        cut = last != form || now-previous>24 ? 1 : cut%CombatForm.CUTS+1;
         last=form;
         previous=now;
         contact=now+form.impact(cut);
