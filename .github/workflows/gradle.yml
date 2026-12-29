@@ -34,38 +34,6 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Repair and extract Sith lightsaber assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f sith_lightsaber_assets.zip ]; then
-            echo "::error::sith_lightsaber_assets.zip is missing from repository root"
-            exit 1
-          fi
-
-          echo "Checking ZIP archive..."
-          if unzip -t sith_lightsaber_assets.zip; then
-            ARCHIVE=sith_lightsaber_assets.zip
-          else
-            echo "Trying to repair damaged ZIP using preinstalled zip utility..."
-            if ! command -v zip >/dev/null 2>&1; then
-              echo "::error::zip utility is not available on runner"
-              exit 1
-            fi
-            zip -FF sith_lightsaber_assets.zip --out /tmp/sith_lightsaber_assets_repaired.zip || true
-            if [ ! -s /tmp/sith_lightsaber_assets_repaired.zip ]; then
-              echo "::error::ZIP repair produced no output; upload a fresh ZIP exported from Blockbench assets"
-              exit 1
-            fi
-            unzip -t /tmp/sith_lightsaber_assets_repaired.zip
-            ARCHIVE=/tmp/sith_lightsaber_assets_repaired.zip
-          fi
-
-          mkdir -p src/main/resources
-          unzip -o "$ARCHIVE" -d src/main/resources
-          echo "Extracted resource files:"
-          find src/main/resources -type f -print
-
       - name: Build mod
         run: gradle build
 
