@@ -1,53 +1,82 @@
 package com.igorsusq.galacticlightsabers.network;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
+import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "1";
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(GalacticLightsabers.MOD_ID, "main"),
-            () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
-
-    public static void register() {
-        CHANNEL.messageBuilder(ToggleLightsaberPacket.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(ToggleLightsaberPacket::encode)
-                .decoder(ToggleLightsaberPacket::decode)
-                .consumerMainThread(ToggleLightsaberPacket::handle)
-                .add();
+    private static final String PROTOCOL="2";
+    private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
+    public static void register(){
+        CHANNEL.messageBuilder(ToggleLightsaberPacket.class,0,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ToggleLightsaberPacket::encode).decoder(ToggleLightsaberPacket::decode)
+                .consumerMainThread(ToggleLightsaberPacket::handle).add();
+        CHANNEL.messageBuilder(SetCombatFormPacket.class,1,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SetCombatFormPacket::encode).decoder(SetCombatFormPacket::decode)
+                .consumerMainThread(SetCombatFormPacket::handle).add();
+        CHANNEL.messageBuilder(SyncCombatFormPacket.class,2,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SyncCombatFormPacket::encode).decoder(SyncCombatFormPacket::decode)
+                .consumerMainThread(SyncCombatFormPacket::handle).add();
     }
-
-    public static void sendToggle() { CHANNEL.sendToServer(new ToggleLightsaberPacket()); }
-
-    public static class ToggleLightsaberPacket {
-        public ToggleLightsaberPacket() {}
-        static void encode(ToggleLightsaberPacket packet, FriendlyByteBuf buffer) {}
-        static ToggleLightsaberPacket decode(FriendlyByteBuf buffer) { return new ToggleLightsaberPacket(); }
-        static void handle(ToggleLightsaberPacket packet, Supplier<NetworkEvent.Context> contextSupplier) {
-            NetworkEvent.Context context = contextSupplier.get();
-            ServerPlayer player = context.getSender();
-            if (player == null || !player.isAlive() || player.isSpectator()) return;
-            ItemStack stack = player.getMainHandItem();
-            if (!(stack.getItem() instanceof LightsaberItem saber)) return;
-            boolean active = !LightsaberItem.isActive(stack);
-            if (!active && com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))
-                player.stopUsingItem();
-            LightsaberItem.setActive(stack, active, player.level().getGameTime());
-            player.level().playSound(null, player.blockPosition(),
-                    active ? saber.sounds().ignite().get() : saber.sounds().retract().get(),
-                    net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.0F);
+    public static void sendToggle(){CHANNEL.sendToServer(new ToggleLightsaberPacket());}
+    public static void sendCombatForm(int id){CHANNEL.sendToServer(new SetCombatFormPacket(id));}
+    public static void syncCombatForm(ServerPlayer source,ServerPlayer recipient){
+        int id=CombatForm.safeId(source.getPersistentData().getString(CombatForm.TAG));
+        CHANNEL.send(PacketDistributor.PLAYER.with(()->recipient),new SyncCombatFormPacket(source.getId(),id));
+    }
+    public static class ToggleLightsaberPacket{
+        public ToggleLightsaberPacket(){}
+        static void encode(ToggleLightsaberPacket p,FriendlyByteBuf b){}
+        static ToggleLightsaberPacket decode(FriendlyByteBuf b){return new ToggleLightsaberPacket();}
+        static void handle(ToggleLightsaberPacket p,Supplier<NetworkEvent.Context> c){
+            ServerPlayer player=c.get().getSender();
+            if(player==null||!player.isAlive()||player.isSpectator())return;
+            ItemStack stack=player.getMainHandItem();
+            if(!(stack.getItem() instanceof LightsaberItem saber))return;
+            boolean active=!LightsaberItem.isActive(stack);
+            if(!active&&com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))player.stopUsingItem();
+            LightsaberItem.setActive(stack,active,player.level().getGameTime());
+            player.level().playSound(null,player.blockPosition(),active?saber.sounds().ignite().get():saber.sounds().retract().get(),
+                    net.minecraft.sounds.SoundSource.PLAYERS,.8F,1F);
             player.getInventory().setChanged();
-
         }
     }
-    private ModNetwork() {}
+    public static class SetCombatFormPacket{
+        private final int id;
+        public SetCombatFormPacket(int id){this.id=id;}
+        static void encode(SetCombatFormPacket p,FriendlyByteBuf b){b.writeVarInt(p.id);}
+        static SetCombatFormPacket decode(FriendlyByteBuf b){return new SetCombatFormPacket(b.readVarInt());}
+        static void handle(SetCombatFormPacket p,Supplier<NetworkEvent.Context> c){
+            ServerPlayer player=c.get().getSender();
+            if(player==null||!player.isAlive()||player.isSpectator()||p.id<0||p.id>=CombatForm.values().length)return;
+            player.getPersistentData().putString(CombatForm.TAG,CombatForm.safe(p.id).name());
+            CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->player),
+                    new SyncCombatFormPacket(player.getId(),p.id));
+        }
+    }
+    public static class SyncCombatFormPacket{
+        private final int entity,id;
+        public SyncCombatFormPacket(int entity,int id){this.entity=entity;this.id=id;}
+        static void encode(SyncCombatFormPacket p,FriendlyByteBuf b){b.writeVarInt(p.entity);b.writeVarInt(p.id);}
+        static SyncCombatFormPacket decode(FriendlyByteBuf b){return new SyncCombatFormPacket(b.readVarInt(),b.readVarInt());}
+        static void handle(SyncCombatFormPacket p,Supplier<NetworkEvent.Context> c){
+            if(p.id<0||p.id>=CombatForm.values().length)return;
+            var level=Minecraft.getInstance().level;
+            if(level!=null&&level.getEntity(p.entity)!=null)
+                level.getEntity(p.entity).getPersistentData().putString(CombatForm.TAG,CombatForm.safe(p.id).name());
+        }
+    }
+    private ModNetwork(){}
 }

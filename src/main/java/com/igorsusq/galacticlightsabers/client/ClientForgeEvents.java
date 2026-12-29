@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.InteractionHand;
 import com.igorsusq.galacticlightsabers.combat.SaberGuard;
+import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import java.util.WeakHashMap;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -38,6 +39,7 @@ public class ClientForgeEvents {
         var state = TRAINERS.get(trainer);
         int strike = trainer.strike();
         var pose = state == null ? new CombatPose() : state.pose();
+        pose.setForm(CombatForm.SHII_CHO);
         pose.tick(SaberGuard.raised(trainer), -1, true,
                 state == null || state.strike() == strike ? 0 : strike);
         if (state == null || state.strike() != strike) TRAINERS.put(trainer, new TrainerState(strike, pose));
@@ -65,6 +67,7 @@ public class ClientForgeEvents {
             }
             int swing = player.swinging && player.swingingArm == InteractionHand.MAIN_HAND
                     ? Math.max(0, player.swingTime) : -1;
+            held.pose().setForm(CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)));
             held.pose().tick(guarding, swing, player.getOffhandItem().isEmpty(), 0);
         }
         if (ClientModEvents.animationsEnabled) SaberAnimations.update(player, pose(player));
@@ -86,6 +89,9 @@ public class ClientForgeEvents {
         }
 
         if (minecraft.isPaused()) return;
+        while (ClientModEvents.OPEN_COMBAT_FORMS.consumeClick()) {
+            if (minecraft.screen == null) minecraft.setScreen(new CombatFormScreen(CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG))));
+        }
         while (ClientModEvents.TOGGLE_LIGHTSABER.consumeClick()) {
             if (minecraft.screen == null && minecraft.player.getMainHandItem().getItem() instanceof LightsaberItem)
                 ModNetwork.sendToggle();

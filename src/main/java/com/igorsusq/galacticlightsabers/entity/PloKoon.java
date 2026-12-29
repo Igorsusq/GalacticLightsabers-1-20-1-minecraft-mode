@@ -29,15 +29,15 @@ public final class PloKoon extends PathfinderMob {
             SynchedEntityData.defineId(PloKoon.class, EntityDataSerializers.INT);
     private ServerPlayer student;
     private TrainingPlan plan;
-    private int elapsed;
-    private int lastApproach;
+    private int elapsed, lastApproach, igniteAfter;
+    private boolean ignited;
 
     public PloKoon(EntityType<? extends PloKoon> type, Level level) {
         super(type, level);
         setPersistenceRequired();
         setCustomNameVisible(true);
         var sword = new ItemStack(ModItems.BLUE_LIGHTSABER.get());
-        LightsaberItem.setActive(sword, true, level.getGameTime()-8);
+        LightsaberItem.setActive(sword, false, level.getGameTime());
         setItemSlot(EquipmentSlot.MAINHAND, sword);
         setDropChance(EquipmentSlot.MAINHAND, -1);
     }
@@ -59,12 +59,25 @@ public final class PloKoon extends PathfinderMob {
     }
     public int strike() { return entityData.get(STRIKE); }
     public boolean trainingWith(Player player) { return student == player; }
-    public void stagger() {
-        if (plan != null) plan.stagger(elapsed);
-        stopUsingItem();
-    }
+    public void stagger() { if (plan != null) plan.stagger(elapsed); stopUsingItem(); }
     private static void message(Player player, String key) {
         player.displayClientMessage(Component.translatable("training.galacticlightsabers."+key), true);
+    }
+    private ItemStack saberStack() { return getMainHandItem(); }
+    private void ignite() {
+        if (ignited || !(saberStack().getItem() instanceof LightsaberItem saber)) return;
+        LightsaberItem.setActive(saberStack(), true, level().getGameTime());
+        level().playSound(null, blockPosition(), saber.sounds().ignite().get(), SoundSource.PLAYERS, .8F, 1F);
+        ignited = true;
+    }
+    private void retract() {
+        if (!(saberStack().getItem() instanceof LightsaberItem saber)) { ignited=false; return; }
+        boolean wasActive=LightsaberItem.isActive(saberStack());
+        if (wasActive) {
+            LightsaberItem.setActive(saberStack(), false, level().getGameTime());
+            level().playSound(null, blockPosition(), saber.sounds().retract().get(), SoundSource.PLAYERS, .8F, 1F);
+        }
+        ignited=false;
     }
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty())
@@ -74,74 +87,55 @@ public final class PloKoon extends PathfinderMob {
             else if (student != null) message(player, "busy");
             else if (player.getHealth() <= 4) message(player, "low");
             else {
-                student = server;
-                entityData.set(STRIKE, 0);
-                plan = new TrainingPlan();
-                elapsed = 0;
-                lastApproach = -10;
-                setHealth(getMaxHealth());
-                message(player, "start");
+                student=server; entityData.set(STRIKE,0); plan=new TrainingPlan();
+                elapsed=0; lastApproach=-10; igniteAfter=20+random.nextInt(81); ignited=false;
+                retract();
+                setHealth(getMaxHealth()); message(player,"start");
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
     public void finish() {
-        if (student != null && !student.isRemoved()) message(student, "stop");
-        student = null;
-        plan = null;
-        stopUsingItem();
-        getNavigation().stop();
-        setAggressive(false);
+        if (student != null && !student.isRemoved()) message(student,"stop");
+        retract();
+        student=null; plan=null; stopUsingItem(); getNavigation().stop(); setAggressive(false);
+        igniteAfter=0;
         if (isAlive()) setHealth(getMaxHealth());
     }
     private boolean threatened() {
-        return !level().getEntitiesOfClass(AbstractArrow.class, getBoundingBox().inflate(7), arrow ->
-                arrow.getOwner() == student && arrow.getDeltaMovement().dot(position().subtract(arrow.position())) > .2
-                && hasLineOfSight(arrow)).isEmpty();
+        return !level().getEntitiesOfClass(AbstractArrow.class,getBoundingBox().inflate(7),arrow ->
+                arrow.getOwner()==student && arrow.getDeltaMovement().dot(position().subtract(arrow.position()))>.2
+                        && hasLineOfSight(arrow)).isEmpty();
     }
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
-        if (student == null) return;
-        if (student.isRemoved() || student.level()!=level() || !student.isAlive() || student.isSpectator()
-                || student.getHealth() <= 4 || distanceToSqr(student) >= 256 || ++elapsed > 3600) {
-            finish();
-            return;
-        }
-        getLookControl().setLookAt(student, 35, 35);
-        lookAt(student, 35, 35);
-        setYBodyRot(getYRot());
-        boolean visible = hasLineOfSight(student);
-        var action = plan.decide(elapsed, distanceTo(student), visible, student.getAttackStrengthScale(0) > .84F,
-                SaberGuard.raised(student), elapsed%2 == 0 && threatened(), random.nextFloat());
-        if (action != TrainingPlan.Action.GUARD && isUsingItem()) stopUsingItem();
-        if (action != TrainingPlan.Action.APPROACH) getNavigation().stop();
-        switch (action) {
-            case APPROACH -> {
-                if (elapsed-lastApproach >= 5 || getNavigation().isDone()) {
-                    getNavigation().moveTo(student, 1.08);
-                    lastApproach = elapsed;
+        if(student==null)return;
+        if(student.isRemoved()||student.level()!=level()||!student.isAlive()||student.isSpectator()
+                ||student.getHealth()<=4||distanceToSqr(student)>=256||++elapsed>3600){finish();return;}
+        getLookControl().setLookAt(student,35,35); lookAt(student,35,35); setYBodyRot(getYRot());
+        if(elapsed<igniteAfter)return;
+        if(!ignited)ignite();
+        boolean visible=hasLineOfSight(student);
+        var action=plan.decide(elapsed,distanceTo(student),visible,student.getAttackStrengthScale(0)>.84F,
+                SaberGuard.raised(student),elapsed%2==0&&threatened(),random.nextFloat());
+        if(action!=TrainingPlan.Action.GUARD&&isUsingItem())stopUsingItem();
+        if(action!=TrainingPlan.Action.APPROACH)getNavigation().stop();
+        switch(action){
+            case APPROACH->{if(elapsed-lastApproach>=5||getNavigation().isDone()){getNavigation().moveTo(student,1.08);lastApproach=elapsed;}}
+            case RETREAT->getMoveControl().strafe(-.65F,.25F);
+            case SIDESTEP->getMoveControl().strafe(0,(elapsed/30)%2==0?.42F:-.42F);
+            case GUARD->{if(!isUsingItem())startUsingItem(InteractionHand.MAIN_HAND);}
+            case WINDUP->{entityData.set(STRIKE,plan.cut());swing(InteractionHand.MAIN_HAND);}
+            case HIT->{
+                if(!SaberGuard.facing(this,student))break;
+                var target=student;
+                if(target.hurt(damageSources().mobAttack(this),Math.min(4F,target.getHealth()-2F))){
+                    var saber=(LightsaberItem)ModItems.BLUE_LIGHTSABER.get();
+                    level().playSound(null,target.blockPosition(),saber.sounds().hit().get(),SoundSource.PLAYERS,.48F,1);
+                    if(target.getHealth()<=4&&student!=null)finish();
                 }
             }
-            case RETREAT -> getMoveControl().strafe(-.65F, .25F);
-            case SIDESTEP -> getMoveControl().strafe(0, (elapsed/30)%2==0 ? .42F : -.42F);
-            case GUARD -> {
-                if (!isUsingItem()) startUsingItem(InteractionHand.MAIN_HAND);
-            }
-            case WINDUP -> {
-                entityData.set(STRIKE, plan.cut());
-                swing(InteractionHand.MAIN_HAND);
-            }
-            case HIT -> {
-                if (!SaberGuard.facing(this, student)) break;
-                // Reduced training damage. Use the same vanilla melee source as regular mobs.
-                var target = student;
-                if (target.hurt(damageSources().mobAttack(this), Math.min(4F, target.getHealth()-2F))) {
-                    var saber = (LightsaberItem)ModItems.BLUE_LIGHTSABER.get();
-                    level().playSound(null, target.blockPosition(), saber.sounds().hit().get(), SoundSource.PLAYERS, .48F, 1);
-                    if (target.getHealth() <= 4 && student != null) finish();
-                }
-            }
-            case WAIT -> {}
+            case WAIT->{}
         }
     }
 }

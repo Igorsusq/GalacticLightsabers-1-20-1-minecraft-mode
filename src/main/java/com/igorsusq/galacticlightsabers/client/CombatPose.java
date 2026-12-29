@@ -1,5 +1,7 @@
 package com.igorsusq.galacticlightsabers.client;
 
+import com.igorsusq.galacticlightsabers.combat.CombatForm;
+
 /** Curves are evaluated at render time. No easing stops at the centre of a cut. */
 final class CombatPose {
     static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = 4;
@@ -9,6 +11,8 @@ final class CombatPose {
     private float oldGuard, guard, oldGrip, grip;
     private int carryAge = 2;
     private Arc carry = Arc.REST;
+    private CombatForm form = CombatForm.SHII_CHO;
+    void setForm(CombatForm form) { this.form = form == null ? CombatForm.SHII_CHO : form; }
 
     record Arc(float side, float lift, float reach, float wrist, float overhead) {
         static final Arc REST = new Arc(0,0,0,0,0);
@@ -71,10 +75,27 @@ final class CombatPose {
         float through = envelope(t, 1.65F, 4.25F, 8);
         float wrist = envelope(t, 0, 1.95F, 4.65F) - envelope(t, 1.95F, 4.65F, 8);
         int dir = cut == RETURN ? -1 : 1;
+        float width = switch(form) {
+            case SHII_CHO -> 1.45F;
+            case MAKASHI -> .48F;
+            case SORESU -> .32F;
+            case ATARU -> 1.8F;
+            case SHIEN -> 1.35F;
+            case DJEM_SO -> .85F;
+            case NIMAN -> 1.0F;
+            case JUYO, VAAPAD -> 1.65F;
+        };
+        float lift = switch(form) {
+            case ATARU -> 1.7F;
+            case MAKASHI, SORESU -> .25F;
+            case DJEM_SO -> 1.2F;
+            case JUYO, VAAPAD -> 1.4F;
+            default -> 1.0F;
+        };
         Arc arc = cut == HIGH
-                ? new Arc(.12F * wind, 1.32F*wind - .72F*through, reach, 0, wrist)
-                : new Arc(dir*(wind-through), (dir==1 ? .65F : .36F)*wind
-                        - (dir==1 ? .40F : .12F)*through, reach, dir*wrist, 0);
+                ? new Arc(.12F * wind * width, 1.32F*wind*lift - .72F*through, reach, 0, wrist)
+                : new Arc(dir*(wind-through)*width, ((dir==1 ? .65F : .36F)*wind
+                        - (dir==1 ? .40F : .12F)*through)*lift, reach, dir*wrist, 0);
         return arc.plus(carry, 1-smooth(t/1.65F));
     }
 

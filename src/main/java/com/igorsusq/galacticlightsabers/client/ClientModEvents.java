@@ -17,38 +17,32 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 
-@Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public class ClientModEvents {
     static boolean animationsEnabled;
-    @SubscribeEvent
-    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.PLO_KOON.get(), PloRenderer::new);
+    @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
+        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer::new);
     }
-    public static final KeyMapping TOGGLE_LIGHTSABER = new KeyMapping(
-            "key.galacticlightsabers.toggle", GLFW.GLFW_KEY_R, "key.categories.galacticlightsabers");
-
-    @SubscribeEvent
-    public static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.register(TOGGLE_LIGHTSABER);
+    public static final KeyMapping TOGGLE_LIGHTSABER=new KeyMapping(
+            "key.galacticlightsabers.toggle",GLFW.GLFW_KEY_R,"key.categories.galacticlightsabers");
+    public static final KeyMapping OPEN_COMBAT_FORMS=new KeyMapping(
+            "key.galacticlightsabers.combat_forms",GLFW.GLFW_KEY_T,"key.categories.galacticlightsabers");
+    @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e){
+        e.register(TOGGLE_LIGHTSABER); e.register(OPEN_COMBAT_FORMS);
     }
-
-    @SubscribeEvent
-    public static void clientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> {
-            animationsEnabled = net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
-            if (animationsEnabled) SaberAnimations.register();
-            registerBladeProperty(ModItems.BLUE_LIGHTSABER.get());
-            registerBladeProperty(ModItems.GREEN_LIGHTSABER.get());
-            registerBladeProperty(ModItems.RED_LIGHTSABER.get());
-            registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
+    @SubscribeEvent public static void clientSetup(FMLClientSetupEvent e){
+        e.enqueueWork(()->{
+            animationsEnabled=net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
+            if(animationsEnabled)SaberAnimations.register();
+            registerBladeProperty(ModItems.BLUE_LIGHTSABER.get());registerBladeProperty(ModItems.GREEN_LIGHTSABER.get());
+            registerBladeProperty(ModItems.RED_LIGHTSABER.get());registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
         });
     }
-
-    private static void registerBladeProperty(Item item) {
-        ItemProperties.register(item, new ResourceLocation(GalacticLightsabers.MOD_ID, "blade"),
-                (stack, level, entity, seed) -> {
-                    var world = level != null ? level : Minecraft.getInstance().level;
-                    return world == null ? 0.0F : LightsaberItem.getBladeProgress(stack, world.getGameTime(), Minecraft.getInstance().getFrameTime());
+    private static void registerBladeProperty(Item item){
+        ItemProperties.register(item,new ResourceLocation(GalacticLightsabers.MOD_ID,"blade"),
+                (stack,level,entity,seed)->{
+                    var world=level!=null?level:Minecraft.getInstance().level;
+                    return world==null?0F:LightsaberItem.getBladeProgress(stack,world.getGameTime(),Minecraft.getInstance().getFrameTime());
                 });
     }
 }
