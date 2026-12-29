@@ -143,6 +143,7 @@ public final class SaberGuard {
         feedback(defender, true, true);
     }
     private static void feedback(LivingEntity defender, boolean parry, boolean playSound) {
+        if (raised(defender)) com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, parry);
         double yaw = Math.toRadians(defender.getYRot());
         ((ServerLevel)defender.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 defender.getX()-Math.sin(yaw)*.72, defender.getEyeY()-.29,
@@ -155,3 +156,4 @@ public final class SaberGuard {
         }
     }
 }
+

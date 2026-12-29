@@ -21,16 +21,19 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
 
     static final class Model extends PlayerModel<PloKoon> {
         private CombatPose.Frame frame;
+        private float weight;
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(PloKoon trainer, float walk, float amount, float age, float yaw, float pitch) {
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             var state = ClientForgeEvents.trainerPose(trainer);
-            frame = state == null ? null : state.frame(Math.max(0, Math.min(1, age-trainer.tickCount)), age);
-            if (frame == null) return;
-            rightArm.setRotation(rad(frame.main().pitch()),rad(frame.main().yaw()),rad(frame.main().roll()));
-            leftArm.setRotation(rad(frame.support().pitch()),rad(frame.support().yaw()),rad(frame.support().roll()));
-            body.yRot = rad(frame.turn());
+            float partial = Math.max(0, Math.min(1, age-trainer.tickCount));
+            frame = state == null ? null : state.frame(partial, age);
+            weight = ClientForgeEvents.trainerWeight(trainer, partial);
+            if (frame == null || weight == 0) return;
+            blend(rightArm, frame.main(), weight);
+            blend(leftArm, frame.support(), weight*frame.grip());
+            body.yRot += (rad(frame.turn())-body.yRot)*weight;
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             jacket.copyFrom(body);
@@ -39,11 +42,17 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             super.translateToHand(arm, stack);
             if (arm == HumanoidArm.RIGHT && frame != null) {
                 stack.translate(0,.625,0);
-                stack.mulPose(Axis.XP.rotationDegrees(frame.blade().pitch()));
-                stack.mulPose(Axis.ZP.rotationDegrees(frame.blade().roll()));
+                stack.mulPose(Axis.XP.rotationDegrees(frame.blade().pitch()*weight));
+                stack.mulPose(Axis.YP.rotationDegrees(frame.blade().yaw()*weight));
+                stack.mulPose(Axis.ZP.rotationDegrees(frame.blade().roll()*weight));
                 stack.translate(0,-.625,0);
             }
+        }
+        private static void blend(ModelPart part, CombatPose.Angles a, float w) {
+            part.setRotation(part.xRot+(rad(a.pitch())-part.xRot)*w,
+                    part.yRot+(rad(a.yaw())-part.yRot)*w, part.zRot+(rad(a.roll())-part.zRot)*w);
         }
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
+

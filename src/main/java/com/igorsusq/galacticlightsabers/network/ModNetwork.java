@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="2";
+    private static final String PROTOCOL="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -29,6 +29,25 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(SyncCombatFormPacket.class,2,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncCombatFormPacket::encode).decoder(SyncCombatFormPacket::decode)
                 .consumerMainThread(SyncCombatFormPacket::handle).add();
+        CHANNEL.messageBuilder(GuardImpactPacket.class,3,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(GuardImpactPacket::encode).decoder(GuardImpactPacket::decode)
+                .consumerMainThread(GuardImpactPacket::handle).add();
+    }
+    public static void guardImpact(net.minecraft.world.entity.LivingEntity entity, boolean parry) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->entity),
+                new GuardImpactPacket(entity.getId(),parry));
+    }
+    public static class GuardImpactPacket {
+        private final int entity;
+        private final boolean parry;
+        GuardImpactPacket(int entity, boolean parry) { this.entity=entity; this.parry=parry; }
+        static void encode(GuardImpactPacket p, FriendlyByteBuf b) { b.writeVarInt(p.entity); b.writeBoolean(p.parry); }
+        static GuardImpactPacket decode(FriendlyByteBuf b) { return new GuardImpactPacket(b.readVarInt(),b.readBoolean()); }
+        static void handle(GuardImpactPacket p,Supplier<NetworkEvent.Context> c) {
+            var level=Minecraft.getInstance().level;
+            if(level!=null && level.getEntity(p.entity) instanceof net.minecraft.world.entity.LivingEntity living)
+                com.igorsusq.galacticlightsabers.client.ClientForgeEvents.guardImpact(living,p.parry);
+        }
     }
     public static void sendToggle(){CHANNEL.sendToServer(new ToggleLightsaberPacket());}
     public static void sendCombatForm(int id){CHANNEL.sendToServer(new SetCombatFormPacket(id));}

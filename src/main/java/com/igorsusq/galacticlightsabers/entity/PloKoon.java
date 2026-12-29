@@ -1,6 +1,7 @@
 package com.igorsusq.galacticlightsabers.entity;
 
 import com.igorsusq.galacticlightsabers.combat.SaberGuard;
+import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.registry.ModItems;
 import net.minecraft.network.chat.Component;
@@ -26,6 +27,8 @@ import net.minecraft.world.level.Level;
 
 public final class PloKoon extends PathfinderMob {
     private static final EntityDataAccessor<Integer> STRIKE =
+            SynchedEntityData.defineId(PloKoon.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> FORM =
             SynchedEntityData.defineId(PloKoon.class, EntityDataSerializers.INT);
     private ServerPlayer student;
     private TrainingPlan plan;
@@ -56,10 +59,17 @@ public final class PloKoon extends PathfinderMob {
     @Override protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(STRIKE, 0);
+        entityData.define(FORM, CombatForm.SHII_CHO.ordinal());
     }
-    public int strike() { return entityData.get(STRIKE); }
+    /** Low two bits encode cut 1..3 or 0 for cancellation; upper bits identify a new event. */
+    public int attackEvent() { return entityData.get(STRIKE); }
+    public int strike() { return attackEvent() & 3; }
+    public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
+    private void signalCut(int cut) {
+        entityData.set(STRIKE, ((attackEvent() + 4) & ~3) | cut);
+    }
     public boolean trainingWith(Player player) { return student == player; }
-    public void stagger() { if (plan != null) plan.stagger(elapsed); stopUsingItem(); }
+    public void stagger() { if (plan != null) { plan.stagger(elapsed); signalCut(0); } stopUsingItem(); }
     private static void message(Player player, String key) {
         player.displayClientMessage(Component.translatable("training.galacticlightsabers."+key), true);
     }
@@ -87,10 +97,16 @@ public final class PloKoon extends PathfinderMob {
             else if (student != null) message(player, "busy");
             else if (player.getHealth() <= 4) message(player, "low");
             else {
-                student=server; entityData.set(STRIKE,0); plan=new TrainingPlan();
+                student=server;
+                CombatForm form = CombatForm.fromName(server.getPersistentData().getString(CombatForm.TAG));
+                entityData.set(FORM, form.ordinal());
+                signalCut(0);
+                plan=new TrainingPlan(form);
                 elapsed=0; lastApproach=-10; igniteAfter=20+random.nextInt(81); ignited=false;
                 retract();
                 setHealth(getMaxHealth()); message(player,"start");
+                player.sendSystemMessage(Component.translatable("training.galacticlightsabers.form",
+                        form.roman(), form.title()));
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
@@ -98,6 +114,7 @@ public final class PloKoon extends PathfinderMob {
     public void finish() {
         if (student != null && !student.isRemoved()) message(student,"stop");
         retract();
+        signalCut(0);
         student=null; plan=null; stopUsingItem(); getNavigation().stop(); setAggressive(false);
         igniteAfter=0;
         if (isAlive()) setHealth(getMaxHealth());
@@ -109,12 +126,17 @@ public final class PloKoon extends PathfinderMob {
     }
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
-        if(student==null)return;
+        if(student==null) {
+            // A saved entity may be loaded after an interrupted session.
+            if (LightsaberItem.isActive(saberStack())) retract();
+            return;
+        }
         if(student.isRemoved()||student.level()!=level()||!student.isAlive()||student.isSpectator()
                 ||student.getHealth()<=4||distanceToSqr(student)>=256||++elapsed>3600){finish();return;}
         getLookControl().setLookAt(student,35,35); lookAt(student,35,35); setYBodyRot(getYRot());
         if(elapsed<igniteAfter)return;
         if(!ignited)ignite();
+        if (LightsaberItem.getBladeProgress(saberStack(), level().getGameTime(), 0) < 1F) return;
         boolean visible=hasLineOfSight(student);
         var action=plan.decide(elapsed,distanceTo(student),visible,student.getAttackStrengthScale(0)>.84F,
                 SaberGuard.raised(student),elapsed%2==0&&threatened(),random.nextFloat());
@@ -125,7 +147,7 @@ public final class PloKoon extends PathfinderMob {
             case RETREAT->getMoveControl().strafe(-.65F,.25F);
             case SIDESTEP->getMoveControl().strafe(0,(elapsed/30)%2==0?.42F:-.42F);
             case GUARD->{if(!isUsingItem())startUsingItem(InteractionHand.MAIN_HAND);}
-            case WINDUP->{entityData.set(STRIKE,plan.cut());swing(InteractionHand.MAIN_HAND);}
+            case WINDUP->{signalCut(plan.cut());swing(InteractionHand.MAIN_HAND);}
             case HIT->{
                 if(!SaberGuard.facing(this,student))break;
                 var target=student;

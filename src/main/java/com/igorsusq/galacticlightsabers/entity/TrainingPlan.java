@@ -1,10 +1,15 @@
 package com.igorsusq.galacticlightsabers.entity;
 
+import com.igorsusq.galacticlightsabers.combat.CombatForm;
+
 /** Server decision clock. A swing is telegraphed before its one possible hit. */
 final class TrainingPlan {
     enum Action { WAIT, APPROACH, SIDESTEP, RETREAT, GUARD, WINDUP, HIT }
     private boolean lastMoveGuard;
     private int nextMove = 12, impact = -1, guardUntil, cut, attacks;
+    private final CombatForm form;
+    TrainingPlan() { this(CombatForm.SHII_CHO); }
+    TrainingPlan(CombatForm form) { this.form = form; }
     int cut() { return cut; }
     void stagger(int tick) {
         impact = -1;
@@ -22,9 +27,9 @@ final class TrainingPlan {
         if (!visible || distance > 2.85 && !incomingArrow) return Action.APPROACH;
         if (t < nextMove && !incomingArrow) return distance < 1.55 ? Action.RETREAT : Action.SIDESTEP;
         // A forced guard after two attacks prevents a permanent attack loop.
-        if (incomingArrow || attacks >= 2 || !lastMoveGuard && !blocking && charging && chance < .53F) {
+        if (incomingArrow || attacks >= form.burst() || !lastMoveGuard && !blocking && charging && chance < form.guardChance()) {
             lastMoveGuard = true;
-            guardUntil = t + (incomingArrow ? 12 : 7);
+            guardUntil = t + (incomingArrow ? 12 : form.guardTicks());
             nextMove = guardUntil + 2;
             attacks = 0;
             return Action.GUARD;
@@ -33,8 +38,9 @@ final class TrainingPlan {
         cut = cut % 3 + 1;
         lastMoveGuard = false;
         attacks++;
-        impact = t + (cut == 3 ? 4 : 3);
-        nextMove = t + 15 + (int)(chance*7);
+        impact = t + form.impact(cut);
+        nextMove = t + form.interval() + (int)(chance*7);
         return Action.WINDUP;
     }
 }
+

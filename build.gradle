@@ -142,3 +142,31 @@ tasks.register('verifySaberAssets') {
     }
 }
 tasks.named('check') { dependsOn 'verifySaberAssets' }
+
+
+// Pure Java checks are independent of Minecraft's runtime and use Java 17.
+def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
+    source = files(
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
+            'checks/ComboTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
+            'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
+    options.encoding = 'UTF-8'
+}
+['client.ComboTest', 'client.FormsTest', 'combat.GuardTest',
+ 'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
+    def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
+        dependsOn combatChecks
+        classpath = files(combatChecks.flatMap { it.destinationDirectory })
+        mainClass.set("com.igorsusq.galacticlightsabers.${testName}")
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+        enableAssertions = true
+    }
+    tasks.named('check') { dependsOn run }
+}

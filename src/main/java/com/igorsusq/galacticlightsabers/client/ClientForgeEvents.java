@@ -24,25 +24,53 @@ import com.igorsusq.galacticlightsabers.entity.PloKoon;
 public class ClientForgeEvents {
     private static final Map<UUID, HumSound> HUMS = new HashMap<>();
 
-    private record TrainerState(int strike, CombatPose pose) {}
+    private static final class TrainerState {
+        int event;
+        float oldWeight, weight;
+        final CombatPose pose = new CombatPose();
+        TrainerState(int event) { this.event = event; }
+    }
     private static final Map<PloKoon, TrainerState> TRAINERS = new WeakHashMap<>();
 
     static CombatPose trainerPose(PloKoon trainer) {
         var state = TRAINERS.get(trainer);
-        return state == null ? null : state.pose();
+        return state == null ? null : state.pose;
     }
+    static float trainerWeight(PloKoon trainer, float partial) {
+        var state = TRAINERS.get(trainer);
+        return state == null ? 0 : CombatPose.smooth(state.oldWeight + partial*(state.weight-state.oldWeight));
+    }
+
     private static void animateTrainer(PloKoon trainer, boolean active) {
-        if (!active) {
+        var state = TRAINERS.get(trainer);
+        int event = trainer.attackEvent();
+        if (state == null) {
+            if (!active) return;
+            state = new TrainerState(event);
+            TRAINERS.put(trainer, state);
+        }
+        state.oldWeight = state.weight;
+        state.weight = Math.max(0, Math.min(1, state.weight+(active ? .25F : -.25F)));
+        if (!active && state.weight == 0 && state.oldWeight == 0) {
             TRAINERS.remove(trainer);
             return;
         }
-        var state = TRAINERS.get(trainer);
-        int strike = trainer.strike();
-        var pose = state == null ? new CombatPose() : state.pose();
-        pose.setForm(CombatForm.SHII_CHO);
-        pose.tick(SaberGuard.raised(trainer), -1, true,
-                state == null || state.strike() == strike ? 0 : strike);
-        if (state == null || state.strike() != strike) TRAINERS.put(trainer, new TrainerState(strike, pose));
+
+        int cut = 0;
+        if (state.event != event) {
+            cut = (event & 3) == 0 ? -1 : event & 3;
+            state.event = event;
+        }
+        state.pose.setForm(trainer.combatForm());
+        state.pose.tick(active && SaberGuard.raised(trainer), -1,
+                trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
+    }
+
+    /** Called on the client thread by the server's guard-impact packet. */
+    public static void guardImpact(LivingEntity entity, boolean parry) {
+        CombatPose pose = entity instanceof AbstractClientPlayer player ? pose(player)
+                : entity instanceof PloKoon trainer ? trainerPose(trainer) : null;
+        if (pose != null) pose.guardImpact(parry);
     }
 
     private record Held(int slot, Object blade, CombatPose pose) {}
@@ -132,3 +160,4 @@ public class ClientForgeEvents {
         }
     }
 }
+
