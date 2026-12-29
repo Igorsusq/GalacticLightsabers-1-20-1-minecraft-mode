@@ -1,6 +1,139 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "galacticlightsabers:item/blue_lightsaber"
-  }
+    "handle": "minecraft:block/iron_block",
+    "emitter": "minecraft:block/gold_block",
+    "blade": "minecraft:block/blue_stained_glass",
+    "core": "minecraft:block/glowstone"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#handle"
+        },
+        "south": {
+          "texture": "#handle"
+        },
+        "east": {
+          "texture": "#handle"
+        },
+        "west": {
+          "texture": "#handle"
+        },
+        "up": {
+          "texture": "#handle"
+        },
+        "down": {
+          "texture": "#handle"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        4,
+        4
+      ],
+      "to": [
+        12,
+        6,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#emitter"
+        },
+        "south": {
+          "texture": "#emitter"
+        },
+        "east": {
+          "texture": "#emitter"
+        },
+        "west": {
+          "texture": "#emitter"
+        },
+        "up": {
+          "texture": "#emitter"
+        },
+        "down": {
+          "texture": "#emitter"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        5,
+        6
+      ],
+      "to": [
+        10,
+        7,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#handle"
+        },
+        "south": {
+          "texture": "#handle"
+        },
+        "east": {
+          "texture": "#handle"
+        },
+        "west": {
+          "texture": "#handle"
+        },
+        "up": {
+          "texture": "#handle"
+        },
+        "down": {
+          "texture": "#handle"
+        }
+      }
+    }
+  ],
+  "overrides": [
+    {
+      "predicate": {
+        "galacticlightsabers:blade": 0.2
+      },
+      "model": "galacticlightsabers:item/blue_lightsaber_1"
+    },
+    {
+      "predicate": {
+        "galacticlightsabers:blade": 0.4
+      },
+      "model": "galacticlightsabers:item/blue_lightsaber_2"
+    },
+    {
+      "predicate": {
+        "galacticlightsabers:blade": 0.6
+      },
+      "model": "galacticlightsabers:item/blue_lightsaber_3"
+    },
+    {
+      "predicate": {
+        "galacticlightsabers:blade": 0.8
+      },
+      "model": "galacticlightsabers:item/blue_lightsaber_4"
+    },
+    {
+      "predicate": {
+        "galacticlightsabers:blade": 1
+      },
+      "model": "galacticlightsabers:item/blue_lightsaber_5"
+    }
+  ]
 }
