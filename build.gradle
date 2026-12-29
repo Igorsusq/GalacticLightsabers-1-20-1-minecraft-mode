@@ -21,7 +21,7 @@ minecraft {
             property 'forge.logging.console.level', 'info'
             mods { "${mod_id}" { source sourceSets.main } }
         }
-        client {}
+        client { args '--mixin.config', 'galacticlightsabers.mixins.json' }
         server { args '--nogui' }
     }
 }
@@ -53,6 +53,7 @@ processResources {
 jar {
     manifest {
         attributes([
+                'MixinConfigs': 'galacticlightsabers.mixins.json',
                 'Specification-Title': mod_id,
                 'Specification-Vendor': mod_authors,
                 'Specification-Version': '1',
@@ -67,7 +68,7 @@ jar.finalizedBy('reobfJar')
 
 // Exclude obsolete flat copies from early snapshots of the repository.
 sourceSets.main.resources {
-    include 'META-INF/**', 'assets/**', 'data/**', 'pack.mcmeta'
+    include 'META-INF/**', 'assets/**', 'data/**', 'pack.mcmeta', 'galacticlightsabers.mixins.json'
 }
 
 // Validate packaged resources, so a misplaced model or texture breaks CI immediately.
@@ -80,6 +81,10 @@ tasks.register('verifySaberAssets') {
             assert id.startsWith(mod_id + ':') : "Invalid mod resource: $id"
             id.substring(mod_id.length() + 1)
         }
+        def skin = javax.imageio.ImageIO.read(new File(assets, 'textures/entity/plo_koon.png'))
+        assert skin.width == 64 && skin.height == 64
+        assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
+        assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
         def textures = [] as Set
         ['blue','green','purple','red'].each { color ->
             def name = "${color}_lightsaber"
@@ -117,9 +122,17 @@ tasks.register('verifySaberAssets') {
             def png = new File(assets, "textures/${pathOf(id)}.png")
             assert png.isFile() && javax.imageio.ImageIO.read(png) != null : "Invalid texture: $id"
         }
+        textures.findAll { it.contains(':item/blade_') }.each { id ->
+            def base = "textures/${pathOf(id)}"
+            def image = javax.imageio.ImageIO.read(new File(assets, base + '.png'))
+            def spec = javax.imageio.ImageIO.read(new File(assets, base + '_s.png'))
+            def normal = javax.imageio.ImageIO.read(new File(assets, base + '_n.png'))
+            assert [spec, normal].every { it.width == image.width && it.height == image.height }
+            assert (spec.getRGB(0,0) >>> 24) in 1..254 : "Missing labPBR emission: $id"
+        }
         def sounds = readJson("sounds.json")
         ['jedi','sith'].each { family ->
-            ['hum','ignite','retract','swing','hit'].each { action ->
+            ['hum','ignite','retract','swing','hit','turn'].each { action ->
                 def clips = sounds["${action}_${family}"].sounds
                 assert clips
                 clips.each { id -> assert new File(assets, "sounds/${pathOf(id)}.ogg").length() > 0 }
