@@ -26,6 +26,9 @@ jobs:
         with:
           gradle-version: '8.8'
 
+      - name: Install Sith lightsaber model and textures
+        run: unzip -o sith_lightsaber_assets.zip -d src/main/resources
+
       - name: Build mod
         run: gradle build
 
