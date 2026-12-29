@@ -29,6 +29,18 @@ public final class ForceClient {
         if(energy==0)g.fill(x+1,y+1,x+181,y+5,0xff882733);
         else g.fill(x+1,y+1,x+1+180*energy/100,y+5,color);
         for(int i=1;i<=3;i++)g.fill(x+i*45,y+1,x+i*45+1,y+5,0xff102132);
+        if(mc.level!=null)for(var entity:mc.level.entitiesForRendering()){
+            if(!(entity instanceof com.igorsusq.galacticlightsabers.entity.PloKoon trainer)
+                    || trainer.studentId()!=mc.player.getId())continue;
+            int center=event.getWindow().getGuiScaledWidth()/2;
+            int w=142, pct=trainer.stamina(), left=center-w/2;
+            g.drawCenteredString(mc.font,"Пло Кун  •  Стамина "+pct+"%",center,22,0xffe2c17a);
+            g.fill(left-1,33,left+w+1,40,0xda07121e);
+            if(pct>0)g.fill(left,34,left+w*pct/100,39,pct<=25?0xffefac46:0xffe2c17a);
+            else g.fill(left,34,left+w,39,0xff882733);
+            for(int i=1;i<=3;i++)g.fill(left+w*i/4,34,left+w*i/4+1,39,0xff102132);
+            break;
+        }
     }
     private static boolean down;
     private static long ready;

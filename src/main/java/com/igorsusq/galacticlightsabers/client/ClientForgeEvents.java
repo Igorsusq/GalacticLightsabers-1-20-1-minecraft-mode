@@ -27,7 +27,7 @@ public class ClientForgeEvents {
 
     private static final class TrainerState {
         int event;
-        float oldWeight, weight;
+        float oldWeight, weight, oldPush, push;
         final CombatPose pose = new CombatPose();
         TrainerState(int event) { this.event = event; }
     }
@@ -42,6 +42,11 @@ public class ClientForgeEvents {
         return state == null ? 0 : CombatPose.smooth(state.oldWeight + partial*(state.weight-state.oldWeight));
     }
 
+    static float trainerPush(PloKoon trainer,float partial){
+        var state=TRAINERS.get(trainer);
+        return state==null?0:CombatPose.smooth(state.oldPush+(state.push-state.oldPush)*partial);
+    }
+
     private static void animateTrainer(PloKoon trainer, boolean active) {
         var state = TRAINERS.get(trainer);
         int event = trainer.attackEvent();
@@ -51,6 +56,8 @@ public class ClientForgeEvents {
             TRAINERS.put(trainer, state);
         }
         state.oldWeight = state.weight;
+        state.oldPush=state.push;
+        state.push=Math.max(0,Math.min(1,state.push+(trainer.pushing()?.25F:-.25F)));
         state.weight = Math.max(0, Math.min(1, state.weight+(active ? .25F : -.25F)));
         if (!active && state.weight == 0 && state.oldWeight == 0) {
             TRAINERS.remove(trainer);
@@ -64,7 +71,7 @@ public class ClientForgeEvents {
         }
         state.pose.setForm(trainer.combatForm());
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
-                trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
+                state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
     }
 
     /** Called on the client thread by the server's guard-impact packet. */

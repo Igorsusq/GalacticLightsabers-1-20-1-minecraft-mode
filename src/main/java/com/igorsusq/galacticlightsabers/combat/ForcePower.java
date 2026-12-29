@@ -3,6 +3,9 @@ package com.igorsusq.galacticlightsabers.combat;
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.EntityHitResult;
+import com.igorsusq.galacticlightsabers.entity.PloKoon;
 import net.minecraft.sounds.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.LivingEntity;
@@ -62,8 +65,7 @@ public final class ForcePower {
                 && (!(t instanceof Player other) || (!other.isCreative() && p.serverLevel().getServer().isPvpAllowed()
                 && p.canHarmPlayer(other))) && p.hasLineOfSight(t);
     }
-    private static void push(ServerPlayer p){
-        var level=p.serverLevel();
+    private static void pushEffect(LivingEntity p,ServerLevel level){
         var look=p.getLookAngle();
         var origin=p.getEyePosition();
         level.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1F,.65F);
@@ -72,6 +74,45 @@ public final class ForcePower {
             Vec3 at=origin.add(v.scale(.8)).add(0,-.25,0);
             level.sendParticles(ParticleTypes.CLOUD,at.x,at.y,at.z,0,v.x,v.y,v.z,.45);
         }
+    }
+
+    /** Training push affects only the current student. No direct damage. */
+    public static void trainerPush(PloKoon p,ServerPlayer target){
+        if(!p.trainingWith(target)||!target.isAlive()||target.isSpectator()||target.isCreative()
+                ||!p.hasLineOfSight(target)||p.level()!=target.level())return;
+        Vec3 offset=target.getEyePosition().subtract(p.getEyePosition());
+        double power=GuardRules.pushStrength(offset.length(),offset.normalize().dot(p.getLookAngle()));
+        pushEffect(p,target.serverLevel());
+        if(power<=0)return;
+        Vec3 away=target.position().subtract(p.position());
+        target.knockback(Math.min(.95,power),-away.x,-away.z);
+        target.hurtMarked=true;
+    }
+
+    private record Ray(Vec3 end,EntityHitResult hit){}
+    private static Ray ray(ServerPlayer p){
+        Vec3 eye=p.getEyePosition(), delta=p.getLookAngle().scale(12);
+        Vec3 end=p.serverLevel().clip(new ClipContext(eye,eye.add(delta),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getLocation();
+        var hit=ProjectileUtil.getEntityHitResult(p,eye,end,p.getBoundingBox().expandTowards(delta).inflate(1),
+                x->x instanceof LivingEntity && x.isAlive() && x.isPickable() && !x.isSpectator(),eye.distanceToSqr(end));
+        return new Ray(hit==null?end:hit.getLocation(),hit);
+    }
+
+    public static int lightningThreat(ServerPlayer caster,PloKoon target){
+        Long start=active.get(caster);
+        if(start==null||side(caster)!=2||!allowed(caster)||!hostile(caster,target))return -1;
+        int age=(int)(caster.level().getGameTime()-start);
+        if(age<0||age>=244)return -1;
+        var hit=ray(caster).hit();
+        if(hit==null||hit.getEntity()!=target)return -1;
+        return age<=4?4-age:(10-(age-4)%10)%10;
+    }
+
+    private static void push(ServerPlayer p){
+        var level=p.serverLevel();
+        var look=p.getLookAngle();
+        var origin=p.getEyePosition();
+        pushEffect(p,level);
         for(var t:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(8))){
             Vec3 offset=t.getEyePosition().subtract(origin);
             double power=GuardRules.pushStrength(offset.length(),offset.normalize().dot(look));
@@ -93,11 +134,9 @@ public final class ForcePower {
         }
         if(age%2!=0)return;
         var level=p.serverLevel();
-        Vec3 eye=p.getEyePosition(), delta=p.getLookAngle().scale(12);
-        Vec3 end=level.clip(new ClipContext(eye,eye.add(delta),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getLocation();
-        var hit=ProjectileUtil.getEntityHitResult(p,eye,end,p.getBoundingBox().expandTowards(delta).inflate(1),
-                x->x instanceof LivingEntity && x.isAlive() && x.isPickable() && !x.isSpectator(),eye.distanceToSqr(end));
-        if(hit!=null)end=hit.getLocation();
+        var ray=ray(p);
+        Vec3 end=ray.end();
+        var hit=ray.hit();
         boolean pulse=age>=4 && age%10==4;
         boolean reflected=false;
         if(age>=4 && hit!=null && hit.getEntity() instanceof LivingEntity target && hostile(p,target)){

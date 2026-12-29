@@ -42,6 +42,31 @@ public class TrainingFormsTest {
             assert recovery.decide(100,2,true,false,false,false,.99F)==WINDUP;
             for(int i=1;i<form.duration(1);i++)
                 assert recovery.decide(100+i,2,true,false,false,true,.99F)==(i==form.impact(1)?HIT:WAIT);
+            var tactics=new TrainingPlan(form);
+            assert tactics.decide(35,3,true,false,true,false,.99F,-1,100,false,true)==PUSH_START;
+            for(int t=36;t<=42;t++) {
+                var a=tactics.decide(t,3,true,false,true,false,.99F,2,100,false,true);
+                assert a==(t==39?PUSH_HIT:PUSH_HOLD) : a;
+            }
+            assert tactics.decide(43,3,true,false,true,false,.99F,2,100,false,true)==WAIT;
+            assert tactics.decide(44,8,true,false,false,false,.99F,2,100,false,true)==GUARD;
+            assert tactics.decide(45,8,true,false,false,false,.01F,4,75,true,true)==WAIT;
+            assert tactics.decide(46,8,true,false,false,false,.01F,3,75,false,true)==GUARD;
+            assert tactics.decide(47,8,true,false,false,false,.01F,2,0,true,true)==GUARD;
+            assert tactics.decide(48,4,true,false,true,false,.99F,-1,100,false,true)!=PUSH_START;
+            assert tactics.decide(70,8,true,false,false,false,.01F,8,0,true,true)==RETREAT;
+            for(int t=71;t<82;t++)assert tactics.decide(t,8,true,false,false,false,.99F,1,16,true,true)==RETREAT;
+            assert tactics.decide(82,8,true,false,false,false,.99F,1,48,false,true)==GUARD;
+            assert tactics.decide(155,3,true,false,true,false,.99F,-1,100,false,true)==PUSH_START;
+            tactics.stagger(156);
+            assert !tactics.pushing();
+            assert tactics.decide(159,3,true,false,true,false,.99F,-1,100,false,true)!=PUSH_HIT;
+            var noOverlap=new TrainingPlan(form);
+            assert noOverlap.decide(100,2,true,false,false,false,.99F,-1,100,false,true)==WINDUP;
+            for(int i=1;i<form.duration(1);i++){
+                var a=noOverlap.decide(100+i,2,true,false,true,false,.99F,2,100,false,true);
+                assert a==(i==form.impact(1)?HIT:WAIT);
+            }
             var plan=new TrainingPlan(form);
             int windup=-1, consecutive=0, guard=0, hits=0;
             for(int t=0;t<1200;t++) {
@@ -66,6 +91,6 @@ public class TrainingFormsTest {
             plan.stagger(101);
             for(int t=102;t<112;t++) assert plan.decide(t,2,true,false,false,false,.99F)!=HIT;
         }
-        System.out.println("All trainer forms: contact, guard cadence, attack limit and stagger OK");
+        System.out.println("All trainer forms: contact, attack recovery, lightning guard/rearm, depleted retreat and push cooldown OK");
     }
 }

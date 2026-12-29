@@ -48,9 +48,15 @@ public final class SaberGuard {
     }
     private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
     private static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
+    public static void resetStamina(PloKoon trainer){
+        ENERGY.remove(trainer);
+        LAST_PARRY.remove(trainer);
+        trainer.syncStamina(100);
+    }
     private static void set(LivingEntity e,int value){
         if(value==energy(e))return;
-        ENERGY.put(e,value);
+        if(value==100)ENERGY.remove(e);else ENERGY.put(e,value);
+        if(e instanceof PloKoon trainer)trainer.syncStamina(value);
         if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
     }
     private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-25));}
