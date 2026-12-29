@@ -26,8 +26,45 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Install Sith lightsaber model and textures
-        run: unzip -o sith_lightsaber_assets.zip -d src/main/resources
+      - name: Validate and extract Sith lightsaber assets
+        run: |
+          python3 - <<'PY'
+          import base64
+          import pathlib
+          import zipfile
+
+          source = pathlib.Path("sith_lightsaber_assets.zip")
+          if not source.exists():
+              raise SystemExit("Missing sith_lightsaber_assets.zip in repository root")
+
+          data = source.read_bytes()
+          archive = source
+
+          if not zipfile.is_zipfile(archive):
+              try:
+                  decoded = base64.b64decode(data, validate=True)
+                  candidate = pathlib.Path("/tmp/sith_lightsaber_assets_decoded.zip")
+                  candidate.write_bytes(decoded)
+                  if zipfile.is_zipfile(candidate):
+                      archive = candidate
+              except Exception:
+                  pass
+
+          if not zipfile.is_zipfile(archive):
+              print("Asset file is neither a ZIP archive nor valid base64-encoded ZIP.")
+              print(f"Repository file size: {len(data)} bytes")
+              print(f"First 32 bytes: {data[:32]!r}")
+              raise SystemExit(1)
+
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt file inside asset archive: {bad}")
+              z.extractall("src/main/resources")
+              print("Extracted asset files:")
+              for name in z.namelist():
+                  print(f" - {name}")
+          PY
 
       - name: Build mod
         run: gradle build
