@@ -1,27 +1,44 @@
 package com.igorsusq.galacticlightsabers.client;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
-import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.lwjgl.glfw.GLFW;
-
-@Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-class ClientKeyRegistration {
-    static final KeyMapping TOGGLE_LIGHTSABER = new KeyMapping("key.galacticlightsabers.toggle", GLFW.GLFW_KEY_R, "key.categories.galacticlightsabers");
-    @SubscribeEvent
-    static void registerKeys(RegisterKeyMappingsEvent event) { event.register(TOGGLE_LIGHTSABER); }
-}
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
+    private static final Map<UUID, HumSound> HUMS = new HashMap<>();
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        while (ClientKeyRegistration.TOGGLE_LIGHTSABER.consumeClick()) ModNetwork.sendToggle();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null) {
+            HUMS.clear();
+            return;
+        }
+
+        while (ClientModEvents.TOGGLE_LIGHTSABER.consumeClick()) {
+            ModNetwork.sendToggle();
+        }
+
+        for (Player player : minecraft.level.players()) {
+            var stack = player.getMainHandItem();
+            if (!(stack.getItem() instanceof LightsaberItem saber) || !LightsaberItem.isActive(stack)) continue;
+            HumSound hum = HUMS.get(player.getUUID());
+            if (hum == null || hum.isStopped() || !hum.matches(player, saber)) {
+                hum = new HumSound(player, saber);
+                HUMS.put(player.getUUID(), hum);
+                minecraft.getSoundManager().play(hum);
+            }
+        }
     }
 }

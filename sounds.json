@@ -1,0 +1,64 @@
+{
+  "hum_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.hum",
+    "sounds": [
+      "galacticlightsabers:hum_jedi"
+    ]
+  },
+  "ignite_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.ignite",
+    "sounds": [
+      "galacticlightsabers:ignite_jedi"
+    ]
+  },
+  "retract_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.retract",
+    "sounds": [
+      "galacticlightsabers:retract_jedi"
+    ]
+  },
+  "swing_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.swing",
+    "sounds": [
+      "galacticlightsabers:swing_jedi_1",
+      "galacticlightsabers:swing_jedi_2"
+    ]
+  },
+  "hit_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.hit",
+    "sounds": [
+      "galacticlightsabers:hit_jedi"
+    ]
+  },
+  "hum_sith": {
+    "subtitle": "subtitles.galacticlightsabers.hum",
+    "sounds": [
+      "galacticlightsabers:hum_sith"
+    ]
+  },
+  "ignite_sith": {
+    "subtitle": "subtitles.galacticlightsabers.ignite",
+    "sounds": [
+      "galacticlightsabers:ignite_sith"
+    ]
+  },
+  "retract_sith": {
+    "subtitle": "subtitles.galacticlightsabers.retract",
+    "sounds": [
+      "galacticlightsabers:retract_sith"
+    ]
+  },
+  "swing_sith": {
+    "subtitle": "subtitles.galacticlightsabers.swing",
+    "sounds": [
+      "galacticlightsabers:swing_sith_1",
+      "galacticlightsabers:swing_sith_2"
+    ]
+  },
+  "hit_sith": {
+    "subtitle": "subtitles.galacticlightsabers.hit",
+    "sounds": [
+      "galacticlightsabers:hit_sith"
+    ]
+  }
+}

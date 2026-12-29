@@ -40,9 +40,9 @@ public final class ModNetwork {
                 ItemStack stack = player.getMainHandItem();
                 if (!(stack.getItem() instanceof LightsaberItem saber)) return;
                 boolean active = !LightsaberItem.isActive(stack);
-                LightsaberItem.setActive(stack, active);
+                LightsaberItem.setActive(stack, active, player.level().getGameTime());
                 player.level().playSound(null, player.blockPosition(),
-                        active ? saber.getIgniteSound() : saber.getDeactivateSound(),
+                        active ? saber.sounds().ignite().get() : saber.sounds().retract().get(),
                         net.minecraft.sounds.SoundSource.PLAYERS, 0.8F, 1.0F);
                 player.getInventory().setChanged();
             });
