@@ -7,9 +7,17 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: galacticlightsabers-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -30,24 +38,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y zip unzip
-
           if [ ! -f sith_lightsaber_assets.zip ]; then
             echo "::error::sith_lightsaber_assets.zip is missing from repository root"
             exit 1
           fi
 
-          echo "Archive size:"
-          stat -c '%s bytes' sith_lightsaber_assets.zip
-          echo "Checking original archive..."
+          echo "Checking ZIP archive..."
           if unzip -t sith_lightsaber_assets.zip; then
             ARCHIVE=sith_lightsaber_assets.zip
           else
-            echo "Original ZIP is damaged. Attempting to reconstruct its directory..."
+            echo "Trying to repair damaged ZIP using preinstalled zip utility..."
+            if ! command -v zip >/dev/null 2>&1; then
+              echo "::error::zip utility is not available on runner"
+              exit 1
+            fi
             zip -FF sith_lightsaber_assets.zip --out /tmp/sith_lightsaber_assets_repaired.zip || true
             if [ ! -s /tmp/sith_lightsaber_assets_repaired.zip ]; then
-              echo "::error::ZIP repair produced no output. Replace sith_lightsaber_assets.zip with a fresh ZIP exported from the asset folder."
+              echo "::error::ZIP repair produced no output; upload a fresh ZIP exported from Blockbench assets"
               exit 1
             fi
             unzip -t /tmp/sith_lightsaber_assets_repaired.zip
