@@ -22,7 +22,8 @@ public class ComboTest {
         p.tick(false,0);assert p.clip()==1;
         for(int i=0;i<24;i++)p.tick(false,-1);
         p.tick(false,0);assert p.clip()==1;
-        p.tick(false,1);p.tick(false,2);p.tick(false,0);assert p.clip()==2;
+        p.tick(false,1);p.tick(false,2);p.tick(false,0);assert p.clip()==1 && !p.started();
         System.out.println("Combo order, recovery, timeout and guard reset OK");
     }
 }
+

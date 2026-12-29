@@ -5,7 +5,8 @@ import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import com.igorsusq.galacticlightsabers.combat.SaberGuard;
 import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import java.util.WeakHashMap;
@@ -73,6 +74,33 @@ public class ClientForgeEvents {
         if (pose != null) pose.guardImpact(parry);
     }
 
+    private record Cue(CombatForm form, int cut) {}
+    private static final Map<AbstractClientPlayer,Cue> CUES = new WeakHashMap<>();
+    public static void strike(int id, CombatForm form, int cut) {
+        var level = Minecraft.getInstance().level;
+        if (level != null && level.getEntity(id) instanceof AbstractClientPlayer player)
+            CUES.put(player, new Cue(form,cut));
+    }
+
+    @SubscribeEvent
+    public static void attack(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack()) return;
+        var mc = Minecraft.getInstance();
+        var player = mc.player;
+        if (player == null || player.isSpectator() || mc.hitResult == null
+                || mc.hitResult.getType() == HitResult.Type.BLOCK
+                || !(player.getMainHandItem().getItem() instanceof LightsaberItem)
+                || !LightsaberItem.isActive(player.getMainHandItem())) return;
+        int target = -1;
+        if (mc.hitResult instanceof EntityHitResult hit) {
+            if (!(hit.getEntity() instanceof LivingEntity)) return;
+            target = hit.getEntity().getId();
+        }
+        event.setSwingHand(false);
+        event.setCanceled(true);
+        ModNetwork.requestStrike(target);
+    }
+
     private record Held(int slot, Object blade, CombatPose pose) {}
     private static final Map<AbstractClientPlayer, Held> POSES = new WeakHashMap<>();
 
@@ -82,6 +110,7 @@ public class ClientForgeEvents {
     }
 
     private static void animate(AbstractClientPlayer player, boolean active) {
+        Cue cue = CUES.remove(player);
         boolean guarding = active && SaberGuard.raised(player);
         if (!active || (player.isUsingItem() && !guarding) || player.isSwimming() || player.isFallFlying()) {
             POSES.remove(player);
@@ -93,10 +122,8 @@ public class ClientForgeEvents {
                 held = new Held(slot, blade, new CombatPose());
                 POSES.put(player, held);
             }
-            int swing = player.swinging && player.swingingArm == InteractionHand.MAIN_HAND
-                    ? Math.max(0, player.swingTime) : -1;
-            held.pose().setForm(CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)));
-            held.pose().tick(guarding, swing, player.getOffhandItem().isEmpty(), 0);
+            held.pose().setForm(cue == null ? CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)) : cue.form());
+            held.pose().tick(guarding, -1, player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
         }
         if (ClientModEvents.animationsEnabled) SaberAnimations.update(player, pose(player));
     }
@@ -111,6 +138,7 @@ public class ClientForgeEvents {
             HUMS.values().forEach(minecraft.getSoundManager()::stop);
             HUMS.clear();
             POSES.clear();
+            CUES.clear();
             TRAINERS.clear();
             BladeLights.update(null, java.util.List.of());
             return;

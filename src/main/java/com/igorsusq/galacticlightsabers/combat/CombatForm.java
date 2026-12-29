@@ -28,8 +28,8 @@ public enum CombatForm {
     public String roman() { return roman; }
     public String title() { return title; }
     public String description() { return description; }
-    public int duration(int cut) { return duration + (cut == 3 ? 1 : 0); }
-    public int impact(int cut) { return impact + (cut == 3 ? 1 : 0); }
+    public int duration(int cut) { return duration - 2 + (cut == 3 ? 1 : 0); }
+    public int impact(int cut) { return impact - 1 + (cut == 3 ? 1 : 0); }
     public int interval() { return interval; }
     public int guardTicks() { return guardTicks; }
     public float guardChance() { return guardChance; }

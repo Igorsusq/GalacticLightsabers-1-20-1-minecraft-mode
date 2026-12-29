@@ -33,6 +33,7 @@ final class CombatPose {
         boolean cancel = forcedCut < 0;
         boolean start = !raised && !cancel && (forcedCut > 0 ||
                 (swing >= 0 && (lastSwing < 0 || swing < lastSwing)));
+        if (start && forcedCut == 0 && !blocking && sinceSwing + 1 < attackForm.duration(cut)) start = false;
         if (start || cancel || (raised && !blocking)) {
             carry = arc(1);
             carryAge = 0;
@@ -107,7 +108,7 @@ final class CombatPose {
             return new Stance(arm.toward(b.arm,t), blade.toward(b.blade,t), torso+(b.torso-torso)*t);
         }
     }
-    record Frame(Angles main, Angles support, Angles blade, float grip, float turn) {}
+    record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean) {}
     Frame frame(float partial, float age) {
         Arc a = arc(partial);
         Stance s = stance(partial);
@@ -118,8 +119,8 @@ final class CombatPose {
         float yaw = -8 + h*(8-shoulder(pitch)) + turn;
         var main = new Angles(pitch, yaw, (1-h)*(7+9*a.side)+s.arm.roll);
         var support = new Angles(pitch+9, shoulder(pitch+9)+turn, 0);
-        var blade = new Angles(-6*g + 29*a.overhead -12*a.reach + s.blade.pitch + 13*r,
-                s.blade.yaw + 8*r, 9*h + 30*g -46*a.wrist + s.blade.roll - 19*r);
-        return new Frame(main, support, blade, h, a.side*10 + s.torso);
+        var blade = new Angles(-6*g + 37*a.overhead -17*a.reach + s.blade.pitch + 13*r,
+                s.blade.yaw + 8*r, 9*h + 30*g -55*a.wrist + s.blade.roll - 19*r);
+        return new Frame(main, support, blade, h, a.side*18 + s.torso + 6*a.overhead, 12*a.reach - 5*a.lift);
     }
 }

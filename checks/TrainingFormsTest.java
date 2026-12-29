@@ -6,6 +6,20 @@ import static com.igorsusq.galacticlightsabers.entity.TrainingPlan.Action.*;
 public class TrainingFormsTest {
     public static void main(String[] args) {
         for(var form:CombatForm.values()) {
+            var clock=new com.igorsusq.galacticlightsabers.combat.StrikeClock();
+            int start=0;
+            for(int cut=1;cut<=3;cut++) {
+                assert clock.begin(start,form)==cut;
+                for(int i=0;i<form.duration(cut);i++) {
+                    assert clock.begin(start+i,form)==0;
+                    assert clock.consume(start+i)==(i==form.impact(cut));
+                    assert !clock.consume(start+i);
+                }
+                start+=form.duration(cut);
+            }
+            assert clock.begin(start,form)==1;
+            clock.cancel();
+            assert !clock.consume(start+form.impact(1));
             var plan=new TrainingPlan(form);
             int windup=-1, consecutive=0, guard=0, hits=0;
             for(int t=0;t<1200;t++) {

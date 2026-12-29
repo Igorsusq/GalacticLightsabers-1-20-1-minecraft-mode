@@ -49,7 +49,7 @@ final class SaberAnimations {
                 blend *= frame.grip();
                 a = frame.support();
             } else if (name.equals(left ? "leftItem" : "rightItem")) a = frame.blade();
-            else if (name.equals("torso")) a = new CombatPose.Angles(0, frame.turn(), 0);
+            else if (name.equals("torso")) a = new CombatPose.Angles(frame.lean(), frame.turn(), 0);
             else return base;
             int sign = left ? -1 : 1;
             float rad = (float)Math.PI/180;
@@ -57,3 +57,4 @@ final class SaberAnimations {
         }
     }
 }
+

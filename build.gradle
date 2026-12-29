@@ -148,6 +148,7 @@ tasks.named('check') { dependsOn 'verifySaberAssets' }
 def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     source = files(
             'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',

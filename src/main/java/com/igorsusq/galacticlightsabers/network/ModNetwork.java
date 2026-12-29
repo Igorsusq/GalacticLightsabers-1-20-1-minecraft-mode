@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="3";
+    private static final String PROTOCOL="4";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -32,6 +32,25 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(GuardImpactPacket.class,3,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(GuardImpactPacket::encode).decoder(GuardImpactPacket::decode)
                 .consumerMainThread(GuardImpactPacket::handle).add();
+        CHANNEL.messageBuilder(Request.class,4,NetworkDirection.PLAY_TO_SERVER)
+                .encoder((p,b)->b.writeInt(p.target)).decoder(b->new Request(b.readInt()))
+                .consumerMainThread((p,c)->{
+                    ServerPlayer sender=c.get().getSender();
+                    if(sender!=null) com.igorsusq.galacticlightsabers.combat.SaberStrikes.begin(sender,p.target);
+                }).add();
+        CHANNEL.messageBuilder(Strike.class,5,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->{b.writeInt(p.entity); b.writeByte(p.form); b.writeByte(p.cut);})
+                .decoder(b->new Strike(b.readInt(),b.readByte(),b.readByte()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.ClientForgeEvents.strike(p.entity,CombatForm.safe(p.form),p.cut);
+                }).add();
+    }
+    private record Request(int target) {}
+    private record Strike(int entity,int form,int cut) {}
+    public static void requestStrike(int id){ CHANNEL.sendToServer(new Request(id)); }
+    public static void strike(ServerPlayer player,CombatForm form,int cut){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->player),
+                new Strike(player.getId(),form.ordinal(),cut));
     }
     public static void guardImpact(net.minecraft.world.entity.LivingEntity entity, boolean parry) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->entity),

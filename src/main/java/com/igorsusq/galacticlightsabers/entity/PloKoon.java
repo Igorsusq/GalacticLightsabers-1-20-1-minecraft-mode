@@ -102,7 +102,7 @@ public final class PloKoon extends PathfinderMob {
                 entityData.set(FORM, form.ordinal());
                 signalCut(0);
                 plan=new TrainingPlan(form);
-                elapsed=0; lastApproach=-10; igniteAfter=20+random.nextInt(81); ignited=false;
+                elapsed=0; lastApproach=-10; igniteAfter=10+random.nextInt(41); ignited=false;
                 retract();
                 setHealth(getMaxHealth()); message(player,"start");
                 player.sendSystemMessage(Component.translatable("training.galacticlightsabers.form",

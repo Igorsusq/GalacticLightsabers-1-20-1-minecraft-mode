@@ -34,7 +34,7 @@ public class FormsTest {
         for(int i=0;i<10;i++) p.tick(false,-1);
         assert p.grip(1)==0;
         p.tick(false,0);
-        for(int i=1;i<=3;i++) p.tick(false,i);
+        for(int i=1;i<=2;i++) p.tick(false,i);
         assert p.arc(0).reach()>.99F && Math.abs(p.arc(0).side())<.15F;
         p.tick(false,-1,true,-1);
         assert p.clip()==CombatPose.IDLE;

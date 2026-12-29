@@ -41,11 +41,13 @@ final class FormMotion {
 
     static Arc attack(CombatForm form, int cut, float t, float contact) {
         // Windup peaks before server contact; the follow-through peaks just after it.
-        float w = envelope(t, 0, contact*.48F, contact+.10F);
-        float f = envelope(t, contact*.48F, contact+.15F, 1);
+        float span = Math.min(.18F, contact*.52F);
+        float w = envelope(t, 0, contact-span, contact+span);
+        float f = envelope(t, contact-span, contact+span, 1);
         float v = envelope(t, 0, contact, 1);
-        float e = envelope(t, 0, contact*.55F, contact+.08F) -
-                envelope(t, contact*.55F, contact+.17F, 1);
+        float e = w-f;
+        if (form == CombatForm.ATARU || form == CombatForm.VAAPAD)
+            e += .52F * envelope(t, contact+span, contact+span+(1-contact-span)*.52F, 1);
         float q = envelope(t, 0, contact*.33F, contact*.78F);
         return switch(form) {
             case SHII_CHO -> switch(cut) {

@@ -19,7 +19,7 @@ public class TrainingTest {
                 assert plan.cut()==(attacks++%3)+1;
             }
             if(a==HIT) {
-                assert tick-start==(plan.cut()==3?4:3);
+                assert tick-start==(plan.cut()==3?3:2);
                 hits++;
             }
         }
@@ -38,3 +38,4 @@ public class TrainingTest {
         System.out.println("Trainer: 3 strikes, guard, movement, missed hits and stagger OK");
     }
 }
+

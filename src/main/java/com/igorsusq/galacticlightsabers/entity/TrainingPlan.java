@@ -6,7 +6,7 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 final class TrainingPlan {
     enum Action { WAIT, APPROACH, SIDESTEP, RETREAT, GUARD, WINDUP, HIT }
     private boolean lastMoveGuard;
-    private int nextMove = 12, impact = -1, guardUntil, cut, attacks;
+    private int recoverUntil, nextMove = 12, impact = -1, guardUntil, cut, attacks;
     private final CombatForm form;
     TrainingPlan() { this(CombatForm.SHII_CHO); }
     TrainingPlan(CombatForm form) { this.form = form; }
@@ -14,6 +14,7 @@ final class TrainingPlan {
     void stagger(int tick) {
         impact = -1;
         guardUntil = 0;
+        recoverUntil = 0;
         nextMove = tick + 12;
     }
     Action decide(int t, double distance, boolean visible, boolean charging,
@@ -23,6 +24,7 @@ final class TrainingPlan {
             impact = -1;
             return visible && distance <= 3 ? Action.HIT : Action.WAIT;
         }
+        if (t < recoverUntil) return Action.WAIT;
         if (t < guardUntil) return Action.GUARD;
         if (!visible || distance > 2.85 && !incomingArrow) return Action.APPROACH;
         if (t < nextMove && !incomingArrow) return distance < 1.55 ? Action.RETREAT : Action.SIDESTEP;
@@ -39,6 +41,7 @@ final class TrainingPlan {
         lastMoveGuard = false;
         attacks++;
         impact = t + form.impact(cut);
+        recoverUntil = t + form.duration(cut);
         nextMove = t + form.interval() + (int)(chance*7);
         return Action.WINDUP;
     }

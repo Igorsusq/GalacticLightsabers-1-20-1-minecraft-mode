@@ -34,6 +34,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             blend(rightArm, frame.main(), weight);
             blend(leftArm, frame.support(), weight*frame.grip());
             body.yRot += (rad(frame.turn())-body.yRot)*weight;
+            body.xRot += (rad(frame.lean())-body.xRot)*weight;
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             jacket.copyFrom(body);
