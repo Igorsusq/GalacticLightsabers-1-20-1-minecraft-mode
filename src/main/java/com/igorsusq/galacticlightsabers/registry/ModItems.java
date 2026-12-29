@@ -15,5 +15,8 @@ public final class ModItems {
     public static final RegistryObject<Item> RED_LIGHTSABER = ITEMS.register("red_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.RED, new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> PURPLE_LIGHTSABER = ITEMS.register("purple_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.PURPLE, new Item.Properties().stacksTo(1)));
 
+    public static final RegistryObject<Item> PLO_EGG = ITEMS.register("plo_koon_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.PLO_KOON, 0x623720, 0x54BDFF, new Item.Properties()));
+
     private ModItems() {}
 }

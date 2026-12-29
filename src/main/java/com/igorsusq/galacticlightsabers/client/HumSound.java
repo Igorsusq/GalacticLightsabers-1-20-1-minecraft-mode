@@ -4,24 +4,28 @@ import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 
-/** Looping hum that follows a player while an active saber is in the main hand. */
+/** Looping hum that follows a wielder while an active saber is in the main hand. */
 public class HumSound extends AbstractTickableSoundInstance {
-    private final Player player;
+    private final LivingEntity player;
     private final LightsaberItem saber;
 
-    public HumSound(Player player, LightsaberItem saber) {
+    public HumSound(LivingEntity player, LightsaberItem saber) {
         super(saber.sounds().hum().get(), SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
         this.player = player;
         this.saber = saber;
         this.looping = true;
         this.delay = 0;
-        this.volume = 0.35F;
+        this.volume = 0.2975F; // 85% of the 0.1.5 idle volume.
         follow();
     }
 
-    public boolean matches(Player other, LightsaberItem item) {
+    boolean gone(net.minecraft.client.multiplayer.ClientLevel world) {
+        return player.isRemoved() || world.getEntity(player.getId()) != player;
+    }
+
+    public boolean matches(LivingEntity other, LightsaberItem item) {
         return player == other && saber.sounds() == item.sounds();
     }
 

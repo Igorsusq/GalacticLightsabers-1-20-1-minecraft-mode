@@ -1,0 +1,147 @@
+package com.igorsusq.galacticlightsabers.entity;
+
+import com.igorsusq.galacticlightsabers.combat.SaberGuard;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import com.igorsusq.galacticlightsabers.registry.ModItems;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+public final class PloKoon extends PathfinderMob {
+    private static final EntityDataAccessor<Integer> STRIKE =
+            SynchedEntityData.defineId(PloKoon.class, EntityDataSerializers.INT);
+    private ServerPlayer student;
+    private TrainingPlan plan;
+    private int elapsed;
+    private int lastApproach;
+
+    public PloKoon(EntityType<? extends PloKoon> type, Level level) {
+        super(type, level);
+        setPersistenceRequired();
+        setCustomNameVisible(true);
+        var sword = new ItemStack(ModItems.BLUE_LIGHTSABER.get());
+        LightsaberItem.setActive(sword, true, level.getGameTime()-8);
+        setItemSlot(EquipmentSlot.MAINHAND, sword);
+        setDropChance(EquipmentSlot.MAINHAND, -1);
+    }
+    public static AttributeSupplier.Builder attributes() {
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 100)
+                .add(Attributes.MOVEMENT_SPEED, .28).add(Attributes.FOLLOW_RANGE, 20)
+                .add(Attributes.ATTACK_DAMAGE, 1);
+    }
+    @Override public net.minecraft.world.entity.HumanoidArm getMainArm() {
+        return net.minecraft.world.entity.HumanoidArm.RIGHT;
+    }
+    @Override protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 7));
+    }
+    @Override protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(STRIKE, 0);
+    }
+    public int strike() { return entityData.get(STRIKE); }
+    public boolean trainingWith(Player player) { return student == player; }
+    public void stagger() {
+        if (plan != null) plan.stagger(elapsed);
+        stopUsingItem();
+    }
+    private static void message(Player player, String key) {
+        player.displayClientMessage(Component.translatable("training.galacticlightsabers."+key), true);
+    }
+    @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty())
+            return super.mobInteract(player, hand);
+        if (player instanceof ServerPlayer server && !player.isSpectator()) {
+            if (student == player) finish();
+            else if (student != null) message(player, "busy");
+            else if (player.getHealth() <= 4) message(player, "low");
+            else {
+                student = server;
+                entityData.set(STRIKE, 0);
+                plan = new TrainingPlan();
+                elapsed = 0;
+                lastApproach = -10;
+                setHealth(getMaxHealth());
+                message(player, "start");
+            }
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+    public void finish() {
+        if (student != null && !student.isRemoved()) message(student, "stop");
+        student = null;
+        plan = null;
+        stopUsingItem();
+        getNavigation().stop();
+        setAggressive(false);
+        if (isAlive()) setHealth(getMaxHealth());
+    }
+    private boolean threatened() {
+        return !level().getEntitiesOfClass(AbstractArrow.class, getBoundingBox().inflate(7), arrow ->
+                arrow.getOwner() == student && arrow.getDeltaMovement().dot(position().subtract(arrow.position())) > .2
+                && hasLineOfSight(arrow)).isEmpty();
+    }
+    @Override protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (student == null) return;
+        if (student.isRemoved() || student.level()!=level() || !student.isAlive() || student.isSpectator()
+                || student.getHealth() <= 4 || distanceToSqr(student) >= 256 || ++elapsed > 3600) {
+            finish();
+            return;
+        }
+        getLookControl().setLookAt(student, 35, 35);
+        lookAt(student, 35, 35);
+        setYBodyRot(getYRot());
+        boolean visible = hasLineOfSight(student);
+        var action = plan.decide(elapsed, distanceTo(student), visible, student.getAttackStrengthScale(0) > .84F,
+                SaberGuard.raised(student), elapsed%2 == 0 && threatened(), random.nextFloat());
+        if (action != TrainingPlan.Action.GUARD && isUsingItem()) stopUsingItem();
+        if (action != TrainingPlan.Action.APPROACH) getNavigation().stop();
+        switch (action) {
+            case APPROACH -> {
+                if (elapsed-lastApproach >= 5 || getNavigation().isDone()) {
+                    getNavigation().moveTo(student, 1.08);
+                    lastApproach = elapsed;
+                }
+            }
+            case RETREAT -> getMoveControl().strafe(-.65F, .25F);
+            case SIDESTEP -> getMoveControl().strafe(0, (elapsed/30)%2==0 ? .42F : -.42F);
+            case GUARD -> {
+                if (!isUsingItem()) startUsingItem(InteractionHand.MAIN_HAND);
+            }
+            case WINDUP -> {
+                entityData.set(STRIKE, plan.cut());
+                swing(InteractionHand.MAIN_HAND);
+            }
+            case HIT -> {
+                if (!SaberGuard.facing(this, student)) break;
+                // Reduced training damage. Use the same vanilla melee source as regular mobs.
+                var target = student;
+                if (target.hurt(damageSources().mobAttack(this), Math.min(4F, target.getHealth()-2F))) {
+                    var saber = (LightsaberItem)ModItems.BLUE_LIGHTSABER.get();
+                    level().playSound(null, target.blockPosition(), saber.sounds().hit().get(), SoundSource.PLAYERS, .48F, 1);
+                    if (target.getHealth() <= 4 && student != null) finish();
+                }
+            }
+            case WAIT -> {}
+        }
+    }
+}

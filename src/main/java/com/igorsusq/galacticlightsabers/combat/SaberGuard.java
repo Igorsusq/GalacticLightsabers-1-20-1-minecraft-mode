@@ -1,0 +1,157 @@
+package com.igorsusq.galacticlightsabers.combat;
+
+import com.igorsusq.galacticlightsabers.GalacticLightsabers;
+import com.igorsusq.galacticlightsabers.entity.PloKoon;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.WeakHashMap;
+
+@Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID)
+public final class SaberGuard {
+    private static final WeakHashMap<LivingEntity, Long> LAST_PARRY = new WeakHashMap<>();
+    private record Clash(int opponent, long time) {}
+    private static final WeakHashMap<LivingEntity, Clash> LAST_CLASH = new WeakHashMap<>();
+    private SaberGuard() {}
+
+    private static boolean armed(LivingEntity entity) {
+        return (entity instanceof Player || entity instanceof PloKoon) && entity.isAlive() && !entity.isSpectator()
+                && entity.getMainHandItem().getItem() instanceof LightsaberItem
+                && LightsaberItem.isActive(entity.getMainHandItem());
+    }
+    public static boolean raised(LivingEntity entity) {
+        return armed(entity) && entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.MAIN_HAND
+                && entity.getUseItem().getItem() == entity.getMainHandItem().getItem();
+    }
+    public static boolean facing(LivingEntity a, LivingEntity b) {
+        return GuardRules.inFront(a.getYRot(), b.getX()-a.getX(), b.getZ()-a.getZ());
+    }
+    private static LivingEntity threat(LivingEntity defender, DamageSource source) {
+        if (defender.level().isClientSide || !armed(defender) || defender.isInvulnerableTo(source)) return null;
+        if (!(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
+                || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)) || source.is(DamageTypeTags.BYPASSES_SHIELD))
+            return null;
+        if (!(source.getDirectEntity() instanceof LivingEntity attacker)
+                || attacker == defender || attacker != source.getEntity()) return null;
+        if (attacker instanceof Player a && defender instanceof Player b && !a.canHarmPlayer(b)) return null;
+        return facing(defender, attacker) ? attacker : null;
+    }
+    private static void recoil(LivingEntity target, LivingEntity other, double amount) {
+        target.knockback(amount, other.getX()-target.getX(), other.getZ()-target.getZ());
+        if (target instanceof ServerPlayer) target.hurtMarked = true;
+        if (target instanceof PloKoon trainer) trainer.stagger();
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void parry(LivingAttackEvent event) {
+        var defender = event.getEntity();
+        if (event.getAmount() <= 0) return;
+        LivingEntity attacker = threat(defender, event.getSource());
+        if (attacker == null) return;
+        long tick = defender.level().getGameTime();
+        if (raised(defender)) {
+            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender))) return;
+            LAST_PARRY.put(defender, tick);
+            event.setCanceled(true);
+            recoil(attacker, defender, .52);
+            feedback(defender, true, true);
+            return;
+        }
+        if (!armed(attacker) || !facing(attacker, defender) || defender.distanceToSqr(attacker)>12.25) return;
+        var last = LAST_CLASH.get(defender);
+        if (last != null && last.opponent == attacker.getId() && tick-last.time <= 3) {
+            event.setCanceled(true);
+            return;
+        }
+        if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND
+                || defender.swingTime > 4 || defender.swingTime < -1) return;
+        event.setCanceled(true);
+        LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));
+        LAST_CLASH.put(attacker, new Clash(defender.getId(), tick));
+        recoil(attacker, defender, .28);
+        recoil(defender, attacker, .28);
+        feedback(defender, true, true);
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void block(LivingHurtEvent event) {
+        var defender = event.getEntity();
+        if (event.getAmount() <= 0 || !raised(defender)) return;
+        LivingEntity attacker = threat(defender, event.getSource());
+        if (attacker == null) return;
+        event.setAmount(GuardRules.reducedDamage(event.getAmount()));
+        feedback(defender, false, !armed(attacker));
+    }
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void training(LivingDamageEvent event) {
+        if (event.getEntity().level().isClientSide || event.getAmount() <= 0) return;
+        if (event.getEntity() instanceof PloKoon trainer && event.getSource().getEntity() instanceof Player p
+                && trainer.trainingWith(p) && event.getAmount() >= trainer.getHealth()) {
+            event.setCanceled(true);
+            trainer.finish();
+        } else if (event.getSource().getEntity() instanceof PloKoon trainer
+                && event.getEntity() instanceof Player p && trainer.trainingWith(p)) {
+            event.setAmount(Math.min(event.getAmount(), Math.max(0, p.getHealth()-2)));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void reflect(ProjectileImpactEvent event) {
+        if (event.getImpactResult()!=ProjectileImpactEvent.ImpactResult.DEFAULT
+                || !(event.getProjectile() instanceof AbstractArrow arrow)
+                || !(arrow.level() instanceof ServerLevel level)
+                || (arrow.getType()!=EntityType.ARROW && arrow.getType()!=EntityType.SPECTRAL_ARROW)
+                || !(event.getRayTraceResult() instanceof EntityHitResult hit)
+                || !(hit.getEntity() instanceof LivingEntity defender) || !raised(defender)
+                || arrow.getOwner()==defender) return;
+        var v = arrow.getDeltaMovement();
+        if (v.lengthSqr()<.01 || !GuardRules.inFront(defender.getYRot(), -v.x, -v.z)) return;
+        // A fresh flight resets vanilla's leftOwner and piercing state. This avoids
+        // skipping a full tick of collisions, hitting the defender or cloning pickups.
+        if (!(arrow.getType().create(level) instanceof AbstractArrow reflected)) return;
+        CompoundTag data = arrow.saveWithoutId(new CompoundTag());
+        data.remove("UUID");
+        data.remove("Owner");
+        data.remove("LeftOwner");
+        data.remove("Passengers");
+        reflected.load(data);
+        reflected.setOwner(defender);
+        reflected.pickup = arrow.pickup;
+        reflected.setPos(defender.getEyePosition().add(0,-.12,0));
+        var aim = defender.getLookAngle();
+        reflected.shoot(aim.x, aim.y, aim.z, (float)Math.min(3.2,v.length()), 0);
+        if (!level.addFreshEntity(reflected)) return;
+        event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
+        feedback(defender, true, true);
+    }
+    private static void feedback(LivingEntity defender, boolean parry, boolean playSound) {
+        double yaw = Math.toRadians(defender.getYRot());
+        ((ServerLevel)defender.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                defender.getX()-Math.sin(yaw)*.72, defender.getEyeY()-.29,
+                defender.getZ()+Math.cos(yaw)*.72, parry ? 14 : 5, .11,.13,.11,.07);
+        if (playSound) {
+            LightsaberItem saber = (LightsaberItem) defender.getMainHandItem().getItem();
+            defender.level().playSound(null, defender.getX(), defender.getY(), defender.getZ(),
+                    saber.sounds().hit().get(), SoundSource.PLAYERS, parry ? .65F : .43F,
+                    parry ? 1.18F : .95F);
+        }
+    }
+}

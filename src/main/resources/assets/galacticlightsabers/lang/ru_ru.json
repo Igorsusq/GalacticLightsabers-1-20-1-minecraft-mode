@@ -10,5 +10,12 @@
   "subtitles.galacticlightsabers.ignite": "Световой меч включается",
   "subtitles.galacticlightsabers.retract": "Световой меч выключается",
   "subtitles.galacticlightsabers.swing": "Взмах светового меча",
-  "subtitles.galacticlightsabers.hit": "Удар светового меча"
+  "subtitles.galacticlightsabers.hit": "Удар светового меча",
+  "subtitles.galacticlightsabers.turn": "Клинок гудит при повороте",
+  "entity.galacticlightsabers.plo_koon": "Пло Кун",
+  "item.galacticlightsabers.plo_koon_spawn_egg": "Яйцо призыва Пло Куна",
+  "training.galacticlightsabers.start": "Пло Кун начинает тренировку. Чтобы закончить, нажми ПКМ пустой рукой или отойди на 16 блоков.",
+  "training.galacticlightsabers.stop": "Пло Кун завершил тренировку.",
+  "training.galacticlightsabers.busy": "Пло Кун уже тренирует другого игрока.",
+  "training.galacticlightsabers.low": "Сначала восстанови здоровье."
 }

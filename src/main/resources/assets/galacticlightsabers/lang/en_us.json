@@ -10,5 +10,12 @@
   "subtitles.galacticlightsabers.ignite": "Lightsaber ignites",
   "subtitles.galacticlightsabers.retract": "Lightsaber retracts",
   "subtitles.galacticlightsabers.swing": "Lightsaber swings",
-  "subtitles.galacticlightsabers.hit": "Lightsaber strikes"
+  "subtitles.galacticlightsabers.hit": "Lightsaber strikes",
+  "subtitles.galacticlightsabers.turn": "Lightsaber moves",
+  "entity.galacticlightsabers.plo_koon": "Plo Koon",
+  "item.galacticlightsabers.plo_koon_spawn_egg": "Plo Koon Spawn Egg",
+  "training.galacticlightsabers.start": "Training with Plo Koon. Use an empty hand again or move 16 blocks away to stop.",
+  "training.galacticlightsabers.stop": "Plo Koon ended the training session.",
+  "training.galacticlightsabers.busy": "Plo Koon is already training another player.",
+  "training.galacticlightsabers.low": "Recover some health first."
 }

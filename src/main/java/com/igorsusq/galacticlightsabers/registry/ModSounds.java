@@ -14,14 +14,14 @@ public final class ModSounds {
     /** Sound set for Jedi blades and for the red Sith blade. */
     public record Set(RegistryObject<SoundEvent> hum, RegistryObject<SoundEvent> ignite,
                       RegistryObject<SoundEvent> retract, RegistryObject<SoundEvent> swing,
-                      RegistryObject<SoundEvent> hit) {}
+                      RegistryObject<SoundEvent> hit, RegistryObject<SoundEvent> turn) {}
 
     public static final Set JEDI = set("jedi");
     public static final Set SITH = set("sith");
 
     private static Set set(String kind) {
         return new Set(sound("hum_" + kind), sound("ignite_" + kind), sound("retract_" + kind),
-                sound("swing_" + kind), sound("hit_" + kind));
+                sound("swing_" + kind), sound("hit_" + kind), sound("turn_" + kind));
     }
 
     private static RegistryObject<SoundEvent> sound(String name) {

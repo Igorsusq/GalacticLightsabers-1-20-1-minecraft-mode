@@ -2,6 +2,12 @@ package com.igorsusq.galacticlightsabers.item;
 
 import com.igorsusq.galacticlightsabers.registry.ModSounds;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import java.util.function.Consumer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +21,7 @@ public class LightsaberItem extends SwordItem {
     public static final String ACTIVE_TAG = "LightsaberActive";
     public static final String TOGGLED_TAG = "LightsaberToggled";
     private static final String START_TAG = "LightsaberStart";
+    private static final SwingSoundLimiter<LivingEntity> SWING_SOUNDS = new SwingSoundLimiter<>();
     private static final float ANIMATION_TICKS = 8.0F;
 
     public enum Color { BLUE, GREEN, RED, PURPLE }
@@ -24,6 +31,29 @@ public class LightsaberItem extends SwordItem {
         // Player base (1) + iron tier bonus (2) + modifier (7) = 10 damage = 5 hearts.
         super(Tiers.IRON, 7, -2.4F, properties);
         this.color = color;
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new com.igorsusq.galacticlightsabers.client.SaberHand());
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (hand != InteractionHand.MAIN_HAND || !isActive(stack))
+            return InteractionResultHolder.pass(stack);
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
+    }
+
+    // Leave UseAnim.NONE in place. Vanilla's shield pose also blocks projectiles.
+    @Override public int getUseDuration(ItemStack stack) { return 72000; }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
+        if (!isActive(stack) || user.getUsedItemHand() != InteractionHand.MAIN_HAND)
+            user.stopUsingItem();
     }
 
     public Color getColor() { return color; }
@@ -63,20 +93,21 @@ public class LightsaberItem extends SwordItem {
 
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        if (!entity.level().isClientSide && isActive(stack) && !entity.swinging) {
-            play(entity, sounds().swing().get());
+        if (!entity.level().isClientSide && isActive(stack) && !entity.swinging
+                && SWING_SOUNDS.allow(entity, entity.level().getGameTime())) {
+            play(entity, sounds().swing().get(), 0.32F);
         }
         return false;
     }
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (isActive(stack)) play(target, sounds().hit().get());
+        if (isActive(stack)) play(target, sounds().hit().get(), 0.8F);
         return super.hurtEnemy(stack, target, attacker);
     }
 
-    private static void play(LivingEntity source, SoundEvent sound) {
+    private static void play(LivingEntity source, SoundEvent sound, float volume) {
         source.level().playSound(null, source.getX(), source.getY(), source.getZ(),
-                sound, SoundSource.PLAYERS, 0.8F, 0.95F + source.getRandom().nextFloat() * 0.1F);
+                sound, SoundSource.PLAYERS, volume, 0.95F + source.getRandom().nextFloat() * 0.1F);
     }
 }

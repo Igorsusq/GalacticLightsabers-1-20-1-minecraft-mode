@@ -27,7 +27,9 @@
   "hit_jedi": {
     "subtitle": "subtitles.galacticlightsabers.hit",
     "sounds": [
-      "galacticlightsabers:hit_jedi"
+      "galacticlightsabers:hit_jedi",
+      "galacticlightsabers:hit_jedi_2",
+      "galacticlightsabers:hit_jedi_3"
     ]
   },
   "hum_sith": {
@@ -58,7 +60,21 @@
   "hit_sith": {
     "subtitle": "subtitles.galacticlightsabers.hit",
     "sounds": [
-      "galacticlightsabers:hit_sith"
+      "galacticlightsabers:hit_sith",
+      "galacticlightsabers:hit_sith_2",
+      "galacticlightsabers:hit_sith_3"
+    ]
+  },
+  "turn_sith": {
+    "subtitle": "subtitles.galacticlightsabers.turn",
+    "sounds": [
+      "galacticlightsabers:turn_sith"
+    ]
+  },
+  "turn_jedi": {
+    "subtitle": "subtitles.galacticlightsabers.turn",
+    "sounds": [
+      "galacticlightsabers:turn_jedi"
     ]
   }
 }
