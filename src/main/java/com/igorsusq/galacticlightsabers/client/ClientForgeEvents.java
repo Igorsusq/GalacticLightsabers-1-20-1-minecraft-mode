@@ -123,7 +123,7 @@ public class ClientForgeEvents {
                 POSES.put(player, held);
             }
             held.pose().setForm(cue == null ? CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)) : cue.form());
-            held.pose().tick(guarding, -1, player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
+            held.pose().tick(guarding, -1, !ForceClient.active(player) && player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
         }
         if (ClientModEvents.animationsEnabled) SaberAnimations.update(player, pose(player));
     }
@@ -132,6 +132,7 @@ public class ClientForgeEvents {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getInstance();
+        ForceClient.tick(minecraft);
         BladeMotionSound.update(minecraft);
 
         if (minecraft.player == null || minecraft.level == null) {

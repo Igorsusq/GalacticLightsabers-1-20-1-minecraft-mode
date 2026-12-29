@@ -172,3 +172,30 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     }
     tasks.named('check') { dependsOn run }
 }
+
+// Generate original pixel textures during resource processing, including labPBR companions.
+processResources.doLast {
+    def root = new File(destinationDir, "assets/galacticlightsabers/textures")
+    def paint = { String name, int size, Closure pixel ->
+        def output = new File(root, name+'.png')
+        output.parentFile.mkdirs()
+        def image = new java.awt.image.BufferedImage(size,size,2)
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            image.setRGB(x,y,((Number)pixel(x,y)).intValue())
+        javax.imageio.ImageIO.write(image,'png',output)
+    }
+    def palette=[0x141823,0x353942,0x7d8691,0xc0c7ca,0x861421,0xff3240,0x080c13,0x50443e]
+    paint('item/eclipse_hilt',64){ x,y ->
+        int band=y.intdiv(8)
+        int shade=(x%8==0?14:x%8==7?-7:0)+(y%8==0?5:0)
+        int color=palette[band]
+        def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade)) }
+        0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
+    }
+    paint('effect/force_arc',32){ x,y ->
+        int d=Math.abs(2*x-31)
+        d<5 ? 0xfffaffffL : d<9 ? 0xff9adfffL : d<15 ? 0xc06372ffL : d<23 ? 0x684d31ea : 0x203821cb
+    }
+    paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
+}

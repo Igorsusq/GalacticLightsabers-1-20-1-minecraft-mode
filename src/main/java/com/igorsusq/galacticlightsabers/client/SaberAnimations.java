@@ -23,8 +23,12 @@ final class SaberAnimations {
 
     static final class Layer implements IAnimation {
         private boolean left;
+        private float cast,oldCast;
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
+            oldCast=cast;
+            float target=ForceClient.charge(player);
+            cast+=Math.max(-.25F,Math.min(.33F,target-cast));
             boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
             float side = mirror ? -1 : 1;
             yawBefore = side*net.minecraft.util.Mth.wrapDegrees(player.yHeadRotO-player.yBodyRotO);
@@ -45,12 +49,22 @@ final class SaberAnimations {
             if (next != null || (weight == 0 && before == 0)) pose = next;
             frame = null;
         }
-        @Override public boolean isActive() { return pose != null; }
+        @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0; }
         @Override public void setupAnim(float partial) {
             frame = pose == null ? null : pose.frame(partial, age+partial,
                     yawBefore + partial*(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
         }
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
+            float power=oldCast+partial*(cast-oldCast);
+            if(power>0 && name.equals(left?"rightArm":"leftArm")){
+                float sign=left?-1:1;
+                float pulse=(float)Math.sin((age+partial)*1.8);
+                if(type==TransformType.ROTATION){
+                    var extended=new Vec3f((float)Math.toRadians(-92+pitchNow+2*pulse),sign*.08F,sign*(-.12F+.06F*pulse));
+                    return base.scale(1-power).add(extended.scale(power));
+                }
+                if(type==TransformType.POSITION)return base;
+            }
             if (pose == null || (type != TransformType.ROTATION && type != TransformType.POSITION)) return base;
             if (frame == null) setupAnim(partial);
             float blend = CombatPose.smooth(before + (weight-before)*partial);

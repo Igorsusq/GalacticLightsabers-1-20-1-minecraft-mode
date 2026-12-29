@@ -26,8 +26,9 @@ public final class SaberStrikes {
     }
     private static final WeakHashMap<ServerPlayer,State> states = new WeakHashMap<>();
 
+    static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
-        return p.isAlive() && !p.isSpectator() && !p.isUsingItem()
+        return !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
                 && p.getMainHandItem().getItem() instanceof LightsaberItem
                 && LightsaberItem.isActive(p.getMainHandItem());
     }
