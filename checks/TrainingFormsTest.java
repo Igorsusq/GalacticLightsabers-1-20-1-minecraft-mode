@@ -20,6 +20,12 @@ public class TrainingFormsTest {
             assert clock.begin(start,form)==1;
             clock.cancel();
             assert !clock.consume(start+form.impact(1));
+            assert clock.begin(start+form.duration(1)-1,form)==0;
+            assert clock.begin(start+form.duration(1),form)==1;
+            var recovery=new TrainingPlan(form);
+            assert recovery.decide(100,2,true,false,false,false,.99F)==WINDUP;
+            for(int i=1;i<form.duration(1);i++)
+                assert recovery.decide(100+i,2,true,false,false,true,.99F)==(i==form.impact(1)?HIT:WAIT);
             var plan=new TrainingPlan(form);
             int windup=-1, consecutive=0, guard=0, hits=0;
             for(int t=0;t<1200;t++) {

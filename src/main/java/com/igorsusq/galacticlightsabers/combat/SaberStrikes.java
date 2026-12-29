@@ -43,6 +43,13 @@ public final class SaberStrikes {
         return box.contains(eye) || box.clip(eye,eye.add(p.getLookAngle().scale(p.isCreative()? 5 : 3))).isPresent();
     }
 
+    public static void interrupt(ServerPlayer p) {
+        State s = states.get(p);
+        if (s == null || s.weapon == null) return;
+        s.clock.cancel();
+        s.weapon = null;
+    }
+
     public static void begin(ServerPlayer p, int id) {
         if (!armed(p)) return;
         State s=states.computeIfAbsent(p, ignored->new State());

@@ -85,6 +85,7 @@ public final class SaberGuard {
         if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND
                 || defender.swingTime > 4 || defender.swingTime < -1) return;
         event.setCanceled(true);
+        if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
         LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));
         LAST_CLASH.put(attacker, new Clash(defender.getId(), tick));
         recoil(attacker, defender, .28);
