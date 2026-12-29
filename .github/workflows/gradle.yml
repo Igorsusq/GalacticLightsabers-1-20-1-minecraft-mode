@@ -26,45 +26,38 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Validate and extract Sith lightsaber assets
+      - name: Repair and extract Sith lightsaber assets
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import base64
-          import pathlib
-          import zipfile
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
 
-          source = pathlib.Path("sith_lightsaber_assets.zip")
-          if not source.exists():
-              raise SystemExit("Missing sith_lightsaber_assets.zip in repository root")
+          if [ ! -f sith_lightsaber_assets.zip ]; then
+            echo "::error::sith_lightsaber_assets.zip is missing from repository root"
+            exit 1
+          fi
 
-          data = source.read_bytes()
-          archive = source
+          echo "Archive size:"
+          stat -c '%s bytes' sith_lightsaber_assets.zip
+          echo "Checking original archive..."
+          if unzip -t sith_lightsaber_assets.zip; then
+            ARCHIVE=sith_lightsaber_assets.zip
+          else
+            echo "Original ZIP is damaged. Attempting to reconstruct its directory..."
+            zip -FF sith_lightsaber_assets.zip --out /tmp/sith_lightsaber_assets_repaired.zip || true
+            if [ ! -s /tmp/sith_lightsaber_assets_repaired.zip ]; then
+              echo "::error::ZIP repair produced no output. Replace sith_lightsaber_assets.zip with a fresh ZIP exported from the asset folder."
+              exit 1
+            fi
+            unzip -t /tmp/sith_lightsaber_assets_repaired.zip
+            ARCHIVE=/tmp/sith_lightsaber_assets_repaired.zip
+          fi
 
-          if not zipfile.is_zipfile(archive):
-              try:
-                  decoded = base64.b64decode(data, validate=True)
-                  candidate = pathlib.Path("/tmp/sith_lightsaber_assets_decoded.zip")
-                  candidate.write_bytes(decoded)
-                  if zipfile.is_zipfile(candidate):
-                      archive = candidate
-              except Exception:
-                  pass
-
-          if not zipfile.is_zipfile(archive):
-              print("Asset file is neither a ZIP archive nor valid base64-encoded ZIP.")
-              print(f"Repository file size: {len(data)} bytes")
-              print(f"First 32 bytes: {data[:32]!r}")
-              raise SystemExit(1)
-
-          with zipfile.ZipFile(archive) as z:
-              bad = z.testzip()
-              if bad:
-                  raise SystemExit(f"Corrupt file inside asset archive: {bad}")
-              z.extractall("src/main/resources")
-              print("Extracted asset files:")
-              for name in z.namelist():
-                  print(f" - {name}")
-          PY
+          mkdir -p src/main/resources
+          unzip -o "$ARCHIVE" -d src/main/resources
+          echo "Extracted resource files:"
+          find src/main/resources -type f -print
 
       - name: Build mod
         run: gradle build
