@@ -17,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class ClientModEvents {
+    static boolean animationsEnabled;
     public static final KeyMapping TOGGLE_LIGHTSABER = new KeyMapping(
             "key.galacticlightsabers.toggle", GLFW.GLFW_KEY_R, "key.categories.galacticlightsabers");
 
@@ -28,6 +29,8 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            animationsEnabled = net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
+            if (animationsEnabled) SaberAnimations.register();
             registerBladeProperty(ModItems.BLUE_LIGHTSABER.get());
             registerBladeProperty(ModItems.GREEN_LIGHTSABER.get());
             registerBladeProperty(ModItems.RED_LIGHTSABER.get());
@@ -39,7 +42,7 @@ public class ClientModEvents {
         ItemProperties.register(item, new ResourceLocation(GalacticLightsabers.MOD_ID, "blade"),
                 (stack, level, entity, seed) -> {
                     var world = level != null ? level : Minecraft.getInstance().level;
-                    return world == null ? 0.0F : LightsaberItem.getBladeProgress(stack, world.getGameTime());
+                    return world == null ? 0.0F : LightsaberItem.getBladeProgress(stack, world.getGameTime(), Minecraft.getInstance().getFrameTime());
                 });
     }
 }

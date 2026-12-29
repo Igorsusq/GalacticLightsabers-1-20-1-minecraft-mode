@@ -6,7 +6,7 @@ plugins {
 }
 
 version = mod_version
- group = mod_group_id
+group = mod_group_id
 base { archivesName = mod_id }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -64,3 +64,68 @@ jar {
 }
 
 jar.finalizedBy('reobfJar')
+
+// Exclude obsolete flat copies from early snapshots of the repository.
+sourceSets.main.resources {
+    include 'META-INF/**', 'assets/**', 'data/**', 'pack.mcmeta'
+}
+
+// Validate packaged resources, so a misplaced model or texture breaks CI immediately.
+tasks.register('verifySaberAssets') {
+    dependsOn 'processResources'
+    doLast {
+        def assets = new File(processResources.destinationDir, "assets/${mod_id}")
+        def readJson = { path -> new groovy.json.JsonSlurper().parse(new File(assets, path)) }
+        def pathOf = { id ->
+            assert id.startsWith(mod_id + ':') : "Invalid mod resource: $id"
+            id.substring(mod_id.length() + 1)
+        }
+        def textures = [] as Set
+        ['blue','green','purple','red'].each { color ->
+            def name = "${color}_lightsaber"
+            def base = readJson("models/item/${name}.json")
+            assert base.overrides.size() == 10
+            assert base.elements && !base.parent
+            def prev = 0
+            def height = 0
+            def models = [base]
+            base.overrides.each { entry ->
+                def step = entry.predicate[mod_id + ':blade']
+                assert step > prev && step <= 1
+                prev = step
+                def frame = readJson("models/${pathOf(entry.model)}.json")
+                assert frame.elements.take(base.elements.size()) == base.elements : "Hilt changed in ${entry.model}"
+                def tip = frame.elements.collect { it.to[1] }.max()
+                assert tip > height
+                height = tip
+                models << frame
+            }
+            models.each { model ->
+                assert model.textures.hilt && model.textures.particle
+                model.elements.each { part ->
+                    (0..2).each { axis ->
+                        assert part.from[axis] >= -16 && part.from[axis] < part.to[axis] && part.to[axis] <= 32
+                    }
+                    part.faces.values().each { face ->
+                        assert face.texture.startsWith('#') && model.textures[face.texture.substring(1)]
+                    }
+                }
+                textures.addAll(model.textures.values())
+            }
+        }
+        textures.each { id ->
+            def png = new File(assets, "textures/${pathOf(id)}.png")
+            assert png.isFile() && javax.imageio.ImageIO.read(png) != null : "Invalid texture: $id"
+        }
+        def sounds = readJson("sounds.json")
+        ['jedi','sith'].each { family ->
+            ['hum','ignite','retract','swing','hit'].each { action ->
+                def clips = sounds["${action}_${family}"].sounds
+                assert clips
+                clips.each { id -> assert new File(assets, "sounds/${pathOf(id)}.ogg").length() > 0 }
+            }
+        }
+        logger.lifecycle("Verified all four hilts, 40 blade frames, ${textures.size()} textures and both sound sets.")
+    }
+}
+tasks.named('check') { dependsOn 'verifySaberAssets' }

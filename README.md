@@ -1,18 +1,29 @@
-# Galactic Lightsabers
+# Galactic Lightsabers 0.1.3
 
-Minecraft Forge 1.20.1 mod starter project. Java 17, Forge 47.2.0.
+Тестовая версия для Minecraft Java 1.20.1, Forge 47.2.0, Java 17.
+Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит 75da9ed.
 
-## Current prototype
-- Four registered lightsabers: blue, green, red and purple.
-- Dedicated creative tab.
-- R key sends a server packet to toggle the held lightsaber.
-- Toggle state is stored on the ItemStack and synchronized by normal inventory updates.
-- Base attack damage is configured to 10 points (5 hearts).
-- Four custom hilts, animated blades and original synthesized sounds (separate Sith set).
-- GitHub Actions builds the mod and uploads the JAR artifact.
+## Установка
 
-## Build
-Run `gradle build` with Gradle 8.8 and Java 17, or push to GitHub and download the artifact from Actions.
+1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
+2. Скопируй galacticlightsabers-0.1.3.jar в mods.
+3. Для стойки и двух чередующихся ударов от третьего лица добавь туда же [playerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar). Без этой библиотеки используются стандартные движения игрока. Для первого лица оставлена стандартная анимация руки.
+4. Запусти игру через профиль Forge. В сетевой игре установи одинаковую версию Galactic Lightsabers на клиент и сервер.
 
-## Next steps
-PlayerAnimator stances and attack animations (not implemented yet).
+## Что проверить
+
+- В творческом режиме открой вкладку Galactic Lightsabers. Должны появиться четыре разные рукоятки. Красную можно получить командой `/give @s galacticlightsabers:red_lightsaber`.
+- Возьми меч в основную руку. Клавиша R выдвигает и убирает клинок за 8 игровых тиков (около 0,4 с). Повторное нажатие во время движения меняет направление. При конфликте переназначь кнопку в настройках управления.
+- Проверь рукоятки в инвентаре, в руках от первого и третьего лица (F5) и на земле. Нажми F3+T для перезагрузки ресурсов и проверь ещё раз.
+- Сделай взмах в воздухе и удар по цели. Сравни звук красного и синего мечей. Гул должен прекратиться после выключения или смены слота.
+- Урон полностью заряженного обычного удара по цели без брони равен 10 единицам (5 сердец) при стандартных атрибутах. Как в исходнике, урон одинаков и с выключенным клинком.
+- При проблемах приложи logs/latest.log и скриншот. Укажи цвет меча, положение камеры, включён ли клинок и какие ресурспаки или графические моды установлены.
+
+## Разработка
+
+Для Windows запусти `gradlew.bat clean build`, для Linux или macOS — `./gradlew clean build`. Готовый JAR появится в build/libs. Тестовый клиент запускается задачей runClient. Для первой сборки требуется сеть.
+
+Исходники находятся в src/main/java, ресурсы в src/main/resources/assets/galacticlightsabers.
+Для каждого предмета есть модель выключенной рукоятки и десять самостоятельных моделей клинка. Все кадры содержат ту же геометрию рукоятки. Объёмные модели используют elements без родителя item/handheld. Ссылка galacticlightsabers:item/jedi_hilt_atlas ведёт в textures/item/jedi_hilt_atlas.png. Файлы в корне проекта не участвуют в сборке.
+
+Задача verifySaberAssets запускается при build. Она проверяет модели, координаты, последовательность кадров, текстуры и ссылки на звуки. Используются исходные синтезированные звуки проекта. Класс SaberAnimations задаёт движения рук через playerAnimator.

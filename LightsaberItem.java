@@ -14,6 +14,7 @@ import net.minecraft.world.item.Tiers;
 public class LightsaberItem extends SwordItem {
     public static final String ACTIVE_TAG = "LightsaberActive";
     public static final String TOGGLED_TAG = "LightsaberToggled";
+    private static final String START_TAG = "LightsaberStart";
     private static final float ANIMATION_TICKS = 8.0F;
 
     public enum Color { BLUE, GREEN, RED, PURPLE }
@@ -35,16 +36,20 @@ public class LightsaberItem extends SwordItem {
     }
 
     public static void setActive(ItemStack stack, boolean active, long gameTime) {
+        float start = getBladeProgress(stack, gameTime, 0);
+        stack.getOrCreateTag().putFloat(START_TAG, start);
         stack.getOrCreateTag().putBoolean(ACTIVE_TAG, active);
         stack.getOrCreateTag().putLong(TOGGLED_TAG, gameTime);
     }
 
     /** 0 = only the hilt, 1 = blade fully extended. */
-    public static float getBladeProgress(ItemStack stack, long gameTime) {
+    public static float getBladeProgress(ItemStack stack, long gameTime, float partialTick) {
         CompoundTag tag = stack.getTag();
         if (tag == null || !tag.contains(TOGGLED_TAG)) return isActive(stack) ? 1.0F : 0.0F;
-        float passed = Math.max(0.0F, Math.min(1.0F, (gameTime - tag.getLong(TOGGLED_TAG)) / ANIMATION_TICKS));
-        return isActive(stack) ? passed : 1.0F - passed;
+        boolean active = isActive(stack);
+        float start = tag.contains(START_TAG) ? tag.getFloat(START_TAG) : (active ? 0 : 1);
+        float passed = Math.max(0, gameTime - tag.getLong(TOGGLED_TAG) + partialTick) / ANIMATION_TICKS;
+        return net.minecraft.util.Mth.clamp(start + (active ? passed : -passed), 0.0F, 1.0F);
     }
 
     @Override
