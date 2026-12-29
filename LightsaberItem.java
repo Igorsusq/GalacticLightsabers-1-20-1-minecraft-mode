@@ -17,7 +17,7 @@ public class LightsaberItem extends SwordItem {
 
     public LightsaberItem(Color color, Item.Properties properties) {
         // Player base (1) + iron tier bonus (2) + modifier (7) = 10 damage = 5 hearts.
-        super(Tiers.IRON, 7.0F, -2.4F, properties);
+        super(Tiers.IRON, 7, -2.4F, properties);
         this.color = color;
     }
 
