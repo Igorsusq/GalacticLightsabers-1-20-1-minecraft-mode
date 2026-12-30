@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="2";
+    private static final String PROTOCOL="10";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -29,6 +29,74 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(SyncCombatFormPacket.class,2,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncCombatFormPacket::encode).decoder(SyncCombatFormPacket::decode)
                 .consumerMainThread(SyncCombatFormPacket::handle).add();
+        CHANNEL.messageBuilder(GuardImpactPacket.class,3,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(GuardImpactPacket::encode).decoder(GuardImpactPacket::decode)
+                .consumerMainThread(GuardImpactPacket::handle).add();
+        CHANNEL.messageBuilder(Request.class,4,NetworkDirection.PLAY_TO_SERVER)
+                .encoder((p,b)->b.writeInt(p.target)).decoder(b->new Request(b.readInt()))
+                .consumerMainThread((p,c)->{
+                    ServerPlayer sender=c.get().getSender();
+                    if(sender!=null) com.igorsusq.galacticlightsabers.combat.SaberStrikes.begin(sender,p.target);
+                }).add();
+        CHANNEL.messageBuilder(Strike.class,5,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->{b.writeInt(p.entity); b.writeByte(p.form); b.writeByte(p.cut);})
+                .decoder(b->new Strike(b.readInt(),b.readByte(),b.readByte()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.ClientForgeEvents.strike(p.entity,CombatForm.safe(p.form),p.cut);
+                }).add();
+        CHANNEL.messageBuilder(Command.class,6,NetworkDirection.PLAY_TO_SERVER)
+                .encoder((p,b)->b.writeByte(p.action)).decoder(b->new Command(b.readByte()))
+                .consumerMainThread((p,c)->{
+                    var player=c.get().getSender();
+                    if(player!=null) com.igorsusq.galacticlightsabers.combat.ForcePower.input(player,p.action);
+                }).add();
+        CHANNEL.messageBuilder(Arc.class,7,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeInt(p.id).writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeInt(p.ticks).writeByte(p.mode))
+                .decoder(b->new Arc(b.readInt(),b.readDouble(),b.readDouble(),b.readDouble(),b.readInt(),b.readByte()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks,p.mode);
+                }).add();
+        CHANNEL.messageBuilder(Energy.class,9,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Energy(b.readUnsignedByte()))
+                .consumerMainThread((p,c)->{com.igorsusq.galacticlightsabers.client.ForceClient.energy=p.value;}).add();
+        CHANNEL.messageBuilder(Side.class,8,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Side(b.readByte()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.ForceClient.side=p.value;
+                }).add();
+    }
+    public static void force(int action){CHANNEL.sendToServer(new Command(action));}
+    private record Command(int action) {}
+    private record Arc(int id,double x,double y,double z,int ticks,int mode) {}
+    public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks,mode));
+    }
+    public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
+    private record Energy(int value){}
+    public static void energy(ServerPlayer p,int value){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Energy(value));}
+    private record Side(int value) {}
+    private record Request(int target) {}
+    private record Strike(int entity,int form,int cut) {}
+    public static void requestStrike(int id){ CHANNEL.sendToServer(new Request(id)); }
+    public static void strike(ServerPlayer player,CombatForm form,int cut){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->player),
+                new Strike(player.getId(),form.ordinal(),cut));
+    }
+    public static void guardImpact(net.minecraft.world.entity.LivingEntity entity, boolean parry) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->entity),
+                new GuardImpactPacket(entity.getId(),parry));
+    }
+    public static class GuardImpactPacket {
+        private final int entity;
+        private final boolean parry;
+        GuardImpactPacket(int entity, boolean parry) { this.entity=entity; this.parry=parry; }
+        static void encode(GuardImpactPacket p, FriendlyByteBuf b) { b.writeVarInt(p.entity); b.writeBoolean(p.parry); }
+        static GuardImpactPacket decode(FriendlyByteBuf b) { return new GuardImpactPacket(b.readVarInt(),b.readBoolean()); }
+        static void handle(GuardImpactPacket p,Supplier<NetworkEvent.Context> c) {
+            var level=Minecraft.getInstance().level;
+            if(level!=null && level.getEntity(p.entity) instanceof net.minecraft.world.entity.LivingEntity living)
+                com.igorsusq.galacticlightsabers.client.ClientForgeEvents.guardImpact(living,p.parry);
+        }
     }
     public static void sendToggle(){CHANNEL.sendToServer(new ToggleLightsaberPacket());}
     public static void sendCombatForm(int id){CHANNEL.sendToServer(new SetCombatFormPacket(id));}
@@ -46,6 +114,7 @@ public final class ModNetwork {
             ItemStack stack=player.getMainHandItem();
             if(!(stack.getItem() instanceof LightsaberItem saber))return;
             boolean active=!LightsaberItem.isActive(stack);
+            if (!active) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
             if(!active&&com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))player.stopUsingItem();
             LightsaberItem.setActive(stack,active,player.level().getGameTime());
             player.level().playSound(null,player.blockPosition(),active?saber.sounds().ignite().get():saber.sounds().retract().get(),

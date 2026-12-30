@@ -50,8 +50,8 @@ public final class CombatFormScreen extends Screen {
     }
     private String sectorTitle(int i){return i==4?"Шиен / Джем Со":i==6?"Джуйо / Ваапад":SECTORS[i].title();}
     private String sectorHint(int i){return switch(i){case 0->"широкие атаки";case 1->"дуэль";case 2->"защита";case 3->"акробатика";case 4->"контратака";case 5->"баланс";default->"агрессия";};}
-    private static void circle(GuiGraphics g,int x,int y,int r,int c,int t){for(int d=0;d<360;d++){double a=Math.toRadians(d);g.fill(x+(int)(Math.cos(a)*r),y+(int)(Math.sin(a)*r),x+(int)(Math.cos(a)*r)+t,y+(int)(Math.sin(a)*r)+t,c);}}
-    private static void line(GuiGraphics g,int x1,int y1,int x2,int y2,int c){int n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));for(int i=0;i<=n;i++){float t=n==0?0:(float)i/n;int x=Mth.floor(Mth.lerp(t,x1,x2)),y=Mth.floor(Mth.lerp(t,y1,y2));g.fill(x,y,x+2,y+2,c);}}
+    static void circle(GuiGraphics g,int x,int y,int r,int c,int t){for(int d=0;d<360;d++){double a=Math.toRadians(d);g.fill(x+(int)(Math.cos(a)*r),y+(int)(Math.sin(a)*r),x+(int)(Math.cos(a)*r)+t,y+(int)(Math.sin(a)*r)+t,c);}}
+    static void line(GuiGraphics g,int x1,int y1,int x2,int y2,int c){int n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));for(int i=0;i<=n;i++){float t=n==0?0:(float)i/n;int x=Mth.floor(Mth.lerp(t,x1,x2)),y=Mth.floor(Mth.lerp(t,y1,y2));g.fill(x,y,x+2,y+2,c);}}
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0)return super.mouseClicked(x,y,button);
         int cx=width/2,cy=height/2-5;double dx=x-cx,dy=y-cy,dist=Math.hypot(dx,dy);

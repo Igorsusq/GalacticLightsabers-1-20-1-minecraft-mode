@@ -23,11 +23,14 @@ public class ClientModEvents {
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer::new);
     }
+    static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
+    static final KeyMapping CAST=new KeyMapping("key.galacticlightsabers.cast",GLFW.GLFW_KEY_G,"key.categories.galacticlightsabers");
     public static final KeyMapping TOGGLE_LIGHTSABER=new KeyMapping(
             "key.galacticlightsabers.toggle",GLFW.GLFW_KEY_R,"key.categories.galacticlightsabers");
     public static final KeyMapping OPEN_COMBAT_FORMS=new KeyMapping(
             "key.galacticlightsabers.combat_forms",GLFW.GLFW_KEY_T,"key.categories.galacticlightsabers");
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e){
+        e.register(SIDE); e.register(CAST);
         e.register(TOGGLE_LIGHTSABER); e.register(OPEN_COMBAT_FORMS);
     }
     @SubscribeEvent public static void clientSetup(FMLClientSetupEvent e){

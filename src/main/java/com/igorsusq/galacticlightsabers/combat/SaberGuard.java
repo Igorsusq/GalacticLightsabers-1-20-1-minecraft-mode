@@ -46,6 +46,45 @@ public final class SaberGuard {
     public static boolean facing(LivingEntity a, LivingEntity b) {
         return GuardRules.inFront(a.getYRot(), b.getX()-a.getX(), b.getZ()-a.getZ());
     }
+    private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
+    // Fixed-point regeneration: 8/5 stamina per tick = 1.6 stamina/tick.
+    private static final WeakHashMap<LivingEntity,Integer> RECOVERY_PROGRESS=new WeakHashMap<>();
+    private static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
+    public static void resetStamina(PloKoon trainer){
+        ENERGY.remove(trainer);
+        RECOVERY_PROGRESS.remove(trainer);
+        LAST_PARRY.remove(trainer);
+        trainer.syncStamina(100);
+    }
+    private static void set(LivingEntity e,int value){
+        if(value==energy(e))return;
+        if(value==100){ENERGY.remove(e);RECOVERY_PROGRESS.remove(e);}else ENERGY.put(e,value);
+        if(e instanceof PloKoon trainer)trainer.syncStamina(value);
+        if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
+    }
+    private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-25));}
+    @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
+        var e=event.getEntity();
+        if(e.level().isClientSide || !ENERGY.containsKey(e))return;
+        if(raised(e)){RECOVERY_PROGRESS.remove(e);return;}
+        int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
+        int gain=progress/5;
+        RECOVERY_PROGRESS.put(e,progress%5);
+        if(gain>0)set(e,Math.min(100,energy(e)+gain));
+    }
+    @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event){
+        if(event.getEntity() instanceof ServerPlayer p)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(p,energy(p));
+    }
+    static boolean lightningImpact(LivingEntity defender) {
+        long tick=defender.level().getGameTime();
+        boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
+                && (defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()));
+        if(perfect)LAST_PARRY.put(defender,tick);
+        spend(defender);
+        feedback(defender,perfect,true);
+        return perfect;
+    }
+    static float residual(LivingEntity defender,float amount){return GuardRules.reducedDamage(amount,energy(defender));}
     private static LivingEntity threat(LivingEntity defender, DamageSource source) {
         if (defender.level().isClientSide || !armed(defender) || defender.isInvulnerableTo(source)) return null;
         if (!(source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK)
@@ -69,9 +108,12 @@ public final class SaberGuard {
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
         if (raised(defender)) {
-            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender))) return;
+            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
+            spend(defender);
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
+            if (defender instanceof ServerPlayer player) SaberStrikes.parry(player);
+            if (defender instanceof PloKoon trainer) trainer.parry();
             recoil(attacker, defender, .52);
             feedback(defender, true, true);
             return;
@@ -85,19 +127,36 @@ public final class SaberGuard {
         if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND
                 || defender.swingTime > 4 || defender.swingTime < -1) return;
         event.setCanceled(true);
+        if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
         LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));
         LAST_CLASH.put(attacker, new Clash(defender.getId(), tick));
         recoil(attacker, defender, .28);
         recoil(defender, attacker, .28);
-        feedback(defender, true, true);
+        com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(attacker, true);
+        com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, true);
+        // One impact between the two combatants instead of a burst on a single shoulder.
+        var centre = defender.getEyePosition().lerp(attacker.getEyePosition(),.5).add(0,-.33,0);
+        var level = (ServerLevel)defender.level();
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,centre.x,centre.y,centre.z,18,.09,.13,.09,.12);
+        level.sendParticles(ParticleTypes.CRIT,centre.x,centre.y,centre.z,7,.04,.04,.04,.22);
+        LightsaberItem saber = (LightsaberItem)defender.getMainHandItem().getItem();
+        level.playSound(null,centre.x,centre.y,centre.z,saber.sounds().hit().get(),SoundSource.PLAYERS,
+                .68F,.96F+level.random.nextFloat()*.22F);
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void block(LivingHurtEvent event) {
         var defender = event.getEntity();
         if (event.getAmount() <= 0 || !raised(defender)) return;
         LivingEntity attacker = threat(defender, event.getSource());
-        if (attacker == null) return;
-        event.setAmount(GuardRules.reducedDamage(event.getAmount()));
+        if(attacker==null){
+            if(event.getSource().getDirectEntity() instanceof AbstractArrow arrow && !defender.level().isClientSide
+                    && energy(defender)==0 && GuardRules.inFront(defender.getYRot(),-arrow.getDeltaMovement().x,-arrow.getDeltaMovement().z))
+                event.setAmount(residual(defender,event.getAmount()));
+            return;
+        }
+        float amount=residual(defender,event.getAmount());
+        spend(defender);
+        if(amount==0)event.setCanceled(true);else event.setAmount(amount);
         feedback(defender, false, !armed(attacker));
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -124,6 +183,7 @@ public final class SaberGuard {
                 || arrow.getOwner()==defender) return;
         var v = arrow.getDeltaMovement();
         if (v.lengthSqr()<.01 || !GuardRules.inFront(defender.getYRot(), -v.x, -v.z)) return;
+        if(energy(defender)==0 && !(defender instanceof PloKoon ? GuardRules.npcSuccess(0,defender.getRandom().nextFloat()) : GuardRules.success(0,defender.getRandom().nextFloat())))return;
         // A fresh flight resets vanilla's leftOwner and piercing state. This avoids
         // skipping a full tick of collisions, hitting the defender or cloning pickups.
         if (!(arrow.getType().create(level) instanceof AbstractArrow reflected)) return;
@@ -139,10 +199,12 @@ public final class SaberGuard {
         var aim = defender.getLookAngle();
         reflected.shoot(aim.x, aim.y, aim.z, (float)Math.min(3.2,v.length()), 0);
         if (!level.addFreshEntity(reflected)) return;
+        spend(defender);
         event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
         feedback(defender, true, true);
     }
     private static void feedback(LivingEntity defender, boolean parry, boolean playSound) {
+        if (raised(defender)) com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, parry);
         double yaw = Math.toRadians(defender.getYRot());
         ((ServerLevel)defender.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 defender.getX()-Math.sin(yaw)*.72, defender.getEyeY()-.29,
@@ -155,3 +217,4 @@ public final class SaberGuard {
         }
     }
 }
+

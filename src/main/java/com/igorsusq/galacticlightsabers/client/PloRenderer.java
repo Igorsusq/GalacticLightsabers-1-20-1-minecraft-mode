@@ -21,16 +21,27 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
 
     static final class Model extends PlayerModel<PloKoon> {
         private CombatPose.Frame frame;
+        private float weight;
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(PloKoon trainer, float walk, float amount, float age, float yaw, float pitch) {
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             var state = ClientForgeEvents.trainerPose(trainer);
-            frame = state == null ? null : state.frame(Math.max(0, Math.min(1, age-trainer.tickCount)), age);
-            if (frame == null) return;
-            rightArm.setRotation(rad(frame.main().pitch()),rad(frame.main().yaw()),rad(frame.main().roll()));
-            leftArm.setRotation(rad(frame.support().pitch()),rad(frame.support().yaw()),rad(frame.support().roll()));
-            body.yRot = rad(frame.turn());
+            float partial = Math.max(0, Math.min(1, age-trainer.tickCount));
+            frame = state == null ? null : state.frame(partial, age, yaw, pitch);
+            weight = ClientForgeEvents.trainerWeight(trainer, partial);
+            if (frame == null || weight == 0) return;
+            shoulders(rightArm, frame.shoulder(), weight);
+            shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));
+            blend(rightArm, frame.main(), weight);
+            blend(leftArm, frame.support(), weight*state.supportWeight(partial));
+            body.yRot += (rad(frame.turn())-body.yRot)*weight;
+            body.xRot += (rad(frame.lean())-body.xRot)*weight;
+            float push=ClientForgeEvents.trainerPush(trainer,partial);
+            if(push>0){
+                blend(leftArm,new CombatPose.Angles(-94+pitch+34*(1-push),12, -9),weight*push);
+                body.xRot+=rad(7)*push*weight;
+            }
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             jacket.copyFrom(body);
@@ -38,12 +49,30 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
         @Override public void translateToHand(HumanoidArm arm, PoseStack stack) {
             super.translateToHand(arm, stack);
             if (arm == HumanoidArm.RIGHT && frame != null) {
-                stack.translate(0,.625,0);
-                stack.mulPose(Axis.XP.rotationDegrees(frame.blade().pitch()));
-                stack.mulPose(Axis.ZP.rotationDegrees(frame.blade().roll()));
-                stack.translate(0,-.625,0);
+                // Move to the same coordinate system used by playerAnimator for rightItem.
+                // Vanilla applies this basis and translation after translateToHand returns.
+                stack.mulPose(Axis.XP.rotationDegrees(-90));
+                stack.mulPose(Axis.YP.rotationDegrees(180));
+                stack.translate(1/16F,2/16F,-10/16F);
+                var offset=frame.itemOffset().mul(weight/16);
+                stack.translate(offset.x(),offset.y(),offset.z());
+                stack.mulPose(Axis.ZP.rotationDegrees(frame.blade().roll()*weight));
+                stack.mulPose(Axis.YP.rotationDegrees(frame.blade().yaw()*weight));
+                stack.mulPose(Axis.XP.rotationDegrees(frame.blade().pitch()*weight));
+                stack.translate(-1/16F,-2/16F,10/16F);
+                stack.mulPose(Axis.YP.rotationDegrees(-180));
+                stack.mulPose(Axis.XP.rotationDegrees(90));
             }
+        }
+        private static void shoulders(ModelPart part, SaberRig.Point pivot, float w) {
+            part.x += ((float)pivot.x()-part.x)*w;
+            part.z += ((float)pivot.z()-part.z)*w;
+        }
+        private static void blend(ModelPart part, CombatPose.Angles a, float w) {
+            part.setRotation(part.xRot+(rad(a.pitch())-part.xRot)*w,
+                    part.yRot+(rad(a.yaw())-part.yRot)*w, part.zRot+(rad(a.roll())-part.zRot)*w);
         }
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
+

@@ -27,6 +27,7 @@ public final class BladeLights {
     static void update(ClientLevel level, Iterable<LivingEntity> wielders) {
         var engine = level == null ? null : level.getLightEngine().getLayerListener(LightLayer.BLOCK);
         var next = new Long2IntOpenHashMap(4);
+        if(level!=null) ForceClient.lights(level,next);
         if (level != null) for (var player : wielders) {
             if (player.isSpectator() || !player.isAlive()) continue;
             for (var hand : InteractionHand.values()) {
@@ -74,3 +75,4 @@ public final class BladeLights {
         }
     }
 }
+

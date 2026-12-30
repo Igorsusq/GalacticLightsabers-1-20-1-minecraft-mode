@@ -76,5 +76,13 @@
     "sounds": [
       "galacticlightsabers:turn_jedi"
     ]
+  },
+  "menu_theme": {
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_theme",
+        "stream": true
+      }
+    ]
   }
 }

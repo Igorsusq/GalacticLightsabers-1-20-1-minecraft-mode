@@ -15,7 +15,19 @@ final class GuardRules {
                 && (lastSuccess == null || tick < lastSuccess || tick - lastSuccess >= 20);
     }
 
-    static float reducedDamage(float damage) {
-        return damage * 0.35F;
+    static double pushStrength(double distance, double alignment) {
+        if (distance<=0 || distance>8 || alignment<Math.cos(Math.toRadians(35))) return 0;
+        return 1.65-.1*distance;
+    }
+
+    static int recover(int energy,boolean raised){
+        return raised?energy:Math.min(100,energy+4);
+    }
+    static boolean success(int energy,float roll){return energy>0 || roll<.30F;}
+    // NPC parries succeed 1.5x less often than player parries.
+    static boolean npcSuccess(int energy,float roll){return energy>0 ? roll<(2F/3F) : roll<.20F;}
+    static float reducedDamage(float damage,int energy) {
+        return energy>0?0:damage*.8F;
     }
 }
+

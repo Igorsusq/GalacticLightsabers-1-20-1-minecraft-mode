@@ -11,13 +11,13 @@ public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, GalacticLightsabers.MOD_ID);
 
-    /** Sound set for Jedi blades and for the red Sith blade. */
     public record Set(RegistryObject<SoundEvent> hum, RegistryObject<SoundEvent> ignite,
                       RegistryObject<SoundEvent> retract, RegistryObject<SoundEvent> swing,
                       RegistryObject<SoundEvent> hit, RegistryObject<SoundEvent> turn) {}
 
     public static final Set JEDI = set("jedi");
     public static final Set SITH = set("sith");
+    public static final RegistryObject<SoundEvent> MENU_THEME = sound("menu_theme");
 
     private static Set set(String kind) {
         return new Set(sound("hum_" + kind), sound("ignite_" + kind), sound("retract_" + kind),
