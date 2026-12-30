@@ -2,6 +2,8 @@ package com.igorsusq.galacticlightsabers.client;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import com.igorsusq.galacticlightsabers.registry.ModSounds;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -24,6 +26,7 @@ import com.igorsusq.galacticlightsabers.entity.PloKoon;
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
     private static final Map<UUID, HumSound> HUMS = new HashMap<>();
+    private static MenuMusicSound menuMusic;
 
     private static final class TrainerState {
         int event;
@@ -139,6 +142,16 @@ public class ClientForgeEvents {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getInstance();
+        var soundManager = minecraft.getSoundManager();
+        if (minecraft.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            if (menuMusic == null || menuMusic.isStopped() || !soundManager.isActive(menuMusic)) {
+                menuMusic = new MenuMusicSound(ModSounds.MENU_THEME.get());
+                soundManager.play(menuMusic);
+            }
+        } else if (menuMusic != null) {
+            soundManager.stop(menuMusic);
+            menuMusic = null;
+        }
         ForceClient.tick(minecraft);
         BladeMotionSound.update(minecraft);
 
