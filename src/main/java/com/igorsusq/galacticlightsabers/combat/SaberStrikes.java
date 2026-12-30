@@ -33,15 +33,17 @@ public final class SaberStrikes {
                 && LightsaberItem.isActive(p.getMainHandItem());
     }
 
-    private static boolean valid(ServerPlayer p, LivingEntity target) {
+    private static boolean eligible(ServerPlayer p, LivingEntity target) {
         if (target==p || !target.isAlive() || target.isSpectator() || !target.isPickable()
                 || !p.hasLineOfSight(target) || !p.level().getWorldBorder().isWithinBounds(target.blockPosition()))
             return false;
         if (target instanceof Player other && (!p.serverLevel().getServer().isPvpAllowed() || !p.canHarmPlayer(other)))
             return false;
-        Vec3 eye=p.getEyePosition();
-        var box=target.getBoundingBox().inflate(.12);
-        return box.contains(eye) || box.clip(eye,eye.add(p.getLookAngle().scale(p.isCreative()? 5 : 3))).isPresent();
+        return true;
+    }
+
+    private static boolean valid(ServerPlayer p, LivingEntity target) {
+        return eligible(p,target) && CombatTargeting.pick(p,p.isCreative()?5:3.5,.42,t->t==target)!=null;
     }
 
     static void parry(ServerPlayer player) {
@@ -64,9 +66,10 @@ public final class SaberStrikes {
         int cut=s.clock.begin(now,form);
         s.weapon=p.getMainHandItem();
         s.slot=p.getInventory().selected;
-        s.target=id;
-        s.uuid=id>=0 && p.level().getEntity(id) instanceof LivingEntity victim && valid(p,victim)
-                ? victim.getUUID() : null;
+        var aimed = CombatTargeting.pick(p,p.isCreative()?5:3.5,.42,t->eligible(p,t));
+        LivingEntity victim = aimed != null && aimed.getEntity() instanceof LivingEntity living ? living : null;
+        s.target=victim==null?-1:victim.getId();
+        s.uuid=victim==null?null:victim.getUUID();
         p.swing(net.minecraft.world.InteractionHand.MAIN_HAND,true);
         ModNetwork.strike(p,form,cut);
     }
@@ -96,8 +99,13 @@ public final class SaberStrikes {
         }
         if (!s.clock.consume(now)) return;
         s.weapon=null;
-        if (s.uuid==null || !(p.level().getEntity(s.target) instanceof LivingEntity victim)
-                || !s.uuid.equals(victim.getUUID()) || !valid(p,victim)) return;
+        LivingEntity victim = s.uuid!=null && p.level().getEntity(s.target) instanceof LivingEntity old
+                && s.uuid.equals(old.getUUID()) && valid(p,old) ? old : null;
+        if (victim == null) {
+            var hit = CombatTargeting.pick(p,p.isCreative()?5:3.5,.42,t->eligible(p,t));
+            if (hit!=null && hit.getEntity() instanceof LivingEntity living) victim=living;
+        }
+        if (victim==null) return;
         s.resolving=victim;
         try { p.attack(victim); } finally { s.resolving=null; }
     }

@@ -198,8 +198,14 @@ processResources.doLast {
         0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
     }
     paint('effect/force_arc',32){ x,y ->
-        int d=Math.abs(2*x-31)
-        d<5 ? 0xfffaffffL : d<9 ? 0xff9adfffL : d<15 ? 0xc06372ffL : d<23 ? 0x684d31ea : 0x203821cb
+        double d=Math.abs(2*x-31)/31.0
+        double core=Math.exp(-d*d*38.0)
+        double glow=Math.pow(Math.max(0.0,1.0-d),2.6)
+        int alpha=(int)Math.min(255,255*(0.78*core+0.65*glow))
+        int red=(int)(125+130*core)
+        int green=(int)(62+193*core)
+        int blue=255
+        ((long)alpha<<24)|((long)red<<16)|((long)green<<8)|blue
     }
     paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
     paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }

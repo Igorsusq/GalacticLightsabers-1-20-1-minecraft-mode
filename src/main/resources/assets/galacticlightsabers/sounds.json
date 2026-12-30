@@ -78,9 +78,64 @@
     ]
   },
   "menu_theme": {
+    "replace": true,
     "sounds": [
       {
         "name": "galacticlightsabers:menu_theme",
+        "stream": true
+      }
+    ]
+  },
+  "menu_force_suite": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_force_suite",
+        "stream": true
+      }
+    ]
+  },
+  "menu_anakin_imperial_order66": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_anakin_imperial_order66",
+        "stream": true
+      }
+    ]
+  },
+  "menu_jedi_temple_order66": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_jedi_temple_order66",
+        "stream": true
+      }
+    ]
+  },
+  "menu_battle_over_coruscant": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_battle_over_coruscant",
+        "stream": true
+      }
+    ]
+  },
+  "menu_force_theme_epic": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:menu_force_theme_epic",
+        "stream": true
+      }
+    ]
+  },
+  "vader_breathing": {
+    "replace": true,
+    "sounds": [
+      {
+        "name": "galacticlightsabers:vader_breathing",
         "stream": true
       }
     ]

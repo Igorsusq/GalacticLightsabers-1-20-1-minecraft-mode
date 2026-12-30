@@ -91,10 +91,8 @@ public final class ForcePower {
 
     private record Ray(Vec3 end,EntityHitResult hit){}
     private static Ray ray(ServerPlayer p){
-        Vec3 eye=p.getEyePosition(), delta=p.getLookAngle().scale(12);
-        Vec3 end=p.serverLevel().clip(new ClipContext(eye,eye.add(delta),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getLocation();
-        var hit=ProjectileUtil.getEntityHitResult(p,eye,end,p.getBoundingBox().expandTowards(delta).inflate(1),
-                x->x instanceof LivingEntity && x.isAlive() && x.isPickable() && !x.isSpectator(),eye.distanceToSqr(end));
+        Vec3 end=CombatTargeting.end(p,12);
+        var hit=CombatTargeting.pick(p,12,.55,target->hostile(p,target));
         return new Ray(hit==null?end:hit.getLocation(),hit);
     }
 

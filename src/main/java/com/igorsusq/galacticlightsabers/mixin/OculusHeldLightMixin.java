@@ -10,12 +10,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Both Oculus package namespaces used by Forge 1.20.1 releases. */
+/** Oculus 1.8.0 / Iris 1.7+ optional shader uniform provider. */
 @Pseudo
-@Mixin(targets = {
-        "net.irisshaders.iris.uniforms.IdMapUniforms$HeldItemSupplier",
-        "net.coderbot.iris.uniforms.IdMapUniforms$HeldItemSupplier"
-}, remap = false)
+@Mixin(targets = "net.irisshaders.iris.uniforms.IdMapUniforms$HeldItemSupplier", remap = false)
 public abstract class OculusHeldLightMixin {
     @Shadow @Final private InteractionHand hand;
 

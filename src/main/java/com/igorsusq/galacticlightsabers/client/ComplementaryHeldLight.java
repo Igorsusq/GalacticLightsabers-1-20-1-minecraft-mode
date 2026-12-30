@@ -11,7 +11,10 @@ import net.minecraft.world.item.ItemStack;
 public final class ComplementaryHeldLight {
     private static Method packName;
     private static boolean lookedUp;
-    private static boolean supplierSeen;
+    private static boolean idSeen, lightSeen;
+    private static String lastPack = "";
+    private static boolean patched;
+    private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private ComplementaryHeldLight() {}
 
     private static boolean complementary() {
@@ -28,9 +31,13 @@ public final class ComplementaryHeldLight {
         try {
             Object value = packName.invoke(null);
             if (!(value instanceof String name)) return false;
-            // Color material IDs verified against Complementary's r5.10 shader source.
             name = name.toLowerCase(Locale.ROOT);
-            return name.contains("complementary") && name.contains("5.10");
+            if (!name.equals(lastPack)) {
+                lastPack = name; idSeen = false; lightSeen = false;
+                patched = name.contains("galactic-rgb");
+                LOG.info("[GL light] Shader pack: {}; RGB patch={}", name, patched);
+            }
+            return name.contains("complementary") && (name.contains("5.9.3") || name.contains("5.10"));
         } catch (ReflectiveOperationException | LinkageError ignored) {
             return false;
         }
@@ -39,12 +46,11 @@ public final class ComplementaryHeldLight {
     private static ItemStack stack(InteractionHand hand) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || !complementary()) return ItemStack.EMPTY;
-        supplierSeen = true;
         return mc.player.getItemInHand(hand);
     }
 
     public static boolean ownsLocalLight() {
-        return supplierSeen && complementary();
+        return complementary() && idSeen && lightSeen;
     }
 
     private static float progress(ItemStack stack) {
@@ -57,7 +63,12 @@ public final class ComplementaryHeldLight {
         ItemStack stack = stack(hand);
         if (!(stack.getItem() instanceof LightsaberItem saber)) return null;
         if (progress(stack) <= 0.015F) return -1;
-        // The shader's own red, lime, purple and blue colored-light materials.
+        if (!idSeen) LOG.info("[GL light] Oculus held-item RGB hook active");
+        idSeen = true;
+        if (patched) return switch (saber.getColor()) {
+            case RED -> 44990; case GREEN -> 44991; case BLUE -> 44992; case PURPLE -> 44993;
+        };
+        // Native materials present in both r5.9.3 and r5.10.x.
         return switch (saber.getColor()) {
             case RED -> 44070;
             case GREEN -> 44073;
@@ -69,6 +80,8 @@ public final class ComplementaryHeldLight {
     public static Integer brightness(InteractionHand hand) {
         ItemStack stack = stack(hand);
         if (!(stack.getItem() instanceof LightsaberItem)) return null;
+        if (!lightSeen) LOG.info("[GL light] Oculus held-light brightness hook active");
+        lightSeen = true;
         return Math.round(14 * progress(stack));
     }
 }

@@ -18,6 +18,15 @@ public final class ModSounds {
     public static final Set JEDI = set("jedi");
     public static final Set SITH = set("sith");
     public static final RegistryObject<SoundEvent> MENU_THEME = sound("menu_theme");
+    private static final java.util.Map<String,RegistryObject<SoundEvent>> MENU = java.util.Map.of(
+            "menu_theme", MENU_THEME,
+            "menu_force_suite", sound("menu_force_suite"),
+            "menu_anakin_imperial_order66", sound("menu_anakin_imperial_order66"),
+            "menu_jedi_temple_order66", sound("menu_jedi_temple_order66"),
+            "menu_battle_over_coruscant", sound("menu_battle_over_coruscant"),
+            "menu_force_theme_epic", sound("menu_force_theme_epic"),
+            "vader_breathing", sound("vader_breathing"));
+    public static SoundEvent menu(String name) { return MENU.get(name).get(); }
 
     private static Set set(String kind) {
         return new Set(sound("hum_" + kind), sound("ignite_" + kind), sound("retract_" + kind),

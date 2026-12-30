@@ -68,6 +68,7 @@ public class ClientForgeEvents {
         if (state.event != event) {
             cut = trainer.strike() == 0 ? -1 : trainer.strike();
             state.event = event;
+            if (active && cut > 0) playSwing(trainer);
         }
         state.pose.setForm(trainer.combatForm());
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
@@ -95,19 +96,23 @@ public class ClientForgeEvents {
     }
 
     @SubscribeEvent
+    public static void menuRender(net.minecraftforge.client.event.ScreenEvent.Render.Post event) {
+        MenuPlaylist.render(event);
+    }
+
+    @SubscribeEvent
     public static void attack(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
         var mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || player.isSpectator() || mc.hitResult == null
-                || mc.hitResult.getType() == HitResult.Type.BLOCK
                 || !(player.getMainHandItem().getItem() instanceof LightsaberItem)
                 || !LightsaberItem.isActive(player.getMainHandItem())) return;
-        int target = -1;
-        if (mc.hitResult instanceof EntityHitResult hit) {
-            if (!(hit.getEntity() instanceof LivingEntity)) return;
-            target = hit.getEntity().getId();
-        }
+        var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
+                player.isCreative()?5:3.5,.42,target->true);
+        if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
+        if (assisted == null && mc.hitResult instanceof EntityHitResult hit && !(hit.getEntity() instanceof LivingEntity)) return;
+        int target = assisted == null ? -1 : assisted.getEntity().getId();
         event.setSwingHand(false);
         event.setCanceled(true);
         ModNetwork.requestStrike(target);
@@ -121,8 +126,17 @@ public class ClientForgeEvents {
         return held == null ? null : held.pose();
     }
 
+    private static void playSwing(LivingEntity wielder) {
+        if (!(wielder.getMainHandItem().getItem() instanceof LightsaberItem saber)) return;
+        var level = Minecraft.getInstance().level;
+        if (level != null) level.playLocalSound(wielder.getX(),wielder.getEyeY(),wielder.getZ(),
+                saber.sounds().swing().get(),net.minecraft.sounds.SoundSource.PLAYERS,.368F,
+                .95F + wielder.getRandom().nextFloat()*.1F,false);
+    }
+
     private static void animate(AbstractClientPlayer player, boolean active) {
         Cue cue = CUES.remove(player);
+        if (active && cue != null && cue.cut() > 0) playSwing(player);
         boolean guarding = active && SaberGuard.raised(player);
         if (!active || (player.isUsingItem() && !guarding) || player.isSwimming() || player.isFallFlying()) {
             POSES.remove(player);
@@ -202,4 +216,5 @@ public class ClientForgeEvents {
         }
     }
 }
+
 

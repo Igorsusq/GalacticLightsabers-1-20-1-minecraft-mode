@@ -65,7 +65,7 @@ final class BladeMotionSound extends AbstractTickableSoundInstance {
     }
 
     private void modulate(float speed) {
-        volume = 0.21F * speed;
+        volume = 0.2415F * speed;
         pitch = 0.87F + 0.34F * speed;
     }
 
