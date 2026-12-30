@@ -32,7 +32,7 @@ final class ForceScreen extends Screen {
         }
         for(int j=-24;j<=24;j++){int h=(int)Math.sqrt(576-j*j);g.fill(x+j,y-h,x+j+1,y+h,0xff101d29);}
         circle(g,x,y,24,GOLD,1);g.drawCenteredString(font,"ВЫБОР",x,y-4,GOLD);
-        g.drawCenteredString(font,choice==1?"Джедай  •  Толчок и телекинез":"Ситх  •  Все способности",x,y+r+7,GOLD);
+        g.drawCenteredString(font,choice==1?"Джедай  •  Общие способности":"Ситх  •  Все способности",x,y+r+7,GOLD);
         g.drawCenteredString(font,"← / →   Выбор     Enter   Принять     Esc   Назад",x,y+r+19,0xffb5c0c9);
     }
     private void accept(){ModNetwork.force(choice);onClose();}

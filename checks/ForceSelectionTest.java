@@ -2,8 +2,8 @@ package com.igorsusq.galacticlightsabers.combat;
 
 public class ForceSelectionTest {
     public static void main(String[] args){
-        for(int s=-5;s<=5;s++)for(int a=-5;a<=5;a++){
-            boolean valid=(s==1||s==2)&&(a==1||a==3||a==4||s==2&&a==2);
+        for(int s=-5;s<=5;s++)for(int a=-5;a<=9;a++){
+            boolean valid=(s==1||s==2)&&(a==1||a==3||a==4||a==5||a==6||a==7||s==2&&a==2);
             assert ForceSelection.available(s,a)==valid;
             int resolved=ForceSelection.resolve(s,a);
             assert resolved==0?(s!=1&&s!=2):ForceSelection.available(s,resolved);
@@ -20,6 +20,11 @@ public class ForceSelectionTest {
         assert ForceSelection.available(1,ForceSelection.SABER_THROW)&&ForceSelection.available(2,ForceSelection.SABER_THROW);
         assert ForceSelection.command(ForceSelection.SABER_THROW)==ForceSelection.SELECT_SABER_THROW;
         assert ForceSelection.fromCommand(ForceSelection.SELECT_SABER_THROW)==ForceSelection.SABER_THROW;
+        for(int id=1;id<=ForceSelection.MAX_ABILITY;id++){
+            assert ForceSelection.fromCommand(ForceSelection.command(id))==id;
+            assert ForceSelection.available(1,id)==(id!=ForceSelection.LIGHTNING);
+            assert ForceSelection.available(2,id);
+        }
         assert ForceSelection.fromCommand(3)==0;
         assert ForceSelection.fromCommand(ForceSelection.CANCEL)==0;
         System.out.println("Force selection: both sides, Sith-only lightning, legacy migration and invalid requests OK");

@@ -56,5 +56,8 @@
   "tooltip.galacticlightsabers.staff.rear": "Задний клинок: %s",
   "tooltip.galacticlightsabers.staff.on": "включён",
   "tooltip.galacticlightsabers.staff.off": "выключен",
-  "tooltip.galacticlightsabers.staff.controls": "%1$s — передний, Shift + %1$s — задний"
+  "tooltip.galacticlightsabers.staff.controls": "%1$s — передний, Shift + %1$s — задний",
+  "gui.galacticlightsabers.abilities.dash": "Рывок Силы",
+  "gui.galacticlightsabers.abilities.pull": "Притягивание Силы",
+  "gui.galacticlightsabers.abilities.radial_push": "Круговой толчок"
 }

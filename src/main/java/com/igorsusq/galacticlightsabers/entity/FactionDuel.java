@@ -13,7 +13,8 @@ import net.minecraft.server.level.ServerLevel;
 final class FactionDuel {
     private LivingEntity enemy;
     private int age, nextAction, hitAt=-1, finishAt=-1, guardUntil, forceAt, nextForce, cut, count=1;
-    private boolean pulling, engaged, riposte;
+    private int forceKind=ForceSelection.PUSH;
+    private boolean engaged, riposte;
     LivingEntity enemy(PathfinderMob self){
         if(enemy!=null&&(!FactionCombatant.enemy(self,enemy)||self.distanceToSqr(enemy)>32*32))enemy=null;
         if(enemy==null||self.tickCount%10==0){
@@ -74,8 +75,9 @@ final class FactionDuel {
             self.getNavigation().stop();
             if(age>=forceAt){
                 if(visible&&distance<=9){
-                    Vec3 delta=target.position().subtract(self.position()).normalize();
-                    if(pulling){target.setDeltaMovement(delta.scale(-.65).add(0,.35,0));target.hurtMarked=true;}
+                    if(forceKind==ForceSelection.DASH)ForcePower.dash(self);
+                    else if(forceKind==ForceSelection.PULL)ForcePower.npcPull(self,target);
+                    else if(forceKind==ForceSelection.RADIAL_PUSH)ForcePower.npcRadialPush(self);
                     else ForcePower.npcPush(self,target);
                 }
                 forceAt=0;npc.setPushing(false);nextAction=age+10;
@@ -108,7 +110,14 @@ final class FactionDuel {
             if(distance>=5&&self.getRandom().nextFloat()<.40F&&SaberThrow.launch(self)){
                 npc.signalCut(0);nextAction=age+14;return;
             }
-            pulling=maul?self.getRandom().nextFloat()<.65F:self.getRandom().nextFloat()<.35F;
+            float roll=self.getRandom().nextFloat();
+            int nearby=self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(4),
+                    t->FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=4&&self.hasLineOfSight(t)).size();
+            // The same server implementations are used by both factions.
+            if(nearby>=2&&roll<.65F)forceKind=ForceSelection.RADIAL_PUSH;
+            else if(distance>=7&&roll<.35F)forceKind=ForceSelection.DASH;
+            else if(distance>ForceConeRules.PULL_STOP&&roll<(maul?.70F:.52F))forceKind=ForceSelection.PULL;
+            else forceKind=ForceSelection.PUSH;
             npc.setPushing(true);npc.signalCut(0);forceAt=age+7;return;
         }
         if(distance>2.9){self.getNavigation().moveTo(target,maul?1.2:1.04);return;}

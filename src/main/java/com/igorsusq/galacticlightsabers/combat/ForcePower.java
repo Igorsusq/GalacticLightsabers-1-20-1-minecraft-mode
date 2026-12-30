@@ -39,7 +39,8 @@ public final class ForcePower {
         var c=active.get(p);return c!=null&&c.mass==mass&&allowed(p)&&ability(p)==ForceSelection.TELEKINESIS;
     }
     private static boolean allowed(ServerPlayer p){
-        return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty() && !SaberThrow.active(p)
+        return p.isAlive() && !p.isSpectator() && !p.isUsingItem()
+                && (p.getOffhandItem().isEmpty()||ability(p)==ForceSelection.DASH) && !SaberThrow.active(p)
                 && ForceSelection.available(side(p),ability(p));
     }
     public static void input(ServerPlayer p,int action){
@@ -120,19 +121,106 @@ public final class ForcePower {
     private static boolean hostile(ServerPlayer p,LivingEntity t){
         return t!=p && t.isAlive() && !t.isSpectator() && !p.isAlliedTo(t)
                 && (!(t instanceof Player other) || (!other.isCreative() && p.serverLevel().getServer().isPvpAllowed()
-                && p.canHarmPlayer(other))) && p.hasLineOfSight(t);
+                && p.canHarmPlayer(other))) && p.hasLineOfSight(t)
+                && (com.igorsusq.galacticlightsabers.entity.FactionCombatant.factionOf(t)==ForceSelection.NONE
+                    ||side(p)!=com.igorsusq.galacticlightsabers.entity.FactionCombatant.factionOf(t));
     }
-    private static void pushEffect(LivingEntity p,ServerLevel level){
+    private static void pushEffect(LivingEntity p,ServerLevel level,boolean radial){
         var look=p.getLookAngle();
-        var origin=p.getEyePosition();
-        level.playSound(null,origin.x,origin.y-.25,origin.z,ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,1F,1F);
-        ModNetwork.pushWave(p,origin.add(0,-.25,0),look);
+        var origin=p.getEyePosition().add(0,-.25,0);
+        level.playSound(null,origin.x,origin.y,origin.z,ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,1F,1F);
+        ModNetwork.pushWave(p,origin,look,radial);
+    }
+    private static void pushEffect(LivingEntity p,ServerLevel level){pushEffect(p,level,false);}
+    private static boolean npcHostile(LivingEntity caster,LivingEntity target){
+        return com.igorsusq.galacticlightsabers.entity.FactionCombatant.enemy(caster,target)
+                &&!caster.isAlliedTo(target)&&caster.hasLineOfSight(target);
+    }
+    private static void pushTargets(LivingEntity caster,boolean radial,java.util.function.Predicate<LivingEntity> valid){
+        if(!(caster.level() instanceof ServerLevel level))return;
+        var origin=caster.getEyePosition();
+        var look=caster.getLookAngle().normalize();
+        pushEffect(caster,level,radial);
+        for(var t:level.getEntitiesOfClass(LivingEntity.class,caster.getBoundingBox().inflate(ForceConeRules.PUSH_REACH))){
+            if(!valid.test(t))continue;
+            Vec3 offset=t.getEyePosition().subtract(origin);
+            double distance=offset.length();
+            double power=radial?ForceConeRules.radialStrength(distance,offset.y):
+                    GuardRules.pushStrength(distance,offset.normalize().dot(look));
+            if(power<=0)continue;
+            Vec3 away=t.position().subtract(caster.position());
+            if(away.horizontalDistanceSqr()<1e-8)continue;
+            t.knockback(GuardRules.boostPush(power),-away.x,-away.z);
+            t.hurtMarked=true;
+        }
+    }
+    public static void npcPush(LivingEntity caster,LivingEntity target){
+        if(npcHostile(caster,target))pushTargets(caster,false,t->npcHostile(caster,t));
+    }
+    public static void npcRadialPush(LivingEntity caster){
+        pushTargets(caster,true,t->npcHostile(caster,t));
     }
 
-    public static void npcPush(LivingEntity caster,LivingEntity target){
-        if(!(caster.level() instanceof ServerLevel l)||!caster.hasLineOfSight(target)||!com.igorsusq.galacticlightsabers.entity.FactionCombatant.enemy(caster,target))return;
-        pushEffect(caster,l);
-        Vec3 away=target.position().subtract(caster.position());target.knockback(1.15,-away.x,-away.z);target.hurtMarked=true;
+    // Test the entire path in small increments, not just the destination. Never
+    // teleport through a wall, into an unloaded chunk or beyond the world border.
+    private static Vec3 safeDisplacement(LivingEntity entity,Vec3 requested){
+        if(!(entity.level() instanceof ServerLevel level)||!entity.isAlive()||entity.isPassenger()||entity.isSleeping())return Vec3.ZERO;
+        double distance=requested.length();
+        if(distance<1e-6||!Double.isFinite(distance))return Vec3.ZERO;
+        int steps=ForceConeRules.movementSteps(distance);
+        var box=entity.getBoundingBox();
+        Vec3 safe=Vec3.ZERO;
+        for(int i=1;i<=steps;i++){
+            Vec3 step=requested.scale(i/(double)steps);
+            var next=box.move(step);
+            if(!level.hasChunkAt(net.minecraft.core.BlockPos.containing(next.minX,next.minY,next.minZ))
+                    ||!level.hasChunkAt(net.minecraft.core.BlockPos.containing(next.maxX,next.maxY,next.maxZ))
+                    ||level.isOutsideBuildHeight(net.minecraft.core.BlockPos.containing(entity.position().add(step)))
+                    ||!level.getWorldBorder().isWithinBounds(next)||!level.noCollision(entity,next))break;
+            safe=step;
+        }
+        return safe;
+    }
+    private static void shift(LivingEntity entity,Vec3 displacement,boolean pull){
+        if(displacement.lengthSqr()<1e-8)return;
+        Vec3 destination=entity.position().add(displacement);
+        if(entity instanceof ServerPlayer player)
+            player.connection.teleport(destination.x,destination.y,destination.z,entity.getYRot(),entity.getXRot());
+        else{
+            if(entity instanceof net.minecraft.world.entity.PathfinderMob mob)mob.getNavigation().stop();
+            entity.setPos(destination.x,destination.y,destination.z);
+        }
+        entity.setDeltaMovement(pull?Vec3.ZERO:new Vec3(0,entity.getDeltaMovement().y,0));
+        entity.hurtMarked=true;
+    }
+    private static void motionEffect(LivingEntity caster,Vec3 from,Vec3 to,boolean pull){
+        if(!(caster.level() instanceof ServerLevel level))return;
+        level.playSound(null,caster.blockPosition(),ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,.65F,pull?.8F:1.28F);
+        int n=Math.min(40,Math.max(1,(int)Math.ceil(from.distanceTo(to)*5)));
+        for(int i=0;i<=n;i++){
+            Vec3 at=from.lerp(to,i/(double)n).add(0,.8,0);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,at.x,at.y,at.z,1,.12,.18,.12,.015);
+        }
+    }
+    public static void dash(LivingEntity caster){
+        if(!(caster.level() instanceof ServerLevel))return;
+        double yaw=Math.toRadians(caster.getYRot());
+        Vec3 direction=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
+        Vec3 from=caster.position(),step=safeDisplacement(caster,direction.scale(ForceConeRules.DASH_DISTANCE));
+        shift(caster,step,false);
+        motionEffect(caster,from,from.add(step),false);
+    }
+    private static void pull(LivingEntity caster,LivingEntity target){
+        Vec3 delta=caster.position().subtract(target.position());
+        double distance=delta.length(),amount=ForceConeRules.pullDistance(distance);
+        if(amount<=0)return;
+        Vec3 from=target.position();
+        Vec3 step=safeDisplacement(target,delta.scale(amount/distance));
+        shift(target,step,true);
+        motionEffect(caster,from,from.add(step),true);
+    }
+    public static void npcPull(LivingEntity caster,LivingEntity target){
+        if(npcHostile(caster,target))pull(caster,target);
     }
 
     /** Training push affects only the current student. No direct damage. */
@@ -185,19 +273,10 @@ public final class ForcePower {
         return age<=4?4-age:(10-(age-4)%10)%10;
     }
 
-    private static void push(ServerPlayer p){
-        var level=p.serverLevel();
-        var look=p.getLookAngle();
-        var origin=p.getEyePosition();
-        pushEffect(p,level);
-        for(var t:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(8))){
-            Vec3 offset=t.getEyePosition().subtract(origin);
-            double power=GuardRules.pushStrength(offset.length(),offset.normalize().dot(look));
-            if(power<=0 || !hostile(p,t))continue;
-            Vec3 away=t.position().subtract(p.position());
-            t.knockback(GuardRules.boostPush(power),-away.x,-away.z);
-            t.hurtMarked=true;
-        }
+    private static void push(ServerPlayer p,boolean radial){pushTargets(p,radial,t->hostile(p,t));}
+    private static void pull(ServerPlayer p){
+        var aimed=CombatTargeting.pick(p,ForceConeRules.PULL_REACH,.45,t->hostile(p,t));
+        if(aimed!=null&&aimed.getEntity() instanceof LivingEntity target)pull(p,target);
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || !casting(p))return;
@@ -209,13 +288,20 @@ public final class ForcePower {
             if(age%2==0)ModNetwork.arc(p,cast.mass.position(),age,2);
             return;
         }
-        if(cast.ability==ForceSelection.PUSH){
+        if(cast.ability==ForceSelection.PUSH||cast.ability==ForceSelection.RADIAL_PUSH
+                ||cast.ability==ForceSelection.DASH||cast.ability==ForceSelection.PULL){
             if(age>=8){stop(p);return;}
-            if(age%2==0)ModNetwork.arc(p,p.position(),age,1);
-            if(age==4)push(p);
+            int mode=cast.ability==ForceSelection.DASH?4:cast.ability==ForceSelection.PULL?5:
+                    cast.ability==ForceSelection.RADIAL_PUSH?6:1;
+            if(age%2==0)ModNetwork.arc(p,p.position(),age,mode);
+            if(age==4){
+                if(cast.ability==ForceSelection.DASH)dash(p);
+                else if(cast.ability==ForceSelection.PULL)pull(p);
+                else push(p,cast.ability==ForceSelection.RADIAL_PUSH);
+            }
             return;
         }
-        if(age%2!=0)return;
+        if(cast.ability!=ForceSelection.LIGHTNING||age%2!=0)return;
         var level=p.serverLevel();
         var targets=lightningTargets(p);
         boolean pulse=age>=4 && age%10==4;

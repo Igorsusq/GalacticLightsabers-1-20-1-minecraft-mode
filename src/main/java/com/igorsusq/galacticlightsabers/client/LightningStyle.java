@@ -2,7 +2,7 @@ package com.igorsusq.galacticlightsabers.client;
 
 /** Deterministic cinematic motion, with bounded energy per cast. */
 final class LightningStyle {
-    static final int COLOR=0x488bff;
+    static final int COLOR=0x3c80ff;
     static double hash(long seed,int index,long time){
         long x=seed+0x9E3779B97F4A7C15L*(index+1L)+0xBF58476D1CE4E5B9L*time;
         x=(x^(x>>>30))*0xBF58476D1CE4E5B9L;

@@ -17,7 +17,7 @@ public class GuardTest {
         assert GuardRules.pushStrength(8,1)>0;
         assert GuardRules.pushStrength(8.01,1)==0;
         assert GuardRules.pushStrength(4,.80)==0;
-        assert GuardRules.pushStrength(4,.83)>0;
+        assert GuardRules.pushStrength(4,.97)>0;
         assert GuardRules.pushStrength(4,-1)==0;
         assert GuardRules.boostPush(0)==0;
         assert GuardRules.boostPush(GuardRules.pushStrength(8.01,1))==0;

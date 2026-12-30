@@ -22,12 +22,11 @@ final class GuardRules {
     }
 
     static double pushStrength(double distance, double alignment) {
-        if (distance<=0 || distance>8 || alignment<Math.cos(Math.toRadians(35))) return 0;
-        return 1.65-.1*distance;
+        return ForceConeRules.pushStrength(distance,alignment);
     }
 
     // Extra horizontal impulse: about 1.5–2 blocks on normal terrain.
-    // Keep the original cone, distance falloff and zero-strength rejection.
+    // Keep the distance falloff and zero-strength rejection.
     static double boostPush(double base) {
         return base>0 ? base+.30 : 0;
     }

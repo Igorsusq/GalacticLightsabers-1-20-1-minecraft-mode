@@ -43,7 +43,7 @@ public final class ForcePushWave {
     private static TextureTarget scene;
     private static boolean captureFailed;
     private static final org.slf4j.Logger LOG=LogUtils.getLogger();
-    private record Wave(Vec3 origin,Vec3 axis,Vec3 right,Vec3 up,long start){}
+    private record Wave(Vec3 origin,Vec3 axis,Vec3 right,Vec3 up,long start,boolean radial){}
     private ForcePushWave(){}
 
     @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
@@ -69,7 +69,7 @@ public final class ForcePushWave {
         if(scene!=null){scene.destroyBuffers();scene=null;}
     }
 
-    public static void spawn(double x,double y,double z,double dx,double dy,double dz){
+    public static void spawn(double x,double y,double z,double dx,double dy,double dz,boolean radial){
         var level=Minecraft.getInstance().level;
         setWorld(level);
         if(level==null || !Double.isFinite(x+y+z+dx+dy+dz))return;
@@ -79,7 +79,7 @@ public final class ForcePushWave {
         Vec3 right=axis.cross(reference).normalize();
         Vec3 up=right.cross(axis).normalize();
         if(waves.size()>=MAX_WAVES)waves.remove(0);
-        waves.add(new Wave(new Vec3(x,y,z),axis,right,up,level.getGameTime()));
+        waves.add(new Wave(new Vec3(x,y,z),axis,right,up,level.getGameTime(),radial));
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
@@ -201,15 +201,25 @@ public final class ForcePushWave {
 
     private static void vertex(BufferBuilder b,Matrix4f pose,Wave wave,Vec3 camera,
                                double radius,double azimuth,double v,float fade,boolean refract){
-        // A travelling, shallow front: axial travel dominates lateral expansion.
-        // Every point has positive projection on the cast direction.
-        double width=.18+radius*.29;
-        double lateral=width*v*(1+.012*Math.sin(azimuth*5+radius*.8)*v);
-        double forward=radius-.18*width*v*v;
-        Vec3 radial=wave.right.scale(Math.cos(azimuth)).add(wave.up.scale(Math.sin(azimuth)));
-        Vec3 point=wave.origin.add(wave.axis.scale(forward))
-                .add(radial.scale(lateral)).subtract(camera);
-        float envelope=(float)Math.pow(Math.max(0,1-v*v),.55);
+        // Identical refraction material, two meshes: a 30-degree cap and
+        // a continuous 360-degree horizontal wave around the caster.
+        Vec3 point;
+        float envelope;
+        if(wave.radial){
+            double elevation=(v-.5)*2*Math.asin(Math.min(.95,
+                    com.igorsusq.galacticlightsabers.combat.ForceConeRules.RADIAL_HALF_HEIGHT/
+                            com.igorsusq.galacticlightsabers.combat.ForceConeRules.PUSH_REACH));
+            double horizontal=radius*Math.cos(elevation);
+            point=wave.origin.add(Math.cos(azimuth)*horizontal,radius*Math.sin(elevation),
+                    Math.sin(azimuth)*horizontal).subtract(camera);
+            envelope=(float)Math.pow(Math.max(0,1-Math.pow(2*v-1,2)),.55);
+        }else{
+            double theta=Math.toRadians(com.igorsusq.galacticlightsabers.combat.ForceConeRules.PUSH_HALF_ANGLE)*v;
+            Vec3 radial=wave.right.scale(Math.cos(azimuth)).add(wave.up.scale(Math.sin(azimuth)));
+            point=wave.origin.add(wave.axis.scale(radius*Math.cos(theta)))
+                    .add(radial.scale(radius*Math.sin(theta))).subtract(camera);
+            envelope=(float)Math.pow(Math.max(0,1-v*v),.55);
+        }
         float ring=(float)(.22+.73*Math.exp(-Math.pow((v-.67)/.17,2))
                 +.42*Math.exp(-Math.pow((v-.24)/.16,2)));
         float alpha=fade*envelope*ring;

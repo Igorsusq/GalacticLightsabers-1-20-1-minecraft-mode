@@ -56,5 +56,8 @@
   "tooltip.galacticlightsabers.staff.rear": "Rear blade: %s",
   "tooltip.galacticlightsabers.staff.on": "on",
   "tooltip.galacticlightsabers.staff.off": "off",
-  "tooltip.galacticlightsabers.staff.controls": "%1$s — front, Shift + %1$s — rear"
+  "tooltip.galacticlightsabers.staff.controls": "%1$s — front, Shift + %1$s — rear",
+  "gui.galacticlightsabers.abilities.dash": "Force Dash",
+  "gui.galacticlightsabers.abilities.pull": "Force Pull",
+  "gui.galacticlightsabers.abilities.radial_push": "Radial Force Push"
 }

@@ -84,10 +84,10 @@ final class LightningModel {
         for(int i=0;i<rings.length-1;i++)for(int j=0;j<SIDES;j++){
             int k=(j+1)%SIDES;
             int a=(int)Math.min(255,alpha*LightningStyle.pulse(seed,i/(double)(rings.length-1),time));
-            vertex(pose,out,rings[i][j],0,0,a,0xd9e9ff);
-            vertex(pose,out,rings[i+1][j],0,1,a,0xd9e9ff);
-            vertex(pose,out,rings[i+1][k],1,1,a,0xd9e9ff);
-            vertex(pose,out,rings[i][k],1,0,a,0xd9e9ff);
+            vertex(pose,out,rings[i][j],0,0,a,0xcce3ff);
+            vertex(pose,out,rings[i+1][j],0,1,a,0xcce3ff);
+            vertex(pose,out,rings[i+1][k],1,1,a,0xcce3ff);
+            vertex(pose,out,rings[i][k],1,0,a,0xcce3ff);
         }
     }
     private static void ribbon(PoseStack p,VertexConsumer v,Vec3[] path,double width,double tip,int alpha,long seed,double time){

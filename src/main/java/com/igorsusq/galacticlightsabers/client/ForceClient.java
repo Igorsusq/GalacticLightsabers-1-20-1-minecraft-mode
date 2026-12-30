@@ -103,18 +103,20 @@ public final class ForceClient {
         while(ClientModEvents.ABILITIES.consumeClick())if(mc.screen==null)mc.setScreen(new ForceAbilityScreen());
         boolean tapped=false;
         while(ClientModEvents.CAST.consumeClick())tapped=true;
-        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || (ability==ForceSelection.PUSH||ability==ForceSelection.SABER_THROW) && tapped);
+        boolean instantaneous=ability!=ForceSelection.LIGHTNING&&ability!=ForceSelection.TELEKINESIS;
+        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || instantaneous && tapped);
         if(held!=down){
             down=held;
             if(!held)ModNetwork.force(ability==ForceSelection.TELEKINESIS&&mc.screen!=null?ForceSelection.CANCEL:0);
             else if(!ForceSelection.available(side,ability))mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
-            else if(ability!=ForceSelection.SABER_THROW&&!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
+            else if(ability!=ForceSelection.SABER_THROW&&ability!=ForceSelection.DASH&&!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
             else ModNetwork.force(3);
         }
         if(mc.screen==null && side!=0 && time%4==0){
             Beam b=beams.get(mc.player);
             if(b!=null || ready>time)mc.player.displayClientMessage(Component.literal(b!=null?
-                    b.mode==3?"§bМетание меча  •  G — вернуть":b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
+                    b.mode==3?"§bМетание меча  •  G — вернуть":b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":b.mode==4?"§bРывок Силы":b.mode==5?"§bПритягивание Силы":
+                    b.mode==6?"§bКруговой толчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
