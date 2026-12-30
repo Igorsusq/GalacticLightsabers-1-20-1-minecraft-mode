@@ -15,6 +15,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  combat-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Compile isolated combat checks
+        run: |
+          mkdir -p build/combat-checks
+          javac --release 17 -encoding UTF-8 -d build/combat-checks \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java \
+            checks/ForceConeTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java \
+            src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java \
+            checks/MenuSequenceTest.java \
+            checks/ComboTest.java \
+            checks/RigTest.java \
+            checks/FormsTest.java \
+            checks/GuardTest.java \
+            checks/TrainingTest.java \
+            checks/TrainingFormsTest.java
+      - name: Run combat checks
+        run: |
+          for test in combat.ForceConeTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest entity.TrainingTest entity.TrainingFormsTest; do
+            java -ea -cp build/combat-checks "com.igorsusq.galacticlightsabers.$test" || exit 1
+          done
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
