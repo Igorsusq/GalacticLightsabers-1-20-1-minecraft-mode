@@ -125,34 +125,88 @@ public final class ForcePower {
                 && (com.igorsusq.galacticlightsabers.entity.FactionCombatant.factionOf(t)==ForceSelection.NONE
                     ||side(p)!=com.igorsusq.galacticlightsabers.entity.FactionCombatant.factionOf(t));
     }
-    private static void pushEffect(LivingEntity p,ServerLevel level,boolean radial){
-        var look=p.getLookAngle();
-        var origin=p.getEyePosition().add(0,-.25,0);
-        level.playSound(null,origin.x,origin.y,origin.z,ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,1F,1F);
-        ModNetwork.pushWave(p,origin,look,radial);
-    }
-    private static void pushEffect(LivingEntity p,ServerLevel level){pushEffect(p,level,false);}
     private static boolean npcHostile(LivingEntity caster,LivingEntity target){
         return com.igorsusq.galacticlightsabers.entity.FactionCombatant.enemy(caster,target)
                 &&!caster.isAlliedTo(target)&&caster.hasLineOfSight(target);
     }
+    private record Wave(LivingEntity caster,Vec3 origin,Vec3 axis,long start,boolean radial,
+                        java.util.function.Predicate<LivingEntity> valid,java.util.Set<java.util.UUID> hit){}
+    private record Move(LivingEntity entity,LivingEntity source,Vec3 end,long start,int ticks){}
+    private static final java.util.List<Wave> waves=new java.util.ArrayList<>();
+    private static final java.util.List<Move> moves=new java.util.ArrayList<>();
+    @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload e){
+        if(e.getLevel() instanceof ServerLevel level){
+            waves.removeIf(w->w.caster.level()==level);
+            moves.removeIf(m->m.entity.level()==level);
+        }
+    }
     private static void pushTargets(LivingEntity caster,boolean radial,java.util.function.Predicate<LivingEntity> valid){
         if(!(caster.level() instanceof ServerLevel level))return;
-        var origin=caster.getEyePosition();
-        var look=caster.getLookAngle().normalize();
-        pushEffect(caster,level,radial);
-        for(var t:level.getEntitiesOfClass(LivingEntity.class,caster.getBoundingBox().inflate(ForceConeRules.PUSH_REACH))){
-            if(!valid.test(t))continue;
-            Vec3 offset=t.getEyePosition().subtract(origin);
-            double distance=offset.length();
-            double power=radial?ForceConeRules.radialStrength(distance,offset.y):
-                    GuardRules.pushStrength(distance,offset.normalize().dot(look));
-            if(power<=0)continue;
-            Vec3 away=t.position().subtract(caster.position());
-            if(away.horizontalDistanceSqr()<1e-8)continue;
-            t.knockback(GuardRules.boostPush(power),-away.x,-away.z);
-            t.hurtMarked=true;
-        }
+        Vec3 look=caster.getLookAngle().normalize();
+        Vec3 origin=radial?caster.getEyePosition():palm(caster);
+        level.playSound(null,origin.x,origin.y,origin.z,ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,1F,1F);
+        if(!radial)ModNetwork.pose(caster,ForceSelection.PUSH,level.getGameTime());
+        ModNetwork.pushWave(caster,origin,look,radial);
+        waves.add(new Wave(caster,origin,look,level.getGameTime(),radial,valid,new java.util.HashSet<>()));
+    }
+    public static Vec3 palm(LivingEntity p){
+        int side=p.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?-1:1;
+        float yaw=(float)Math.toRadians(p.yBodyRot);
+        Vec3 arm=new Vec3(0,.64,0).xRot((float)Math.toRadians(92-p.getXRot()))
+                .yRot((float)Math.toRadians(p.yHeadRot-p.yBodyRot)-side*.08F).zRot(-side*.12F);
+        Vec3 model=new Vec3(-side*5.0/16,2.0/16,0).add(arm);
+        return p.position().add(0,p.isCrouching()?1.35:1.50,0)
+                .add(new Vec3(model.x,-model.y,-model.z).scale(.9375).yRot(-yaw));
+    }
+    @SubscribeEvent public static void advance(TickEvent.LevelTickEvent event){
+        if(event.phase!=TickEvent.Phase.END||!(event.level instanceof ServerLevel level))return;
+        long now=level.getGameTime();
+        waves.removeIf(w->{
+            if(w.caster.isRemoved()||!w.caster.isAlive())return true;
+            if(w.caster.level()!=level)return false;
+            double radius=(now-w.start)*ForceConeRules.SPEED;
+            double limit=w.radial?ForceConeRules.RADIAL_REACH:ForceConeRules.PUSH_REACH;
+            if(radius<=0)return false;
+            if(radius>limit)return true;
+            for(var t:level.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(w.origin,w.origin).inflate(radius+1))){
+                if(t==w.caster||w.hit.contains(t.getUUID()))continue;
+                Vec3 offset=t.getEyePosition().subtract(w.origin);
+                double d=offset.length();
+                if(d>radius||d<=radius-ForceConeRules.SPEED||!w.valid.test(t))continue;
+                double power=w.radial?ForceConeRules.radialStrength(d,offset.y):GuardRules.pushStrength(d,offset.normalize().dot(w.axis));
+                if(power<=0||offset.horizontalDistanceSqr()<1e-8)continue;
+                w.hit.add(t.getUUID());
+                if(w.caster instanceof PloKoon trainer&&t instanceof ServerPlayer student&&trainer.trainingWith(student))power=Math.min(.95,power);
+                t.knockback(GuardRules.boostPush(power),-offset.x,-offset.z);
+                t.hurtMarked=true;
+            }
+            return radius>=limit;
+        });
+        moves.removeIf(m->{
+            LivingEntity t=m.entity;
+            if(!t.isAlive()||t.isRemoved()||ForceEffects.restrained(t))return true;
+            if(t.level()!=level)return false;
+            int age=(int)(now-m.start);
+            if(age<=0)return false;
+            boolean pull=m.source!=t;
+            if(!m.source.isAlive()||m.source.level()!=level||age>m.ticks)return true;
+            Vec3 delta=m.end.subtract(t.position());
+            if(pull){
+                Vec3 to=m.source.position().subtract(t.position());
+                if(to.length()<=3||!m.source.hasLineOfSight(t))return true;
+                delta=to.normalize().scale(to.length()-3);
+            }else delta=new Vec3(delta.x,0,delta.z);
+            double fraction=.5/(1-Math.pow(.5,m.ticks-age+1));
+            Vec3 request=delta.scale(fraction),actual=safeDisplacement(t,request);
+            shift(t,actual,pull);
+            return actual.distanceToSqr(request)>1e-8||age==m.ticks;
+        });
+    }
+    private static void move(LivingEntity t,LivingEntity caster,Vec3 step){
+        if(step.lengthSqr()<1e-8)return;
+        moves.removeIf(m->m.entity==t);
+        moves.add(new Move(t,caster,t.position().add(step),t.level().getGameTime(),
+                t==caster?4:Math.min(4,(int)Math.ceil(step.length()/1.25))));
     }
     public static void npcPush(LivingEntity caster,LivingEntity target){
         if(npcHostile(caster,target))pushTargets(caster,false,t->npcHostile(caster,t));
@@ -207,7 +261,7 @@ public final class ForcePower {
         double yaw=Math.toRadians(caster.getYRot());
         Vec3 direction=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
         Vec3 from=caster.position(),step=safeDisplacement(caster,direction.scale(ForceConeRules.DASH_DISTANCE));
-        shift(caster,step,false);
+        move(caster,caster,step);
         motionEffect(caster,from,from.add(step),false);
     }
     private static void pull(LivingEntity caster,LivingEntity target){
@@ -216,7 +270,7 @@ public final class ForcePower {
         if(amount<=0)return;
         Vec3 from=target.position();
         Vec3 step=safeDisplacement(target,delta.scale(amount/distance));
-        shift(target,step,true);
+        move(target,caster,step);
         motionEffect(caster,from,from.add(step),true);
     }
     public static void npcPull(LivingEntity caster,LivingEntity target){
@@ -227,15 +281,8 @@ public final class ForcePower {
     public static void trainerPush(PloKoon p,ServerPlayer target){
         if(!p.trainingWith(target)||!target.isAlive()||target.isSpectator()||target.isCreative()
                 ||!p.hasLineOfSight(target)||p.level()!=target.level())return;
-        Vec3 offset=target.getEyePosition().subtract(p.getEyePosition());
-        double power=GuardRules.pushStrength(offset.length(),offset.normalize().dot(p.getLookAngle()));
-        pushEffect(p,target.serverLevel());
-        if(power<=0)return;
-        Vec3 away=target.position().subtract(p.position());
-        target.knockback(GuardRules.boostPush(Math.min(.95,power)),-away.x,-away.z);
-        target.hurtMarked=true;
+        pushTargets(p,false,t->t==target&&p.trainingWith(target)&&target.isAlive()&&!target.isCreative()&&!target.isSpectator()&&p.hasLineOfSight(target));
     }
-
     private static final double LIGHTNING_REACH=12;
     private static final int LIGHTNING_TARGET_LIMIT=6;
     private record Target(LivingEntity entity,Vec3 point,double alignment,double distance){}

@@ -8,7 +8,7 @@ public final class ForceSelection {
 
     public static final int STASIS_TICKS=60, BARRIER_TICKS=80, CHOKE_TICKS=60, JUMP_PROTECTION_TICKS=160;
     public static final float BARRIER_MULTIPLIER=.5F, HEAL_AMOUNT=6F, CHOKE_DAMAGE=2F;
-    public static final double JUMP_VELOCITY=1.08, RESTRAINT_REACH=8;
+    public static final double JUMP_VELOCITY=1.6929823269141338, RESTRAINT_REACH=8;
     public static int cooldown(int ability){
         return switch(ability){case STASIS->120;case BARRIER,CHOKE->140;case HEAL->160;case SUPER_JUMP->100;default->80;};
     }

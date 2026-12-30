@@ -30,12 +30,13 @@ import org.lwjgl.opengl.GL30;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import static com.igorsusq.galacticlightsabers.combat.ForceConeRules.*;
 
 /** A depth-tested spherical wavefront; its source and aim are fixed at cast time. */
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT)
 public final class ForcePushWave {
     private static final int SEGMENTS=64, BANDS=16, MAX_WAVES=12;
-    private static final double LIFE=12;
+    private static double life(Wave w){return (w.radial?RADIAL_REACH:PUSH_REACH)/SPEED;}
     private static Matrix4f worldView;
     private static final List<Wave> waves=new ArrayList<>();
     private static ClientLevel world;
@@ -69,7 +70,7 @@ public final class ForcePushWave {
         if(scene!=null){scene.destroyBuffers();scene=null;}
     }
 
-    public static void spawn(double x,double y,double z,double dx,double dy,double dz,boolean radial){
+    public static void spawn(double x,double y,double z,double dx,double dy,double dz,boolean radial,long start){
         var level=Minecraft.getInstance().level;
         setWorld(level);
         if(level==null || !Double.isFinite(x+y+z+dx+dy+dz))return;
@@ -79,13 +80,13 @@ public final class ForcePushWave {
         Vec3 right=axis.cross(reference).normalize();
         Vec3 up=right.cross(axis).normalize();
         if(waves.size()>=MAX_WAVES)waves.remove(0);
-        waves.add(new Wave(new Vec3(x,y,z),axis,right,up,level.getGameTime(),radial));
+        waves.add(new Wave(new Vec3(x,y,z),axis,right,up,start,radial));
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
         setWorld(Minecraft.getInstance().level);
-        if(world!=null)waves.removeIf(w->world.getGameTime()-w.start>=LIFE);
+        if(world!=null)waves.removeIf(w->world.getGameTime()-w.start>=life(w));
     }
 
     // Shaderpacks own their own framebuffers; never blit into them.
@@ -140,13 +141,19 @@ public final class ForcePushWave {
             worldView=new Matrix4f(event.getPoseStack().last().pose());
             return;
         }
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL || waves.isEmpty())return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
         var mc=Minecraft.getInstance();
         if(mc.level!=world || world==null)return;
         Vec3 camera=event.getCamera().getPosition();
         double now=world.getGameTime()+event.getPartialTick();
-        boolean visible=waves.stream().anyMatch(w->w.origin.distanceToSqr(camera)<4096 && now-w.start<LIFE);
-        if(!visible)return;
+        boolean visible=waves.stream().anyMatch(w->w.origin.distanceToSqr(camera)<4096 && now-w.start<life(w));
+        var fields=new ArrayList<Field>();
+        ForcePose.fields(now,(entity,stasis)->{
+            if(entity.distanceToSqr(camera)<4096)
+                fields.add(new Field(entity.getPosition(event.getPartialTick()).add(0,entity.getBbHeight()*.5,0),
+                        entity.getBbWidth()*.82+.13,entity.getBbHeight()*.59,stasis));
+        });
+        if(!visible&&fields.isEmpty())return;
         boolean refract=capture(mc);
         int previousTexture=RenderSystem.getShaderTexture(0);
         ShaderInstance previousShader=RenderSystem.getShader();
@@ -167,12 +174,13 @@ public final class ForcePushWave {
             Matrix4f pose=worldView==null?event.getPoseStack().last().pose():worldView;
             for(var wave:waves){
                 double age=now-wave.start;
-                if(age<0||age>=LIFE||wave.origin.distanceToSqr(camera)>=4096)continue;
-                double t=age/LIFE;
-                double radius=.40+7.60*(1-Math.pow(1-t,1.30));
-                float fade=(float)(Math.min(1,.32+age*.9)*Math.pow(1-t,1.3));
+                if(age<0||age>=life(wave)||wave.origin.distanceToSqr(camera)>=4096)continue;
+                double t=age/life(wave);
+                double radius=age*SPEED;
+                float fade=(float)(Math.min(1,.32+age*.9)*Math.min(1,(1-t)*5));
                 mesh(b,pose,wave,camera,radius,fade,refract);
             }
+            for(Field f:fields)field(b,pose,f,camera,now,refract);
             BufferUploader.drawWithShader(b.end());
         } finally {
             RenderSystem.setShaderTexture(0,previousTexture);
@@ -182,6 +190,20 @@ public final class ForcePushWave {
             if(cull)RenderSystem.enableCull();else RenderSystem.disableCull();
             if(blend)RenderSystem.enableBlend();else RenderSystem.disableBlend();
             RenderSystem.defaultBlendFunc();
+        }
+    }
+
+    private record Field(Vec3 center,double width,double height,boolean stasis){}
+    private static void field(BufferBuilder b,Matrix4f pose,Field f,Vec3 camera,double now,boolean refract){
+        for(int i=0;i<32;i++)for(int j=0;j<20;j++)for(int k=0;k<4;k++){
+            double a=(i+(k==1||k==2?1:0))*Math.PI/16;
+            double v=(j+(k>=2?1:0))/20.0;
+            double r=f.width*Math.sin(Math.PI*v)*(1+.035*Math.sin(a*3+now*.27+v*12));
+            Vec3 q=f.center.subtract(camera).add(r*Math.cos(a),-f.height*Math.cos(Math.PI*v),r*Math.sin(a));
+            float alpha=(float)((f.stasis?.58:.25)*Math.sin(v*Math.PI));
+            var vertex=b.vertex(pose,(float)q.x,(float)q.y,(float)q.z);
+            if(refract)vertex.color(f.stasis?.25F:1F,.9F,1F,alpha).uv((float)(a/6.283),(float)(v+.06*Math.sin(now*.23+a*2))).endVertex();
+            else vertex.color(.39F,.73F,1F,alpha*.24F).endVertex();
         }
     }
 
@@ -201,14 +223,14 @@ public final class ForcePushWave {
 
     private static void vertex(BufferBuilder b,Matrix4f pose,Wave wave,Vec3 camera,
                                double radius,double azimuth,double v,float fade,boolean refract){
-        // Identical refraction material, two meshes: a 30-degree cap and
+        // Identical refraction material, two meshes: a 60-degree cap and
         // a continuous 360-degree horizontal wave around the caster.
         Vec3 point;
         float envelope;
         if(wave.radial){
             double elevation=(v-.5)*2*Math.asin(Math.min(.95,
                     com.igorsusq.galacticlightsabers.combat.ForceConeRules.RADIAL_HALF_HEIGHT/
-                            com.igorsusq.galacticlightsabers.combat.ForceConeRules.PUSH_REACH));
+                            Math.max(radius,.001)));
             double horizontal=radius*Math.cos(elevation);
             point=wave.origin.add(Math.cos(azimuth)*horizontal,radius*Math.sin(elevation),
                     Math.sin(azimuth)*horizontal).subtract(camera);

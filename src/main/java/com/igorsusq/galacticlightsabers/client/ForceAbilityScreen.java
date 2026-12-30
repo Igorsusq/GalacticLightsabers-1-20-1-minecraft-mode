@@ -101,8 +101,8 @@ final class ForceAbilityScreen extends Screen {
             if(id==ForceSelection.PUSH||id==ForceSelection.RADIAL_PUSH){
                 for(int radius:new int[]{Math.max(3,r/2),r}){
                     int lastX=0,lastY=0;
-                    int first=id==ForceSelection.RADIAL_PUSH?0:-15;
-                    int last=id==ForceSelection.RADIAL_PUSH?360:15;
+                    int first=id==ForceSelection.RADIAL_PUSH?0:-30;
+                    int last=id==ForceSelection.RADIAL_PUSH?360:30;
                     for(int d=first;d<=last;d+=5){
                         double a=Math.toRadians(d);
                         int nx=cx+(int)Math.round(radius*Math.cos(a))-(id==ForceSelection.PUSH?r/2:0);

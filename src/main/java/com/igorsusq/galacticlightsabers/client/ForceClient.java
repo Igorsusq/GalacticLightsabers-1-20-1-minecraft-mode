@@ -64,6 +64,7 @@ public final class ForceClient {
     static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.mode!=0;}
     static float charge(Player p){
         var b=beams.get(p);
+        if(b!=null&&b.mode==1)return Math.min(1,Math.max(0,b.age+p.level().getGameTime()-b.time-3));
         return b==null?throwPulse(p):Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
     }
     public static void arcs(int id,java.util.List<ModNetwork.ArcTarget> targets,int ticks,int mode){
@@ -116,7 +117,7 @@ public final class ForceClient {
             Beam b=beams.get(mc.player);
             if(b!=null || ready>time)mc.player.displayClientMessage(Component.literal(b!=null?
                     b.mode==3?"§bМетание меча  •  G — вернуть":b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":b.mode==4?"§bРывок Силы":b.mode==5?"§bПритягивание Силы":
-                    b.mode==6?"§bКруговой толчок Силы":b.mode==7?"§bСтазис Силы":b.mode==8?"§bБарьер Силы":b.mode==9?"§bИсцеление Силой":b.mode==10?"§bУдушение Силой":b.mode==11?"§bСверхпрыжок":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
+                    b.mode==6?"§bИмпульс Силы":b.mode==7?"§bСтазис Силы":b.mode==8?"§bБарьер Силы":b.mode==9?"§bИсцеление Силой":b.mode==10?"§bУдушение Силой":b.mode==11?"§bПрыжок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
@@ -150,7 +151,7 @@ public final class ForceClient {
         return b==null?2:Math.max(2,b.tracks.size()+1);
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||beams.isEmpty())return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL||beams.isEmpty())return;
         var mc=Minecraft.getInstance();
         var cam=event.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();

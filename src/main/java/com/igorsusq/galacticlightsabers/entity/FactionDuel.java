@@ -122,8 +122,8 @@ final class FactionDuel {
             else if(distance<=ForceSelection.RESTRAINT_REACH&&roll<.23F)forceKind=maul?ForceSelection.CHOKE:ForceSelection.STASIS;
             else if(distance<=ForceSelection.RESTRAINT_REACH&&roll<.35F)forceKind=ForceSelection.STASIS;
             else if(nearby>=2&&roll<.65F)forceKind=ForceSelection.RADIAL_PUSH;
-            else if(distance>=7&&roll<.35F)forceKind=ForceSelection.DASH;
-            else if(distance>ForceConeRules.PULL_STOP&&roll<(maul?.70F:.52F))forceKind=ForceSelection.PULL;
+            else if(distance>ForceConeRules.PULL_REACH||distance>=7&&roll<.35F)forceKind=ForceSelection.DASH;
+            else if(distance>ForceConeRules.PULL_STOP&&(distance>5||roll<(maul?.70F:.52F)))forceKind=ForceSelection.PULL;
             else forceKind=ForceSelection.PUSH;
             nextForce=Math.max(nextForce,age+7+ForceSelection.cooldown(forceKind));
             npc.setPushing(true);npc.signalCut(0);forceAt=age+7;return;

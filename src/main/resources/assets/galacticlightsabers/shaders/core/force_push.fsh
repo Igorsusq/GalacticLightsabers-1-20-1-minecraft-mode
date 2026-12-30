@@ -4,19 +4,21 @@ uniform vec2 ScreenSize;
 in vec4 vertexColor;
 in vec2 texCoord;
 out vec4 fragColor;
-void main() {
+float band(float x){return exp(-x*x);}
+void main(){
     vec2 uv=gl_FragCoord.xy/ScreenSize;
     float v=texCoord.y;
-    vec2 gradient=vec2(dFdx(v),dFdy(v));
-    vec2 normal=gradient/max(length(gradient),0.00001);
-    float compression=exp(-pow((v-0.77)/0.15,2.0));
-    float rarefaction=exp(-pow((v-0.50)/0.16,2.0));
-    float pixels=(compression*15.0-rarefaction*8.0)*vertexColor.a;
+    vec2 grad=vec2(dFdx(v),dFdy(v));
+    vec2 normal=grad/max(length(grad),0.00001);
+    float crest=band((v-.72)/.115);
+    float wake=band((v-.54)/.15);
+    float pixels=(crest*21.0-wake*12.0)*vertexColor.a;
     vec2 offset=normal*pixels/ScreenSize;
-    vec2 sampleUV=clamp(uv+offset,vec2(0.001),vec2(0.999));
-    vec3 refracted=texture(Sampler0,sampleUV).rgb;
-    // Very subtle edge contrast, no additive emission or white flash.
-    refracted=mix(refracted,vec3(dot(refracted,vec3(0.299,0.587,0.114))),compression*0.08);
-    refracted*=1.0+0.07*compression-0.06*rarefaction;
-    fragColor=vec4(clamp(refracted,0.0,1.0),vertexColor.a*0.92);
+    vec3 rgb=texture(Sampler0,clamp(uv+offset,vec2(.001),vec2(.999))).rgb;
+    rgb*=1.0+.042*crest-.032*wake;
+    if(vertexColor.r<.5){
+        float shimmer=band(sin(18.85*v)*3.0);
+        rgb=mix(rgb,vec3(.30,.66,.97),.18+.28*shimmer);
+    }
+    fragColor=vec4(rgb,vertexColor.a);
 }

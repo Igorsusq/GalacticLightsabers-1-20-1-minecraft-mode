@@ -4,6 +4,7 @@ import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 import com.igorsusq.galacticlightsabers.registry.ModSounds;
 import net.minecraft.core.BlockPos;
+import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +27,7 @@ import static com.igorsusq.galacticlightsabers.combat.ForceSelection.*;
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID)
 public final class ForceEffects {
     private record Timed(ServerLevel level,long until){}
-    private record Restraint(ServerLevel level,long start,long until,WeakReference<LivingEntity> owner,Vec3 anchor,int kind){}
+    private record Restraint(ServerLevel level,long start,long until,WeakReference<LivingEntity> owner,Vec3 anchor,Vec3 initial,float yaw,float pitch,int kind){}
     private static final WeakHashMap<LivingEntity,Restraint> restraints=new WeakHashMap<>();
     private static final WeakHashMap<LivingEntity,Timed> barriers=new WeakHashMap<>(),jumps=new WeakHashMap<>();
     private ForceEffects(){}
@@ -78,11 +79,12 @@ public final class ForceEffects {
                     }
                     anchor=anchor.add(0,lift,0);
                 }
-                Restraint effect=new Restraint(level,now,now+(kind==CHOKE?CHOKE_TICKS:STASIS_TICKS),new WeakReference<>(caster),anchor,kind);
+                Restraint effect=new Restraint(level,now,now+(kind==CHOKE?CHOKE_TICKS:STASIS_TICKS),new WeakReference<>(caster),anchor,target.position(),target.getYRot(),target.getXRot(),kind);
                 restraints.put(target,effect);
+                ModNetwork.pose(target,kind,now);
                 hold(target,effect);
                 if(kind==CHOKE)target.hurt(level.damageSources().indirectMagic(caster,caster),CHOKE_DAMAGE);
-                ring(level,target,kind==CHOKE?ParticleTypes.WITCH:ParticleTypes.END_ROD,.7,.8);
+
             }
             case BARRIER -> {
                 if(valid(barriers.get(caster),caster))return false;
@@ -96,8 +98,7 @@ public final class ForceEffects {
             }
             case SUPER_JUMP -> {
                 if(!caster.onGround()||caster.isPassenger()||caster.isSleeping()||caster.isInWater()||valid(jumps.get(caster),caster))return false;
-                var motion=caster.getDeltaMovement();
-                caster.setDeltaMovement(motion.x,JUMP_VELOCITY,motion.z);
+                caster.setDeltaMovement(caster.getLookAngle().normalize().scale(JUMP_VELOCITY));
                 caster.hasImpulse=true;caster.hurtMarked=true;caster.fallDistance=0;
                 jumps.put(caster,new Timed(level,now+JUMP_PROTECTION_TICKS));
                 ring(level,caster,ParticleTypes.CLOUD,.65,.1);
@@ -111,8 +112,12 @@ public final class ForceEffects {
         if(target instanceof PathfinderMob mob)mob.getNavigation().stop();
         target.setDeltaMovement(Vec3.ZERO);
         target.fallDistance=0;
-        Vec3 point=effect.anchor;
-        if(target.position().distanceToSqr(point)>.0025){
+        double u=Math.min(1,(effect.level.getGameTime()-effect.start)/18.0);
+        Vec3 point=effect.initial.lerp(effect.anchor,u*u*(3-2*u));
+        if(effect.kind==STASIS){
+            target.setYRot(effect.yaw);target.setXRot(effect.pitch);
+        }
+        if(target.position().distanceToSqr(point)>1e-8){
             if(target instanceof ServerPlayer player)player.connection.teleport(point.x,point.y,point.z,target.getYRot(),target.getXRot());
             else target.setPos(point.x,point.y,point.z);
             target.hurtMarked=true;
@@ -125,7 +130,7 @@ public final class ForceEffects {
         Restraint effect=restraints.get(entity);
         if(effect!=null){
             var box=entity.getBoundingBox().move(effect.anchor.subtract(entity.position()));
-            if(!valid(effect,entity)||!level.noCollision(entity,box))restraints.remove(entity);
+            if(!valid(effect,entity)||!level.noCollision(entity,box)){restraints.remove(entity);ModNetwork.pose(entity,NONE,now);}
             else{
                 hold(entity,effect);
                 long elapsed=now-effect.start;
@@ -133,7 +138,7 @@ public final class ForceEffects {
                     LivingEntity caster=effect.owner.get();
                     if(caster!=null)entity.hurt(level.damageSources().indirectMagic(caster,caster),CHOKE_DAMAGE);
                 }
-                if(elapsed%5==0)ring(level,entity,effect.kind==CHOKE?ParticleTypes.WITCH:ParticleTypes.END_ROD,.7,.85);
+                if(elapsed%10==0)ModNetwork.pose(entity,effect.kind,effect.start);
             }
         }
         Timed barrier=barriers.get(entity);
@@ -159,6 +164,10 @@ public final class ForceEffects {
     }
     @SubscribeEvent public static void fall(LivingFallEvent event){
         LivingEntity entity=event.getEntity();
-        if(valid(jumps.remove(entity),entity)){event.setCanceled(true);entity.fallDistance=0;}
+        jumps.remove(entity);
+        int side=FactionCombatant.factionOf(entity);
+        if(side!=JEDI&&side!=SITH)return;
+        if(event.getDistance()<=30){event.setCanceled(true);entity.fallDistance=0;}
+        else event.setDistance(event.getDistance()-27);
     }
 }

@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="23";
+    private static final String PROTOCOL="24";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -34,7 +34,7 @@ public final class ModNetwork {
         var point=box.clip(attacker.getEyePosition(),box.getCenter()).orElse(box.getCenter());
         sendContact(defender,attacker,point,2);
     }
-    private record PushWave(double x,double y,double z,double dx,double dy,double dz,boolean radial){}
+    private record PushWave(double x,double y,double z,double dx,double dy,double dz,boolean radial,long start){}
     public static void pushWave(net.minecraft.world.entity.LivingEntity caster,
             net.minecraft.world.phys.Vec3 origin,net.minecraft.world.phys.Vec3 direction){
         pushWave(caster,origin,direction,false);
@@ -42,22 +42,30 @@ public final class ModNetwork {
     public static void pushWave(net.minecraft.world.entity.LivingEntity caster,
             net.minecraft.world.phys.Vec3 origin,net.minecraft.world.phys.Vec3 direction,boolean radial){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->caster),
-                new PushWave(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,radial));
+                new PushWave(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,radial,caster.level().getGameTime()));
     }
     private record KasiGuard(boolean held){}
     public static void kasiGuard(boolean held){CHANNEL.sendToServer(new KasiGuard(held));}
+    private record Pose(int id,int kind,long start){}
+    public static void pose(net.minecraft.world.entity.LivingEntity e,int kind,long start){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->e),new Pose(e.getId(),kind,start));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(Pose.class,13,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeInt(p.id).writeInt(p.kind).writeLong(p.start))
+                .decoder(b->new Pose(b.readInt(),b.readInt(),b.readLong()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.ForcePose.receive(p.id,p.kind,p.start)).add();
         CHANNEL.messageBuilder(KasiGuard.class,12,NetworkDirection.PLAY_TO_SERVER)
                 .encoder((p,b)->b.writeBoolean(p.held)).decoder(b->new KasiGuard(b.readBoolean()))
                 .consumerMainThread((p,c)->{var player=c.get().getSender();if(player!=null)
                     com.igorsusq.galacticlightsabers.combat.TerasKasi.guard(player,p.held);}).add();
         CHANNEL.messageBuilder(PushWave.class,11,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z)
-                        .writeDouble(p.dx).writeDouble(p.dy).writeDouble(p.dz).writeBoolean(p.radial))
+                        .writeDouble(p.dx).writeDouble(p.dy).writeDouble(p.dz).writeBoolean(p.radial).writeLong(p.start))
                 .decoder(b->new PushWave(b.readDouble(),b.readDouble(),b.readDouble(),
-                        b.readDouble(),b.readDouble(),b.readDouble(),b.readBoolean()))
+                        b.readDouble(),b.readDouble(),b.readDouble(),b.readBoolean(),b.readLong()))
                 .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.ForcePushWave.spawn(
-                        p.x,p.y,p.z,p.dx,p.dy,p.dz,p.radial)).add();
+                        p.x,p.y,p.z,p.dx,p.dy,p.dz,p.radial,p.start)).add();
         CHANNEL.messageBuilder(Contact.class,10,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->{b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeByte(p.kind);b.writeVarInt(p.attacker);b.writeVarInt(p.defender);})
                 .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt()))

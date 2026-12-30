@@ -13,16 +13,16 @@ public class GuardTest {
         for(int t=0;t<10;t++) assert GuardRules.canParry(t,50,null)==(t<4);
         assert !GuardRules.canParry(1,69,50L);
         assert GuardRules.canParry(0,70,50L);
-        assert GuardRules.pushStrength(1,1)>GuardRules.pushStrength(8,1);
-        assert GuardRules.pushStrength(8,1)>0;
-        assert GuardRules.pushStrength(8.01,1)==0;
+        assert GuardRules.pushStrength(1,1)>GuardRules.pushStrength(5,1);
+        assert GuardRules.pushStrength(5,1)>0;
+        assert GuardRules.pushStrength(5.01,1)==0;
         assert GuardRules.pushStrength(4,.80)==0;
         assert GuardRules.pushStrength(4,.97)>0;
         assert GuardRules.pushStrength(4,-1)==0;
         assert GuardRules.boostPush(0)==0;
-        assert GuardRules.boostPush(GuardRules.pushStrength(8.01,1))==0;
+        assert GuardRules.boostPush(GuardRules.pushStrength(5.01,1))==0;
         assert GuardRules.boostPush(GuardRules.pushStrength(4,.80))==0;
-        for(int d=1;d<=8;d++) {
+        for(int d=1;d<=5;d++) {
             double base=GuardRules.pushStrength(d,1);
             assert Math.abs(GuardRules.boostPush(base)-base-.30)<1e-9;
         }
