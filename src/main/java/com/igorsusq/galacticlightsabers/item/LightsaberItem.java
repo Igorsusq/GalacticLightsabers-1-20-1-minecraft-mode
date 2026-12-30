@@ -33,6 +33,18 @@ public class LightsaberItem extends SwordItem {
         this.color = color;
     }
 
+    /** Forge's stack-sensitive modifier hook: an extinguished hilt adds no melee damage. */
+    @Override
+    public com.google.common.collect.Multimap<net.minecraft.world.entity.ai.attributes.Attribute,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
+            net.minecraft.world.entity.EquipmentSlot slot, ItemStack stack) {
+        var modifiers=super.getAttributeModifiers(slot,stack);
+        if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND || isActive(stack))return modifiers;
+        var copy=com.google.common.collect.HashMultimap.create(modifiers);
+        copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        return copy;
+    }
+
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
         consumer.accept(new com.igorsusq.galacticlightsabers.client.SaberHand());

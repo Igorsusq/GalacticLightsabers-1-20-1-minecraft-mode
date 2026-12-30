@@ -35,7 +35,8 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT)
 public final class ForcePushWave {
     private static final int SEGMENTS=64, BANDS=16, MAX_WAVES=12;
-    private static final double LIFE=12, CONE=Math.toRadians(35);
+    private static final double LIFE=12;
+    private static Matrix4f worldView;
     private static final List<Wave> waves=new ArrayList<>();
     private static ClientLevel world;
     private static ShaderInstance shader;
@@ -63,6 +64,7 @@ public final class ForcePushWave {
     private static void setWorld(ClientLevel level){
         if(world==level)return;
         waves.clear();
+        worldView=null;
         world=level;
         if(scene!=null){scene.destroyBuffers();scene=null;}
     }
@@ -132,6 +134,12 @@ public final class ForcePushWave {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
+        // AFTER_LEVEL may carry a different pose stack from the world passes.
+        // Capture the actual world-to-view rotation used for entities and terrain.
+        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS){
+            worldView=new Matrix4f(event.getPoseStack().last().pose());
+            return;
+        }
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL || waves.isEmpty())return;
         var mc=Minecraft.getInstance();
         if(mc.level!=world || world==null)return;
@@ -156,12 +164,12 @@ public final class ForcePushWave {
             }else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             BufferBuilder b=Tesselator.getInstance().getBuilder();
             b.begin(VertexFormat.Mode.QUADS,refract?DefaultVertexFormat.POSITION_COLOR_TEX:DefaultVertexFormat.POSITION_COLOR);
-            Matrix4f pose=event.getPoseStack().last().pose();
+            Matrix4f pose=worldView==null?event.getPoseStack().last().pose():worldView;
             for(var wave:waves){
                 double age=now-wave.start;
                 if(age<0||age>=LIFE||wave.origin.distanceToSqr(camera)>=4096)continue;
                 double t=age/LIFE;
-                double radius=.45+7.55*(1-Math.pow(1-t,1.35));
+                double radius=.40+7.60*(1-Math.pow(1-t,1.30));
                 float fade=(float)(Math.min(1,.32+age*.9)*Math.pow(1-t,1.3));
                 mesh(b,pose,wave,camera,radius,fade,refract);
             }
@@ -193,18 +201,21 @@ public final class ForcePushWave {
 
     private static void vertex(BufferBuilder b,Matrix4f pose,Wave wave,Vec3 camera,
                                double radius,double azimuth,double v,float fade,boolean refract){
-        // Broad curved shockfront, with a coherent compressed edge and a weaker inner ripple.
-        double theta=CONE*v;
-        double r=radius*(1+.012*Math.sin(azimuth*5+radius*.8)*v);
+        // A travelling, shallow front: axial travel dominates lateral expansion.
+        // Every point has positive projection on the cast direction.
+        double width=.18+radius*.29;
+        double lateral=width*v*(1+.012*Math.sin(azimuth*5+radius*.8)*v);
+        double forward=radius-.18*width*v*v;
         Vec3 radial=wave.right.scale(Math.cos(azimuth)).add(wave.up.scale(Math.sin(azimuth)));
-        Vec3 point=wave.origin.add(wave.axis.scale(r*Math.cos(theta)))
-                .add(radial.scale(r*Math.sin(theta))).subtract(camera);
-        float envelope=(float)Math.pow(Math.sin(Math.PI*v),.55);
-        float ring=(float)(.36+.64*Math.exp(-Math.pow((v-.78)/.13,2)));
+        Vec3 point=wave.origin.add(wave.axis.scale(forward))
+                .add(radial.scale(lateral)).subtract(camera);
+        float envelope=(float)Math.pow(Math.max(0,1-v*v),.55);
+        float ring=(float)(.22+.73*Math.exp(-Math.pow((v-.67)/.17,2))
+                +.42*Math.exp(-Math.pow((v-.24)/.16,2)));
         float alpha=fade*envelope*ring;
         if(refract)b.vertex(pose,(float)point.x,(float)point.y,(float)point.z)
                 .color(1F,1F,1F,alpha).uv((float)(azimuth/(2*Math.PI)),(float)v).endVertex();
         else b.vertex(pose,(float)point.x,(float)point.y,(float)point.z)
-                .color(.72F,.85F,.92F,alpha*.29F).endVertex();
+                .color(.72F,.85F,.92F,alpha*.34F).endVertex();
     }
 }

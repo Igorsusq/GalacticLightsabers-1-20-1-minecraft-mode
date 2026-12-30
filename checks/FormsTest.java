@@ -22,12 +22,30 @@ public class FormsTest {
         // Every form offers a different trajectory for each of the twelve strikes.
         var paths = new HashSet<String>();
         for(int cut=1;cut<=12;cut++) {
-            for(var form: CombatForm.values()) {
+            for(var form: CombatForm.values()) for(int variant=0;variant<3;variant++) {
                 var path = new StringBuilder();
                 for(int i=1;i<12;i++)
-                    path.append(FormMotion.attack(form,cut,i/12F,(float)form.impact(cut)/form.duration(cut)));
+                    path.append(FormMotion.attack(form,cut,i/12F,(float)form.impact(cut)/form.duration(cut),variant));
                 assert paths.add(path.toString());
             }
+        }
+        var poses=new HashSet<String>();
+        for(var form:CombatForm.values()){
+            var f=SaberRig.solve(CombatPose.Arc.REST,FormMotion.ready(form),
+                    form.oneHanded()?0:1,0,0,0,0,0);
+            assert poses.add(f.main().toString()+f.axis()+f.turn());
+            float contact=(float)form.impact(1)/form.duration(1);
+            var wind=SaberRig.solve(FormMotion.attack(form,1,contact*.48F,contact,1),
+                    FormMotion.ready(form),form.oneHanded()?0:1,0,0,0,0,0);
+            var finish=SaberRig.solve(FormMotion.attack(form,1,contact+(1-contact)*.56F,contact,1),
+                    FormMotion.ready(form),form.oneHanded()?0:1,0,0,0,0,0);
+            assert wind.hand().sub(finish.hand()).length()>.15 : form;
+        }
+        var reactions=new HashSet<String>();
+        for(int side:new int[]{-1,1}) for(int height:new int[]{-1,1}){
+            var f=SaberRig.solve(CombatPose.Arc.REST,FormMotion.guard(CombatForm.SHII_CHO),
+                    1,1,1,0,0,0,side,height*.65F);
+            assert reactions.add(f.axis().toString());
         }
         var p = new CombatPose();
         p.setForm(CombatForm.MAKASHI);
@@ -68,7 +86,7 @@ public class FormsTest {
                     assert Float.isFinite(angle.pitch()+angle.yaw()+angle.roll());
             }
         }
-        System.out.println("9 unique forms, 108 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
+        System.out.println("9 unique forms, 324 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
     }
     static boolean close(CombatPose.Arc a, CombatPose.Arc b) {
         return Math.abs(a.side()-b.side())<.001 && Math.abs(a.lift()-b.lift())<.001

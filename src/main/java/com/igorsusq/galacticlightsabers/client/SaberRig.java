@@ -42,42 +42,50 @@ final class SaberRig {
     private static double clamp(double x,double low,double high) { return max(low,min(high,x)); }
 
     static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch) {
+        return solve(a,s,grip,guard,recoil,age,yaw,pitch,recoil,recoil*.65F);
+    }
+
+    static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch,
+                       float deflect,float reactionLift) {
         double focus=clamp(a.focus(),0,1);
         double reach=clamp(a.reach(),0,1.2);
         double breath=sin(age*PI/21)*(1-reach);
-        // Keep the edge in front of the chest. Let the point travel much wider than the hands.
-        double sweep=45*a.side()+14*a.wrist();
+        double sweep=59*a.side()+18*a.wrist();
         double covered=1-clamp(a.stroke(),0,1);
         double look=clamp(yaw,-30,30), elevation=clamp(pitch,-30,30);
-        double bearing=clamp(65*tanh(sweep/58)+covered*(.53*s.arm().yaw()-.35*s.blade().roll()
-                -7-25*guard)+recoil*9+.45*look,-65,65);
-        double rise=clamp(covered*(49-.52*s.blade().pitch()-9*guard)
-                +26*a.lift()+14*a.overhead()+recoil*13+2*focus-.50*elevation,-32,76);
-        float turn=(float)clamp(covered*s.torso()*.62+(9+3*grip)*a.side()-12*reach-5*guard+.35*look,-23,23);
-        float lean=(float)clamp(9*reach-3*a.lift()-6*recoil,-9,12);
+        double bearing=clamp(72*tanh(sweep/62)+covered*(.68*s.arm().yaw()+.36*s.blade().yaw()
+                -.40*s.blade().roll()-7-18*guard)+35*deflect+.45*look,-67,67);
+        double rise=clamp(covered*(48-.72*s.blade().pitch()-8*guard)
+                +33*a.lift()+19*a.overhead()+23*reactionLift+2*focus-.50*elevation,-31,76);
+        float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
+                +12*deflect+.35*look,-32,32);
+        float lean=(float)clamp(13*reach-6*a.lift()-10*recoil,-15,17);
         Point right=new Point(-5,0,0).ry(turn), left=right.mul(-1);
-        double dip=clamp(27+covered*.37*s.arm().pitch()-22*reach-20*a.lift()-11*guard+6*recoil+breath+.45*elevation,-33,26);
-        Point preferred=FORWARD.rx(dip);
+        double dip=clamp(25+covered*.55*s.arm().pitch()-30*reach-30*a.lift()-14*guard+12*recoil
+                +breath+.45*elevation,-42,31);
+        double shoulderSweep=clamp(23*a.side()+8*a.wrist()+covered*.65*s.arm().yaw()+18*deflect,-24-14*grip,24+14*grip);
+        Point preferred=FORWARD.rx(dip).ry(shoulderSweep);
         Point axis=FORWARD.rx(-rise).ry(bearing);
         Point hand=gripPoint(right,left,axis,preferred,grip,a.side());
 
         // Converge on the target at blade distance. Propagate the correction back to both hands.
         if (focus>0) {
             // Add a correction instead of blending away angular velocity at impact.
-            Point baseline=FORWARD.rx(-2-13*recoil+.50*elevation).ry(9*recoil+.45*look);
+            Point baseline=FORWARD.rx(-2-23*reactionLift+.50*elevation).ry(35*deflect+.45*look);
             Point target=FORWARD.rx(elevation).ry(look).mul(29);
             Point sweepAxis=axis;
-            for (int pass=0; pass<2; pass++) {
+            for (int pass=0; pass<5; pass++) {
                 Point aim=target.sub(hand).unit();
                 axis=sweepAxis.add(aim.sub(baseline).mul(focus)).unit();
                 hand=gripPoint(right,left,axis,preferred,grip,a.side());
             }
         }
-        Angles main=arm(hand.sub(right),-1);
+        double roll=clamp(covered*s.arm().roll()+15*a.side()+9*a.wrist()+10*deflect,-25,25);
+        Angles main=arm(hand.sub(right),-1,roll);
         // In the one-handed duelling stance the free hand covers the ribs.
         // Occupied hands are excluded by supportWeight in both renderers.
-        Angles cover=new Angles(-42-13*guard+6*a.reach(),29+5*a.side(),4);
-        Angles support=cover.toward(arm(hand.sub(axis.mul(GAP)).sub(left),1),grip);
+        Angles cover=new Angles(-35-16*guard-16*a.lift()+13*a.reach(),32+15*a.side(),8-12*a.side());
+        Angles support=cover.toward(arm(hand.sub(axis.mul(GAP)).sub(left),1,-roll*.7),grip);
         Point local=axis.undo(main).itemBasis();
         Angles blade=align(local);
         return new Frame(main,support,blade,grip,turn,lean,right,
@@ -93,16 +101,17 @@ final class SaberRig {
         double u=(main2-second2+d*d)/(2*d);
         Point radial=preferred.sub(normal.mul(preferred.dot(normal))).unit();
         Point two=normal.mul(u).add(radial.mul(sqrt(max(0,main2-u*u))));
-        Point single=preferred.ry(-18+9*side).mul(sqrt(main2));
+        Point single=preferred.ry(-8+4*side).mul(sqrt(main2));
         return right.add(two.mul(grip).add(single.mul(1-grip)).unit().mul(sqrt(main2)));
     }
 
     // RY * RX maps the centre of a hand (+/-1,L,0) to its grip point.
-    private static Angles arm(Point delta,double offset) {
+    private static Angles arm(Point delta,double offset,double roll) {
+        delta=delta.rz(-roll);
         double flat=max(1.01,hypot(delta.x,delta.z));
         double pitch=atan2(-sqrt(flat*flat-1),delta.y);
         double yaw=atan2(-delta.x,-delta.z)+asin(offset/flat);
-        return new Angles(deg(pitch),deg(yaw),0);
+        return new Angles(deg(pitch),deg(yaw),(float)roll);
     }
 
     // Minimal twist from -Z to local direction, then account for the model's -10 degree tilt.

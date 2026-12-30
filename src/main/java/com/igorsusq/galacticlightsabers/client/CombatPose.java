@@ -6,17 +6,26 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 final class CombatPose {
     static final int IDLE = 0, OUTWARD = 1, RETURN = 2, HIGH = 3, BLOCK = CombatForm.CUTS + 1;
     private static final int RESET_AFTER = 24;
-    private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut;
+    private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut, attackVariant, reactionSerial;
+    private final int[] variants=new int[CombatForm.CUTS+1];
     private boolean blocking;
     private float oldFree, free;
     private float oldGuard, guard, oldGrip, grip, oldRecoil, recoil, pendingImpact;
+    private float oldDeflect, deflect, oldLift, reactionLift, pendingDeflect, pendingLift;
     private int carryAge = 2;
     private Arc carry = Arc.REST;
     private CombatForm form = CombatForm.SHII_CHO, attackForm = form;
     private Stance before = FormMotion.ready(form), stance = before;
 
     void setForm(CombatForm next) { form = next == null ? CombatForm.SHII_CHO : next; }
-    void guardImpact(boolean parry) { pendingImpact = Math.max(pendingImpact, parry ? 1F : .55F); }
+    void guardImpact(boolean parry) {
+        float magnitude=parry?1F:.55F;
+        if(magnitude<pendingImpact)return;
+        pendingImpact=magnitude;
+        int line=reactionSerial++%4;
+        pendingDeflect=(line%2==0?1:-1)*magnitude;
+        pendingLift=(line<2?.65F:-.65F)*magnitude;
+    }
 
     record Arc(float side, float lift, float reach, float wrist, float overhead, float focus, float stroke) {
         Arc(float side, float lift, float reach, float wrist, float overhead) {
@@ -51,6 +60,14 @@ final class CombatPose {
         guard = approach(guard, raised, .5F);
         oldRecoil = recoil;
         recoil = Math.max(pendingImpact, Math.max(0, recoil-(raised ? .29F : .34F)));
+        oldDeflect=deflect; oldLift=reactionLift;
+        if(pendingImpact>0){
+            deflect=pendingDeflect;
+            reactionLift=pendingLift;
+        }else{
+            float k=oldRecoil>0?recoil/oldRecoil:0;
+            deflect*=k; reactionLift*=k;
+        }
         pendingImpact = 0;
         before = stance;
         stance = stance.toward((raised ? FormMotion.guard(form) : FormMotion.ready(form)), .36F);
@@ -63,6 +80,7 @@ final class CombatPose {
             if (start) {
                 cut = forcedCut > 0 ? forcedCut : (sinceSwing > RESET_AFTER ? OUTWARD : cut % CombatForm.CUTS + 1);
                 attackForm = form;
+                attackVariant=variants[Math.max(0,Math.min(CombatForm.CUTS,cut))]++%3;
                 sinceSwing = 0;
             }
         }
@@ -95,7 +113,7 @@ final class CombatPose {
             return carryAge >= 2 ? Arc.REST : Arc.REST.plus(carry, 1-smooth((carryAge+partial)/2));
         float t = progress(partial);
         float contact = (float)attackForm.impact(cut)/attackForm.duration(cut);
-        return FormMotion.attack(attackForm, cut, t, contact)
+        return FormMotion.attack(attackForm, cut, t, contact, attackVariant)
                 .plus(carry, 1-smooth(t/.20F));
     }
 
@@ -116,6 +134,7 @@ final class CombatPose {
         return frame(partial,age,0,0);
     }
     Frame frame(float partial, float age, float yaw, float pitch) {
-        return SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch);
+        return SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch,
+                oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift));
     }
 }
