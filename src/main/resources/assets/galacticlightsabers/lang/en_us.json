@@ -59,5 +59,11 @@
   "tooltip.galacticlightsabers.staff.controls": "%1$s — front, Shift + %1$s — rear",
   "gui.galacticlightsabers.abilities.dash": "Force Dash",
   "gui.galacticlightsabers.abilities.pull": "Force Pull",
-  "gui.galacticlightsabers.abilities.radial_push": "Radial Force Push"
+  "gui.galacticlightsabers.abilities.radial_push": "Radial Force Push",
+  "gui.galacticlightsabers.abilities.stasis": "Force Stasis",
+  "gui.galacticlightsabers.abilities.barrier": "Force Barrier",
+  "gui.galacticlightsabers.abilities.heal": "Force Heal",
+  "gui.galacticlightsabers.abilities.choke": "Force Choke",
+  "gui.galacticlightsabers.abilities.super_jump": "Force Jump",
+  "gui.galacticlightsabers.abilities.locked_jedi": "Jedi only"
 }

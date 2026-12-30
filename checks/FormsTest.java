@@ -82,6 +82,20 @@ public class FormsTest {
         assert p.recoil(1)==1F;
         for(int i=0;i<4;i++) p.tick(false,-1);
         assert p.recoil(1)==0;
+        var staffBlock=new CombatPose();
+        var staffParry=new CombatPose();
+        for(var staff:new CombatPose[]{staffBlock,staffParry}){
+            staff.setForm(CombatForm.STAFF);staff.setStaff(true);
+            for(int i=0;i<16;i++)staff.tick(true,-1);
+        }
+        var rest=staffBlock.frame(1,0);
+        staffBlock.guardImpact(false);staffParry.guardImpact(true);
+        staffBlock.tick(true,-1);staffParry.tick(true,-1);
+        var block=staffBlock.frame(1,0);var parry=staffParry.frame(1,0);
+        assert block.axis().sub(rest.axis()).length()>.1;
+        assert parry.axis().sub(block.axis()).length()>.15;
+        for(int i=0;i<6;i++){staffBlock.tick(true,-1);staffParry.tick(true,-1);}
+        assert staffBlock.recoil(1)==0&&staffParry.recoil(1)==0;
         var rng = new Random(17);
         var forms = CombatForm.values();
         for(int tick=0;tick<20000;tick++){

@@ -23,7 +23,7 @@ final class FormMotion {
             case JUYO -> pose(13,42,18,-16,20,-31,30);
             case VAAPAD -> pose(-18,-31,-16,6,-18,32,-24);
             case JAR_KAI -> pose(-11,18,18,12,16,-14,12);
-            case STAFF -> pose(8,-16,5,-12,28,8,-11);
+            case STAFF -> pose(4,-25,8,32,28,15,-18);
             case TERAS_KASI -> pose(-18,10,9,16,8,-8,6);
         };
     }
@@ -40,7 +40,7 @@ final class FormMotion {
             case JUYO -> pose(-2,33,17,-20,17,-18,22);
             case VAAPAD -> pose(-18,-29,-16,-8,-12,32,-19);
             case JAR_KAI -> pose(-27,13,16,-4,-22,18,8);
-            case STAFF -> pose(-13,-12,11,-22,29,-5,-5);
+            case STAFF -> pose(-17,28,7,49,42,-8,12);
             case TERAS_KASI -> pose(-30,-4,12,8,7,-17,9);
         };
     }
@@ -61,7 +61,7 @@ final class FormMotion {
             case JUYO -> {lateral=parry?1F:.82F;vertical=parry?.74F:.53F;}
             case VAAPAD -> {lateral=parry?.96F:.71F;vertical=parry?.69F:.46F;sign=-sign;}
             case JAR_KAI -> {lateral=parry?1.06F:.57F;vertical=parry?.57F:.38F;}
-            case STAFF -> {lateral=parry?1.14F:.77F;vertical=parry?.78F:.51F;sign=-sign;}
+            case STAFF -> {lateral=parry?1.30F:.48F;vertical=parry?.82F:.35F;sign=-sign;}
             case TERAS_KASI -> {lateral=parry?.83F:.58F;vertical=parry?.47F:.33F;}
             default -> throw new IllegalStateException();
         }
@@ -124,6 +124,7 @@ final class FormMotion {
         if (form == CombatForm.ATARU || form == CombatForm.VAAPAD)
             e += .52F * envelope(t, contact+span, contact+span+(1-contact-span)*.52F, 1);
         float q = envelope(t, 0, contact*.33F, contact*.78F);
+        if(form==CombatForm.STAFF)return staffPath(cut,t,contact,w,f,v,q);
         if (cut >= 7) return finish(form,cut,t,contact,w,f,v,q);
         if (cut >= 4) return secondPhrase(form, cut, t, contact, w, f, v, q);
         return switch(form) {
@@ -187,6 +188,25 @@ final class FormMotion {
                 case RETURN -> new Arc(.92F*w-1.45F*f, 1.18F*w-.48F*f, v, 1.15F*e, .48F*e);
                 default -> new Arc(-.8F*w+.9F*f, .42F*w+.62F*f, v, -.9F*e, .9F*e);
             };
+        };
+    }
+
+    private static Arc staffPath(int cut,float t,float contact,float w,float f,float v,float q){
+        float e=w-f;
+        float r=envelope(t,contact,contact+(1-contact)*.58F,1);
+        return switch(cut){
+            case 1 -> new Arc(1.82F*e,.28F*w-.23F*f,v,1.52F*e+.44F*r,.12F*w);
+            case 2 -> new Arc(-1.88F*e,-.18F*w+.36F*f,v,-1.62F*e-.42F*r,-.20F*w);
+            case 3 -> new Arc(.56F*w-.98F*f,1.55F*w-.97F*f,v,.96F*e,1.25F*e);
+            case 4 -> new Arc(-1.58F*w+1.25F*f,-.72F*w+.80F*f,.98F*v,-1.45F*e-.65F*r,-.56F*e);
+            case 5 -> new Arc(1.42F*w-1.65F*f,1.02F*w-.48F*f,v,1.28F*e+.90F*r,.60F*e);
+            case 6 -> new Arc(-.48F*w+.83F*f,1.62F*w-.92F*f,1.07F*v,-1.34F*e-.55F*r,1.48F*w);
+            case 7 -> new Arc(1.54F*e-.74F*q,-.48F*w+.65F*f,v,1.27F*e-.94F*r,-.46F*w);
+            case 8 -> new Arc(-1.52F*e+.68F*q,.84F*w-.62F*f,v,-1.34F*e+.80F*r,.52F*w);
+            case 9 -> new Arc(.28F*w-.64F*f+.52F*q,-1.15F*w+.91F*f,1.12F*v,.74F*e-.78F*r,-.78F*e);
+            case 10 -> new Arc(-1.32F*w+1.72F*f,1.20F*w+.46F*f,v,-1.40F*e-.72F*r,1.02F*e);
+            case 11 -> new Arc(1.68F*w-1.41F*f,-.98F*w-.46F*f,v,1.46F*e+.91F*r,-.76F*e);
+            default -> new Arc(-.86F*w+1.11F*f+.62F*q,1.48F*w-.82F*f,1.06F*v,-1.25F*e+.65F*r,1.28F*e);
         };
     }
 

@@ -48,6 +48,7 @@ final class FactionDuel {
     void tick(PathfinderMob self,FactionCombatant npc,LivingEntity target){
         if(!FactionCombatant.enemy(self,target)){idle(self,npc);return;}
         boolean maul=npc.faction()==ForceSelection.SITH;
+        if(ForceEffects.restrained(self)){stagger();self.stopUsingItem();self.getNavigation().stop();npc.signalCut(0);npc.setPushing(false);return;}
         if(!engaged){engaged=true;nextAction=4;nextForce=30;self.setAggressive(true);}
         ++age;
         self.setTarget(target);
@@ -75,7 +76,8 @@ final class FactionDuel {
             self.getNavigation().stop();
             if(age>=forceAt){
                 if(visible&&distance<=9){
-                    if(forceKind==ForceSelection.DASH)ForcePower.dash(self);
+                    if(forceKind>=ForceSelection.STASIS)ForceEffects.cast(self,target,forceKind);
+                    else if(forceKind==ForceSelection.DASH)ForcePower.dash(self);
                     else if(forceKind==ForceSelection.PULL)ForcePower.npcPull(self,target);
                     else if(forceKind==ForceSelection.RADIAL_PUSH)ForcePower.npcRadialPush(self);
                     else ForcePower.npcPush(self,target);
@@ -107,17 +109,23 @@ final class FactionDuel {
         if(distance>9||!visible){self.getNavigation().moveTo(target,1.15);return;}
         if(age>=nextForce&&distance>=1.8){
             self.getNavigation().stop();nextForce=age+85+self.getRandom().nextInt(55);
-            if(distance>=5&&self.getRandom().nextFloat()<.40F&&SaberThrow.launch(self)){
+            if(self.getHealth()>self.getMaxHealth()*.6F&&distance>=5&&self.getRandom().nextFloat()<.28F&&SaberThrow.launch(self)){
                 npc.signalCut(0);nextAction=age+14;return;
             }
             float roll=self.getRandom().nextFloat();
             int nearby=self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(4),
                     t->FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=4&&self.hasLineOfSight(t)).size();
             // The same server implementations are used by both factions.
-            if(nearby>=2&&roll<.65F)forceKind=ForceSelection.RADIAL_PUSH;
+            if(!maul&&self.getHealth()<=self.getMaxHealth()*.55F)forceKind=ForceSelection.HEAL;
+            else if((nearby>=2||self.getHealth()<self.getMaxHealth()*.6F)&&roll<.30F)forceKind=ForceSelection.BARRIER;
+            else if(self.onGround()&&target.getY()>self.getY()+1.4&&roll<.5F)forceKind=ForceSelection.SUPER_JUMP;
+            else if(distance<=ForceSelection.RESTRAINT_REACH&&roll<.23F)forceKind=maul?ForceSelection.CHOKE:ForceSelection.STASIS;
+            else if(distance<=ForceSelection.RESTRAINT_REACH&&roll<.35F)forceKind=ForceSelection.STASIS;
+            else if(nearby>=2&&roll<.65F)forceKind=ForceSelection.RADIAL_PUSH;
             else if(distance>=7&&roll<.35F)forceKind=ForceSelection.DASH;
             else if(distance>ForceConeRules.PULL_STOP&&roll<(maul?.70F:.52F))forceKind=ForceSelection.PULL;
             else forceKind=ForceSelection.PUSH;
+            nextForce=Math.max(nextForce,age+7+ForceSelection.cooldown(forceKind));
             npc.setPushing(true);npc.signalCut(0);forceAt=age+7;return;
         }
         if(distance>2.9){self.getNavigation().moveTo(target,maul?1.2:1.04);return;}

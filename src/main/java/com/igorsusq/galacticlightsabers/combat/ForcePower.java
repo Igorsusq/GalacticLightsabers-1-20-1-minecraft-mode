@@ -40,7 +40,7 @@ public final class ForcePower {
     }
     private static boolean allowed(ServerPlayer p){
         return p.isAlive() && !p.isSpectator() && !p.isUsingItem()
-                && (p.getOffhandItem().isEmpty()||ability(p)==ForceSelection.DASH) && !SaberThrow.active(p)
+                && (p.getOffhandItem().isEmpty()||!ForceSelection.freeOffhand(ability(p))) && !SaberThrow.active(p) && !ForceEffects.restrained(p)
                 && ForceSelection.available(side(p),ability(p));
     }
     public static void input(ServerPlayer p,int action){
@@ -77,7 +77,7 @@ public final class ForcePower {
             sync(p);
             return;
         }
-        if(action==3&&ability(p)==ForceSelection.SABER_THROW&&ForceSelection.available(side(p),ability(p))){
+        if(action==3&&!ForceEffects.restrained(p)&&ability(p)==ForceSelection.SABER_THROW&&ForceSelection.available(side(p),ability(p))){
             if(SaberThrow.active(p))SaberThrow.recall(p);
             else if(!casting(p)&&p.level().getGameTime()>=p.getPersistentData().getLong(READY))SaberThrow.launch(p);
             return;
@@ -95,8 +95,8 @@ public final class ForcePower {
         Cast cast=active.remove(p);
         if(cast==null)return;
         if(cast.mass!=null&&cast.mass.held())cast.mass.cancel();
-        p.getPersistentData().putLong(READY,p.level().getGameTime()+80);
-        ModNetwork.arc(p,p.position(),-1,cast.mass!=null&&!cast.mass.held()?2:0);
+        p.getPersistentData().putLong(READY,p.level().getGameTime()+ForceSelection.cooldown(cast.ability));
+        ModNetwork.arc(p,p.position(),-1,ForceSelection.mode(cast.ability));
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){
         if(e.getEntity() instanceof ServerPlayer p)sync(p);
@@ -289,15 +289,17 @@ public final class ForcePower {
             return;
         }
         if(cast.ability==ForceSelection.PUSH||cast.ability==ForceSelection.RADIAL_PUSH
-                ||cast.ability==ForceSelection.DASH||cast.ability==ForceSelection.PULL){
+                ||cast.ability==ForceSelection.DASH||cast.ability==ForceSelection.PULL||cast.ability>=ForceSelection.STASIS){
             if(age>=8){stop(p);return;}
-            int mode=cast.ability==ForceSelection.DASH?4:cast.ability==ForceSelection.PULL?5:
-                    cast.ability==ForceSelection.RADIAL_PUSH?6:1;
+            int mode=ForceSelection.mode(cast.ability);
             if(age%2==0)ModNetwork.arc(p,p.position(),age,mode);
             if(age==4){
                 if(cast.ability==ForceSelection.DASH)dash(p);
                 else if(cast.ability==ForceSelection.PULL)pull(p);
-                else push(p,cast.ability==ForceSelection.RADIAL_PUSH);
+                else if(cast.ability>=ForceSelection.STASIS){
+                    var aimed=CombatTargeting.pick(p,ForceSelection.RESTRAINT_REACH,.45,t->hostile(p,t));
+                    ForceEffects.cast(p,aimed!=null&&aimed.getEntity() instanceof LivingEntity target?target:null,cast.ability);
+                }else push(p,cast.ability==ForceSelection.RADIAL_PUSH);
             }
             return;
         }

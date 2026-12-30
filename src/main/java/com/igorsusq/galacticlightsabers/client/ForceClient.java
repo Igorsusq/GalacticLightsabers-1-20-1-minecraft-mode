@@ -72,7 +72,7 @@ public final class ForceClient {
         if(ticks<0){
             beams.remove(p);
             if(mode==2)throwsUntil.put(p,mc.level.getGameTime()+5);
-            if(p==mc.player)ready=mc.level.getGameTime()+80;
+            if(p==mc.player)ready=mc.level.getGameTime()+ForceSelection.cooldown(ForceSelection.abilityForMode(mode));
         }else {
             long now=mc.level.getGameTime();
             Beam prev=beams.get(p);
@@ -109,14 +109,14 @@ public final class ForceClient {
             down=held;
             if(!held)ModNetwork.force(ability==ForceSelection.TELEKINESIS&&mc.screen!=null?ForceSelection.CANCEL:0);
             else if(!ForceSelection.available(side,ability))mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
-            else if(ability!=ForceSelection.SABER_THROW&&ability!=ForceSelection.DASH&&!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
+            else if(ForceSelection.freeOffhand(ability)&&!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
             else ModNetwork.force(3);
         }
         if(mc.screen==null && side!=0 && time%4==0){
             Beam b=beams.get(mc.player);
             if(b!=null || ready>time)mc.player.displayClientMessage(Component.literal(b!=null?
                     b.mode==3?"§bМетание меча  •  G — вернуть":b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":b.mode==4?"§bРывок Силы":b.mode==5?"§bПритягивание Силы":
-                    b.mode==6?"§bКруговой толчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
+                    b.mode==6?"§bКруговой толчок Силы":b.mode==7?"§bСтазис Силы":b.mode==8?"§bБарьер Силы":b.mode==9?"§bИсцеление Силой":b.mode==10?"§bУдушение Силой":b.mode==11?"§bСверхпрыжок":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
