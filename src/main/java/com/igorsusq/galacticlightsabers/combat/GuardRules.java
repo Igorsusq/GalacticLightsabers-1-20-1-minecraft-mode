@@ -24,6 +24,8 @@ final class GuardRules {
         return raised?energy:Math.min(100,energy+4);
     }
     static boolean success(int energy,float roll){return energy>0 || roll<.30F;}
+    // NPC parries succeed 1.5x less often than player parries.
+    static boolean npcSuccess(int energy,float roll){return energy>0 ? roll<(2F/3F) : roll<.20F;}
     static float reducedDamage(float damage,int energy) {
         return energy>0?0:damage*.8F;
     }
