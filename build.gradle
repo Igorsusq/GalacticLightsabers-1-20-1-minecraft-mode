@@ -95,6 +95,17 @@ tasks.register('verifySaberAssets') {
             def base = readJson("models/item/${name}.json")
             assert base.overrides.size() == (color=='red_double'?120:10)
             assert base.elements && !base.parent
+            if(color=='red_double'){
+                (0..10).each { front ->
+                    (0..10).each { rear ->
+                        if(front!=0||rear!=0){
+                            def combined=readJson("models/item/red_double_lightsaber_f${front}_r${rear}.json")
+                            assert combined.elements.take(base.elements.size())==base.elements
+                            assert combined.elements.size()==base.elements.size()+(front>0?2:0)+(rear>0?2:0)
+                        }
+                    }
+                }
+            }
             def prev = 0
             def height = 0
             def models = [base]
@@ -272,8 +283,8 @@ processResources.doLast {
                     display:base.display]
                 def name="red_double_lightsaber_f${front}_r${rear}"
                 new File(directory,name+'.json').text=groovy.json.JsonOutput.toJson(model)
-                overrides << [predicate:['galacticlightsabers:blade':Math.max(0,front/10.0-.01),
-                    'galacticlightsabers:rear_blade':Math.max(0,rear/10.0-.01)],model:"galacticlightsabers:item/$name"]
+                overrides << [predicate:['galacticlightsabers:blade':Math.max(0.0d,front/10.0d-.01d),
+                    'galacticlightsabers:rear_blade':Math.max(0.0d,rear/10.0d-.01d)],model:"galacticlightsabers:item/$name"]
             }
         }
     }
