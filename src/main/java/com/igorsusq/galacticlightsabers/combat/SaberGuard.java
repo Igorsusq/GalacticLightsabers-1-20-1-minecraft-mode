@@ -70,7 +70,7 @@ public final class SaberGuard {
         int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
         int gain=progress/5;
         RECOVERY_PROGRESS.put(e,progress%5);
-        if(gain>0)set(e,Math.min(100,energy(e)+gain);
+        if(gain>0)set(e,Math.min(100,energy(e)+gain));
     }
     @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event){
         if(event.getEntity() instanceof ServerPlayer p)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(p,energy(p));
