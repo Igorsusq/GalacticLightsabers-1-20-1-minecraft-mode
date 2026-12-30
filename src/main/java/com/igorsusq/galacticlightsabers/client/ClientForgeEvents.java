@@ -93,6 +93,11 @@ public class ClientForgeEvents {
     }
 
     @SubscribeEvent
+    public static void renderBladeGlow(net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        BladeGlowRenderer.render(event);
+    }
+
+    @SubscribeEvent
     public static void attack(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isAttack()) return;
         var mc = Minecraft.getInstance();
