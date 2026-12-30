@@ -157,6 +157,8 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
             'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java',
+            'checks/MenuSequenceTest.java',
             'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
             'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
     classpath = files()
@@ -164,7 +166,7 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+['client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
@@ -215,17 +217,4 @@ processResources {
     }
 }
 
-processResources.doLast {
-    def glowFile = new File(destinationDir, "assets/galacticlightsabers/textures/effect/blade_glow.png")
-    glowFile.parentFile.mkdirs()
-    def image = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
-        double dx = (x - 31.5D) / 31.5D
-        double dy = (y - 31.5D) / 31.5D
-        double distance = Math.sqrt(dx * dx + dy * dy)
-        double falloff = Math.max(0D, 1D - distance)
-        int alpha = (int)(255D * falloff * falloff * falloff)
-        image.setRGB(x, y, (alpha << 24) | 0x00FFFFFF)
-    }
-    javax.imageio.ImageIO.write(image, "png", glowFile)
-}
+

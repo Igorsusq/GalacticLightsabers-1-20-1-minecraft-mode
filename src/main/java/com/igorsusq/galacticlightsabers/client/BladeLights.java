@@ -30,6 +30,9 @@ public final class BladeLights {
         if(level!=null) ForceClient.lights(level,next);
         if (level != null) for (var player : wielders) {
             if (player.isSpectator() || !player.isAlive()) continue;
+            // Avoid adding beige vanilla light over Complementary's RGB handheld source.
+            if (player == net.minecraft.client.Minecraft.getInstance().player
+                    && ComplementaryHeldLight.ownsLocalLight()) continue;
             for (var hand : InteractionHand.values()) {
                 var stack = player.getItemInHand(hand);
                 if (!(stack.getItem() instanceof LightsaberItem)) continue;
