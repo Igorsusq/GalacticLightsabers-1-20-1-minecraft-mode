@@ -22,9 +22,9 @@ final class CombatPose {
         float magnitude=parry?1F:.55F;
         if(magnitude<pendingImpact)return;
         pendingImpact=magnitude;
-        int line=reactionSerial++%4;
-        pendingDeflect=(line%2==0?1:-1)*magnitude;
-        pendingLift=(line<2?.65F:-.65F)*magnitude;
+        var reaction=FormMotion.reaction(form,parry,reactionSerial++%4);
+        pendingDeflect=reaction.side()*magnitude;
+        pendingLift=reaction.lift()*magnitude;
     }
 
     record Arc(float side, float lift, float reach, float wrist, float overhead, float focus, float stroke) {

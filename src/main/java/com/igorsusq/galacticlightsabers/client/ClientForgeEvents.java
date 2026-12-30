@@ -32,6 +32,7 @@ public class ClientForgeEvents {
         TrainerState(int event) { this.event = event; }
     }
     private static final Map<PloKoon, TrainerState> TRAINERS = new WeakHashMap<>();
+    private static final Map<LivingEntity,Boolean> IMPACTS=new WeakHashMap<>();
 
     static CombatPose trainerPose(PloKoon trainer) {
         var state = TRAINERS.get(trainer);
@@ -52,7 +53,7 @@ public class ClientForgeEvents {
         int event = trainer.attackEvent();
         if (state == null) {
             if (!active) return;
-            state = new TrainerState(event);
+            state = new TrainerState(trainer.strike()>0?event-16:event);
             TRAINERS.put(trainer, state);
         }
         state.oldWeight = state.weight;
@@ -71,15 +72,19 @@ public class ClientForgeEvents {
             if (active && cut > 0) playSwing(trainer);
         }
         state.pose.setForm(trainer.combatForm());
+        applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
                 state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
     }
 
     /** Called on the client thread by the server's guard-impact packet. */
     public static void guardImpact(LivingEntity entity, boolean parry) {
-        CombatPose pose = entity instanceof AbstractClientPlayer player ? pose(player)
-                : entity instanceof PloKoon trainer ? trainerPose(trainer) : null;
-        if (pose != null) pose.guardImpact(parry);
+        if(entity instanceof AbstractClientPlayer||entity instanceof PloKoon)
+            IMPACTS.merge(entity,parry,(first,second)->first||second);
+    }
+    private static void applyImpact(LivingEntity entity,CombatPose pose){
+        Boolean parry=IMPACTS.remove(entity);
+        if(parry!=null)pose.guardImpact(parry);
     }
 
     private record Cue(CombatForm form, int cut) {}
@@ -149,6 +154,7 @@ public class ClientForgeEvents {
                 POSES.put(player, held);
             }
             held.pose().setForm(cue == null ? CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)) : cue.form());
+            applyImpact(player,held.pose());
             held.pose().tick(guarding, -1, !ForceClient.active(player) && player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
         }
         if (ClientModEvents.animationsEnabled) SaberAnimations.update(player, pose(player));
@@ -168,6 +174,7 @@ public class ClientForgeEvents {
             POSES.clear();
             CUES.clear();
             TRAINERS.clear();
+            IMPACTS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
         }
@@ -193,7 +200,6 @@ public class ClientForgeEvents {
         var wielders = new ArrayList<LivingEntity>(minecraft.level.players());
         for (var entity : minecraft.level.entitiesForRendering())
             if (entity instanceof PloKoon trainer && !trainer.isRemoved()) wielders.add(trainer);
-        BladeLights.update(minecraft.level, wielders);
         for (var player : wielders) {
             var stack = player.getMainHandItem();
             boolean active = player.isAlive() && !player.isSpectator()
@@ -201,6 +207,7 @@ public class ClientForgeEvents {
             if (player instanceof AbstractClientPlayer client) animate(client, active);
             else if (player instanceof PloKoon trainer) animateTrainer(trainer, active);
             if (!active) {
+                IMPACTS.remove(player);
                 HumSound old = HUMS.remove(player.getUUID());
                 if (old != null) manager.stop(old);
                 continue;
@@ -214,6 +221,7 @@ public class ClientForgeEvents {
                 minecraft.getSoundManager().play(hum);
             }
         }
+        BladeLights.update(minecraft.level, wielders);
     }
 }
 

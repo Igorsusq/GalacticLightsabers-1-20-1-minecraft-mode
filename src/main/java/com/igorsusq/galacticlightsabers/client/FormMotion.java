@@ -39,6 +39,27 @@ final class FormMotion {
         };
     }
 
+    record Reaction(float side,float lift){}
+    /** Distinct visual responses: compact cover, wrist redirection or broad sweeping deflection. */
+    static Reaction reaction(CombatForm form,boolean parry,int line) {
+        float sign=(line%2==0?1:-1),height=(line%4<2?1:-1);
+        float lateral,vertical;
+        switch(form){
+            case SHII_CHO -> {lateral=parry?.92F:.70F;vertical=parry?.64F:.40F;}
+            case MAKASHI -> {lateral=parry?.68F:.45F;vertical=parry?.36F:.20F;}
+            case SORESU -> {lateral=parry?.60F:.34F;vertical=parry?.42F:.25F;}
+            case ATARU -> {lateral=parry?1F:.75F;vertical=parry?.82F:.48F;}
+            case SHIEN -> {lateral=parry?1F:.66F;vertical=parry?.44F:.36F;}
+            case DJEM_SO -> {lateral=parry?.80F:.59F;vertical=parry?.88F:.60F;}
+            case NIMAN -> {lateral=parry?.78F:.52F;vertical=parry?.53F:.34F;}
+            case JUYO -> {lateral=parry?1F:.82F;vertical=parry?.74F:.53F;}
+            case VAAPAD -> {lateral=parry?.96F:.71F;vertical=parry?.69F:.46F;sign=-sign;}
+            default -> throw new IllegalStateException();
+        }
+        // A parry cuts across the blow. A block yields inward and settles back into cover.
+        return new Reaction(sign*lateral,height*vertical);
+    }
+
     static Arc attack(CombatForm form, int cut, float t, float contact) {
         // Centre each cut on its server tick without slowing the sweep through the target.
         float span = Math.min(.18F, contact*.52F);

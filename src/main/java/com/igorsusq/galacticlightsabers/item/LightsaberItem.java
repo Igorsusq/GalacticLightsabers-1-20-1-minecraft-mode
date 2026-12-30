@@ -42,6 +42,7 @@ public class LightsaberItem extends SwordItem {
         if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND || isActive(stack))return modifiers;
         var copy=com.google.common.collect.HashMultimap.create(modifiers);
         copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
         return copy;
     }
 

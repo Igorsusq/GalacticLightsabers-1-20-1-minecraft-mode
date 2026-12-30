@@ -26,5 +26,19 @@
   "gui.galacticlightsabers.music.stop": "Остановить музыку",
   "gui.galacticlightsabers.music.play": "Включить музыку",
   "gui.galacticlightsabers.music.next": "Следующая композиция",
-  "subtitles.galacticlightsabers.force_push": "Толчок Силы"
+  "subtitles.galacticlightsabers.force_push": "Толчок Силы",
+  "key.galacticlightsabers.abilities": "Выбор способностей Силы",
+  "gui.galacticlightsabers.abilities.title": "СПОСОБНОСТИ СИЛЫ",
+  "gui.galacticlightsabers.abilities.sith": "ТЁМНАЯ СТОРОНА",
+  "gui.galacticlightsabers.abilities.jedi": "СВЕТЛАЯ СТОРОНА",
+  "gui.galacticlightsabers.abilities.none": "СТОРОНА НЕ ВЫБРАНА",
+  "gui.galacticlightsabers.abilities.choose_side": "Выбрать сторону",
+  "gui.galacticlightsabers.abilities.apply": "Применить",
+  "gui.galacticlightsabers.abilities.hint": "ЛКМ / ← →  •  Enter — принять  •  Esc — назад",
+  "gui.galacticlightsabers.abilities.push": "Толчок Силы",
+  "gui.galacticlightsabers.abilities.lightning": "Молнии Силы",
+  "gui.galacticlightsabers.abilities.locked": "Только ситхи",
+  "gui.galacticlightsabers.abilities.equipped": "Активно",
+  "gui.galacticlightsabers.abilities.selected": "Выбрано",
+  "gui.galacticlightsabers.abilities.available": "Доступно"
 }

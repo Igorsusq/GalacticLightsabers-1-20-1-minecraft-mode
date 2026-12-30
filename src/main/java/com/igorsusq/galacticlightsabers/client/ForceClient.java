@@ -1,6 +1,7 @@
 package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
+import com.igorsusq.galacticlightsabers.combat.ForceSelection;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -17,7 +18,11 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT)
 public final class ForceClient {
-    public static int side,energy=100;
+    public static int side,ability,energy=100;
+    public static void selection(int alignment,int selected){
+        side=ForceSelection.side(alignment);
+        ability=ForceSelection.resolve(side,selected);
+    }
     @SubscribeEvent public static void hud(net.minecraftforge.client.event.RenderGuiEvent.Post event){
         var mc=Minecraft.getInstance();
         if(mc.options.hideGui || mc.player==null || mc.player.isSpectator())return;
@@ -82,17 +87,18 @@ public final class ForceClient {
         }
     }
     static void tick(Minecraft mc){
-        if(mc.player==null||mc.level==null){down=false;energy=100;side=0;ready=0;beams.clear();return;}
+        if(mc.player==null||mc.level==null){down=false;energy=100;side=0;ability=0;ready=0;beams.clear();return;}
         long time=mc.level.getGameTime();
         beams.entrySet().removeIf(e->e.getKey().level()!=mc.level || time-e.getValue().time>6);
         while(ClientModEvents.SIDE.consumeClick())if(mc.screen==null)mc.setScreen(new ForceScreen());
+        while(ClientModEvents.ABILITIES.consumeClick())if(mc.screen==null)mc.setScreen(new ForceAbilityScreen());
         boolean tapped=false;
         while(ClientModEvents.CAST.consumeClick())tapped=true;
-        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || side==1 && tapped);
+        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || ability==ForceSelection.PUSH && tapped);
         if(held!=down){
             down=held;
             if(!held)ModNetwork.force(0);
-            else if(side==0)mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
+            else if(!ForceSelection.available(side,ability))mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
             else if(!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
             else ModNetwork.force(3);
         }

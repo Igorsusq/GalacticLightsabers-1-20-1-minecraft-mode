@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="15";
+    private static final String PROTOCOL="16";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -93,9 +93,9 @@ public final class ModNetwork {
                 .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Energy(b.readUnsignedByte()))
                 .consumerMainThread((p,c)->{com.igorsusq.galacticlightsabers.client.ForceClient.energy=p.value;}).add();
         CHANNEL.messageBuilder(Side.class,8,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Side(b.readByte()))
+                .encoder((p,b)->b.writeByte(p.value).writeByte(p.ability)).decoder(b->new Side(b.readByte(),b.readByte()))
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.ForceClient.side=p.value;
+                    com.igorsusq.galacticlightsabers.client.ForceClient.selection(p.value,p.ability);
                 }).add();
     }
     public static void force(int action){CHANNEL.sendToServer(new Command(action));}
@@ -121,10 +121,10 @@ public final class ModNetwork {
     public static void arcs(ServerPlayer p,java.util.List<ArcTarget> targets,int ticks,int mode){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),java.util.List.copyOf(targets),ticks,mode));
     }
-    public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
+    public static void side(ServerPlayer p,int side,int ability){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side,ability));}
     private record Energy(int value){}
     public static void energy(ServerPlayer p,int value){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Energy(value));}
-    private record Side(int value) {}
+    private record Side(int value,int ability) {}
     private record Request(int target) {}
     private record Strike(int entity,int form,int cut) {}
     public static void requestStrike(int id){ CHANNEL.sendToServer(new Request(id)); }

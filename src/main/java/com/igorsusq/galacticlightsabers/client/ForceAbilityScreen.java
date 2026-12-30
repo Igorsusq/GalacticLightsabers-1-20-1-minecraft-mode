@@ -1,0 +1,108 @@
+package com.igorsusq.galacticlightsabers.client;
+
+import com.igorsusq.galacticlightsabers.combat.ForceSelection;
+import com.igorsusq.galacticlightsabers.network.ModNetwork;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+
+/** Rectangular selector using the same navy, steel and gold palette as the existing menus. */
+final class ForceAbilityScreen extends Screen {
+    private static final int GOLD=0xffe2c17a,MUTED=0xffb5c0c9,STEEL=0xff536b7d;
+    private int choice=ForceClient.ability;
+
+    ForceAbilityScreen(){super(tr("title"));}
+    private static Component tr(String key){return Component.translatable("gui.galacticlightsabers.abilities."+key);}
+    @Override public boolean isPauseScreen(){return false;}
+    private int panelW(){return Math.min(350,width-20);}
+    private int panelH(){return Math.min(188,height-20);}
+    private int left(){return (width-panelW())/2;}
+    private int top(){return (height-panelH())/2;}
+    private int cardW(){return (panelW()-34)/2;}
+    private int cardX(int id){return left()+12+(id-1)*(cardW()+10);}
+    private int cardY(){return top()+43;}
+    private int cardH(){return panelH()-83;}
+    private boolean available(int id){return ForceSelection.available(ForceClient.side,id);}
+    private static boolean inside(double x,double y,int l,int t,int w,int h){
+        return x>=l&&x<l+w&&y>=t&&y<t+h;
+    }
+    private void normalize(){if(!available(choice))choice=ForceSelection.resolve(ForceClient.side,ForceClient.ability);}
+
+    @Override public void render(GuiGraphics g,int mx,int my,float pt){
+        normalize();
+        g.fillGradient(0,0,width,height,0xe9081420,0xf20a101a);
+        int x=left(),y=top(),w=panelW(),h=panelH();
+        g.fill(x,y,x+w,y+h,0xef101d29);
+        g.renderOutline(x,y,w,h,STEEL);
+        g.renderOutline(x+4,y+4,w-8,h-8,0xff253b50);
+        for(int dx:new int[]{0,w-1})for(int dy:new int[]{0,h-1}){
+            int sx=dx==0?1:-1,sy=dy==0?1:-1;
+            CombatFormScreen.line(g,x+dx,y+dy,x+dx+sx*12,y+dy,GOLD);
+            CombatFormScreen.line(g,x+dx,y+dy,x+dx,y+dy+sy*12,GOLD);
+        }
+        g.drawCenteredString(font,tr("title"),width/2,y+12,GOLD);
+        int side=ForceClient.side;
+        int accent=side==ForceSelection.SITH?0xffff8188:side==ForceSelection.JEDI?0xff88e4ff:MUTED;
+        g.drawCenteredString(font,tr(side==ForceSelection.SITH?"sith":side==ForceSelection.JEDI?"jedi":"none"),width/2,y+26,accent);
+        for(int id=1;id<=2;id++)drawCard(g,id,mx,my);
+        int bx=width/2-62,by=y+h-31;
+        boolean hover=inside(mx,my,bx,by,124,18);
+        g.fill(bx,by,bx+124,by+18,hover?0xff31495b:0xff253b50);
+        g.renderOutline(bx,by,124,18,hover?GOLD:STEEL);
+        g.drawCenteredString(font,tr(side==ForceSelection.NONE?"choose_side":"apply"),width/2,by+5,GOLD);
+        g.drawCenteredString(font,tr("hint"),width/2,y+h-10,MUTED);
+    }
+
+    private void drawCard(GuiGraphics g,int id,int mx,int my){
+        int x=cardX(id),y=cardY(),w=cardW(),h=cardH(),cx=x+w/2;
+        boolean unlocked=available(id),selected=unlocked&&choice==id;
+        boolean hover=unlocked&&inside(mx,my,x,y,w,h);
+        int accent=id==ForceSelection.PUSH?0xff88e4ff:0xff9aa9ff;
+        g.fill(x,y,x+w,y+h,!unlocked?0xff171e29:selected?0xff194368:hover?0xff253b50:0xff182b3b);
+        g.renderOutline(x,y,w,h,selected||hover?GOLD:STEEL);
+        int cy=y+Math.max(14,h/4);
+        int color=unlocked?accent:0xff53616b;
+        if(id==ForceSelection.PUSH){
+            for(int r:new int[]{8,15,22}){
+                int lastX=cx,lastY=cy-r;
+                for(int d=-90;d<=90;d+=10){
+                    double a=Math.toRadians(d);
+                    int nx=cx+(int)(r*Math.cos(a))-5,ny=cy+(int)(r*Math.sin(a));
+                    CombatFormScreen.line(g,lastX,lastY,nx,ny,color);lastX=nx;lastY=ny;
+                }
+            }
+        }else{
+            int[][] points={{-8,-18},{-14,0},{0,-4},{-5,16},{15,-9},{3,-5},{9,-18}};
+            for(int i=1;i<points.length;i++)CombatFormScreen.line(g,cx+points[i-1][0],cy+points[i-1][1],
+                    cx+points[i][0],cy+points[i][1],color);
+        }
+        g.drawCenteredString(font,tr(id==ForceSelection.PUSH?"push":"lightning"),cx,y+h-35,unlocked?0xffe7edf3:MUTED);
+        g.drawCenteredString(font,tr(!unlocked?(ForceClient.side==ForceSelection.NONE?"choose_side":"locked"):
+                id==ForceClient.ability?"equipped":selected?"selected":"available"),cx,y+h-18,unlocked?(selected?GOLD:accent):MUTED);
+    }
+
+    private void accept(){
+        if(ForceClient.side==ForceSelection.NONE){minecraft.setScreen(new ForceScreen());return;}
+        normalize();
+        if(available(choice)){ModNetwork.force(ForceSelection.command(choice));onClose();}
+    }
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(button!=0)return super.mouseClicked(x,y,button);
+        for(int id=1;id<=2;id++)if(inside(x,y,cardX(id),cardY(),cardW(),cardH())){
+            if(available(id))choice=id;
+            return true;
+        }
+        if(inside(x,y,width/2-62,top()+panelH()-31,124,18)){accept();return true;}
+        return super.mouseClicked(x,y,button);
+    }
+    @Override public boolean keyPressed(int key,int scan,int mods){
+        if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){accept();return true;}
+        if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT){
+            int candidate=key==GLFW.GLFW_KEY_LEFT?ForceSelection.PUSH:ForceSelection.LIGHTNING;
+            if(available(candidate))choice=candidate;
+            return true;
+        }
+        return super.keyPressed(key,scan,mods);
+    }
+}

@@ -27,6 +27,7 @@ public final class BladeLights {
     static void update(ClientLevel level, Iterable<LivingEntity> wielders) {
         var engine = level == null ? null : level.getLightEngine().getLayerListener(LightLayer.BLOCK);
         var next = new Long2IntOpenHashMap(4);
+        TrainerBladeLight.begin(level);
         if(level!=null) ForceClient.lights(level,next);
         if (level != null) for (var player : wielders) {
             if (player.isSpectator() || !player.isAlive()) continue;
@@ -35,7 +36,7 @@ public final class BladeLights {
                     && ComplementaryHeldLight.ownsLocalLight()) continue;
             for (var hand : InteractionHand.values()) {
                 var stack = player.getItemInHand(hand);
-                if (!(stack.getItem() instanceof LightsaberItem)) continue;
+                if (!(stack.getItem() instanceof LightsaberItem saber)) continue;
                 float length = LightsaberItem.getBladeProgress(stack, level.getGameTime(), 0);
                 if (length <= 0) continue;
                 var origin = player.getEyePosition();
@@ -45,6 +46,29 @@ public final class BladeLights {
                 var side = new Vec3(-look.z, 0, look.x).normalize().scale(sign * 0.22);
                 var hilt = origin.add(look.scale(0.42)).add(side).add(0, -0.28, 0);
                 var blade = look.scale(2.05 * length);
+                boolean trainer=player instanceof com.igorsusq.galacticlightsabers.entity.PloKoon&&hand==InteractionHand.MAIN_HAND;
+                if(trainer){
+                    var actual=BladeEffects.renderedBlade(player);
+                    if(actual!=null&&length>=.98F){
+                        hilt=actual.root();blade=actual.tip().subtract(hilt);
+                    }else if(player instanceof com.igorsusq.galacticlightsabers.entity.PloKoon npc){
+                        var state=ClientForgeEvents.trainerPose(npc);
+                        if(state!=null){
+                            var frame=state.frame(1,npc.tickCount,
+                                    net.minecraft.util.Mth.wrapDegrees(npc.yHeadRot-npc.yBodyRot),npc.getXRot());
+                            var grip=frame.hand();
+                            var axis=frame.axis();
+                            float yaw=(float)-Math.toRadians(npc.yBodyRot);
+                            double scale=.9375/16;
+                            var dir=new Vec3(axis.x(),-axis.y(),-axis.z()).yRot(yaw).normalize();
+                            hilt=npc.position().add(0,1.50,0)
+                                    .add(new Vec3(grip.x(),-grip.y()-2,-grip.z()).scale(scale).yRot(yaw))
+                                    .add(dir.scale(.23));
+                            blade=dir.scale(2.05*length);
+                        }
+                    }
+                    TrainerBladeLight.segment(level,hilt,hilt.add(blade),length,saber.getColor());
+                }
                 // Place several transient block-light samples along the blade instead of
                 // concentrating all emitted light beside the player's eyes/hand.
                 for (int sample = 1; sample <= 6; sample++) {

@@ -60,8 +60,10 @@ public class RigTest {
                 }
             }
             assert left>0 && right>0 : form;
-            for(int r=0;r<=1;r++) for(int dir:new int[]{-1,1}) for(int height:new int[]{-1,1}) {
-                Frame f=solve(Arc.REST,FormMotion.guard(form),1,1,r,0,0,0,dir*r,height*r*.65F);
+            for(boolean parry:new boolean[]{false,true})for(int line=0;line<4;line++){
+                float r=parry?1F:.55F;
+                var reaction=FormMotion.reaction(form,parry,line);
+                Frame f=solve(Arc.REST,FormMotion.guard(form),form.oneHanded()?0:1,1,r,0,0,0,reaction.side()*r,reaction.lift()*r);
                 grips(f,1); grips(f,-1); count+=2;
             }
         }

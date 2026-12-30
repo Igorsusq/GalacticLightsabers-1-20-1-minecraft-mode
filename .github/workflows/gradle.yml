@@ -33,6 +33,10 @@ jobs:
             src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java \
             src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java \
             checks/ForceConeTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/ForceSelection.java \
+            checks/ForceSelectionTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/FormMenuLayout.java \
+            checks/FormMenuTest.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/BladeFxMath.java \
             checks/BladeFxTest.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/LightningStyle.java \
@@ -53,7 +57,7 @@ jobs:
             checks/TrainingFormsTest.java
       - name: Run combat checks
         run: |
-          for test in client.LightningStyleTest client.BladeFxTest combat.ForceConeTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest entity.TrainingTest entity.TrainingFormsTest; do
+          for test in client.LightningStyleTest client.BladeFxTest combat.ForceConeTest combat.ForceSelectionTest client.FormMenuTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest entity.TrainingTest entity.TrainingFormsTest; do
             java -ea -cp build/combat-checks "com.igorsusq.galacticlightsabers.$test" || exit 1
           done
 

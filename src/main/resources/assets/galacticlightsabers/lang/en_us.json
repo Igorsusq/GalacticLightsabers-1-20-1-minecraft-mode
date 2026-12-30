@@ -26,5 +26,19 @@
   "gui.galacticlightsabers.music.stop": "Stop music",
   "gui.galacticlightsabers.music.play": "Play music",
   "gui.galacticlightsabers.music.next": "Next track",
-  "subtitles.galacticlightsabers.force_push": "Force push"
+  "subtitles.galacticlightsabers.force_push": "Force push",
+  "key.galacticlightsabers.abilities": "Choose Force Ability",
+  "gui.galacticlightsabers.abilities.title": "FORCE ABILITIES",
+  "gui.galacticlightsabers.abilities.sith": "DARK SIDE",
+  "gui.galacticlightsabers.abilities.jedi": "LIGHT SIDE",
+  "gui.galacticlightsabers.abilities.none": "NO ALIGNMENT",
+  "gui.galacticlightsabers.abilities.choose_side": "Choose alignment",
+  "gui.galacticlightsabers.abilities.apply": "Apply",
+  "gui.galacticlightsabers.abilities.hint": "Click / ← →  •  Enter — apply  •  Esc — back",
+  "gui.galacticlightsabers.abilities.push": "Force Push",
+  "gui.galacticlightsabers.abilities.lightning": "Force Lightning",
+  "gui.galacticlightsabers.abilities.locked": "Sith only",
+  "gui.galacticlightsabers.abilities.equipped": "Equipped",
+  "gui.galacticlightsabers.abilities.selected": "Selected",
+  "gui.galacticlightsabers.abilities.available": "Available"
 }

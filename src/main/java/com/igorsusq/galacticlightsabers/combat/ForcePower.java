@@ -19,23 +19,53 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID)
 public final class ForcePower {
-    private static final String SIDE="GLForceSide", READY="GLForceReady";
-    private static final WeakHashMap<ServerPlayer,Long> active=new WeakHashMap<>();
-    private static int side(ServerPlayer p){return p.getPersistentData().getInt(SIDE);}
+    private static final String SIDE="GLForceSide", ABILITY="GLForceAbility", READY="GLForceReady";
+    private record Cast(long start,int ability){}
+    private static final WeakHashMap<ServerPlayer,Cast> active=new WeakHashMap<>();
+    private static int side(ServerPlayer p){return ForceSelection.side(p.getPersistentData().getInt(SIDE));}
+    private static int ability(ServerPlayer p){
+        var data=p.getPersistentData();
+        return ForceSelection.resolve(side(p),data.contains(ABILITY)?data.getInt(ABILITY):-1);
+    }
+    private static void sync(ServerPlayer p){
+        int selectedSide=side(p), selectedAbility=ability(p);
+        p.getPersistentData().putInt(SIDE,selectedSide);
+        p.getPersistentData().putInt(ABILITY,selectedAbility);
+        ModNetwork.side(p,selectedSide,selectedAbility);
+    }
     public static boolean casting(ServerPlayer p){return active.containsKey(p);}
     private static boolean allowed(ServerPlayer p){
-        return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty() && (side(p)==1||side(p)==2);
+        return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty()
+                && ForceSelection.available(side(p),ability(p));
     }
     public static void input(ServerPlayer p,int action){
-        if(action==0){if(side(p)==2)stop(p);return;}
+        if(action==0){
+            var cast=active.get(p);
+            if(cast!=null&&cast.ability==ForceSelection.LIGHTNING)stop(p);
+            return;
+        }
         if(!p.isAlive() || p.isSpectator())return;
-        if(action==1 || action==2){
-            stop(p);
+        if(action==ForceSelection.JEDI || action==ForceSelection.SITH){
+            int oldAbility=ability(p);
+            if(side(p)!=action)stop(p);
             p.getPersistentData().putInt(SIDE,action);
-            ModNetwork.side(p,action);
-        } else if(action==3 && allowed(p) && !casting(p) && !SaberStrikes.busy(p)
+            p.getPersistentData().putInt(ABILITY,ForceSelection.resolve(action,oldAbility));
+            sync(p);
+            return;
+        }
+        int requested=ForceSelection.fromCommand(action);
+        if(requested!=ForceSelection.NONE){
+            if(ForceSelection.available(side(p),requested)){
+                if(ability(p)!=requested)stop(p);
+                p.getPersistentData().putInt(ABILITY,requested);
+            }
+            // Rejected requests sync the existing authoritative selection.
+            sync(p);
+            return;
+        }
+        if(action==3 && allowed(p) && !casting(p) && !SaberStrikes.busy(p)
                 && p.level().getGameTime()>=p.getPersistentData().getLong(READY)){
-            active.put(p,p.level().getGameTime());
+            active.put(p,new Cast(p.level().getGameTime(),ability(p)));
         }
     }
     private static void stop(ServerPlayer p){
@@ -44,19 +74,24 @@ public final class ForcePower {
         ModNetwork.arc(p,p.position(),-1,0);
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){
-        if(e.getEntity() instanceof ServerPlayer p) ModNetwork.side(p,side(p));
+        if(e.getEntity() instanceof ServerPlayer p)sync(p);
     }
     @SubscribeEvent public static void clone(PlayerEvent.Clone e){
         var old=e.getOriginal().getPersistentData();
         var data=e.getEntity().getPersistentData();
-        data.putInt(SIDE,old.getInt(SIDE));
+        int oldSide=ForceSelection.side(old.getInt(SIDE));
+        data.putInt(SIDE,oldSide);
+        data.putInt(ABILITY,ForceSelection.resolve(oldSide,old.contains(ABILITY)?old.getInt(ABILITY):-1));
         data.putLong(READY,old.getLong(READY));
+    }
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent e){
+        if(e.getEntity() instanceof ServerPlayer p)sync(p);
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(e.getEntity() instanceof ServerPlayer p)stop(p);
     }
     @SubscribeEvent public static void travel(PlayerEvent.PlayerChangedDimensionEvent e){
-        if(e.getEntity() instanceof ServerPlayer p){stop(p);ModNetwork.side(p,side(p));}
+        if(e.getEntity() instanceof ServerPlayer p){stop(p);sync(p);}
     }
     private static boolean hostile(ServerPlayer p,LivingEntity t){
         return t!=p && t.isAlive() && !t.isSpectator() && !p.isAlliedTo(t)
@@ -112,9 +147,9 @@ public final class ForcePower {
     }
 
     public static int lightningThreat(ServerPlayer caster,PloKoon target){
-        Long start=active.get(caster);
-        if(start==null||side(caster)!=2||!allowed(caster)||!hostile(caster,target))return -1;
-        int age=(int)(caster.level().getGameTime()-start);
+        Cast cast=active.get(caster);
+        if(cast==null||cast.ability!=ForceSelection.LIGHTNING||ability(caster)!=cast.ability||!allowed(caster)||!hostile(caster,target))return -1;
+        int age=(int)(caster.level().getGameTime()-cast.start);
         if(age<0||age>=244)return -1;
         if(lightningTargets(caster).stream().noneMatch(t->t.entity==target))return -1;
         return age<=4?4-age:(10-(age-4)%10)%10;
@@ -136,9 +171,10 @@ public final class ForcePower {
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END || !(e.player instanceof ServerPlayer p) || !casting(p))return;
-        int age=(int)(p.level().getGameTime()-active.get(p));
-        if(!allowed(p)||age>=244){stop(p);return;}
-        if(side(p)==1){
+        Cast cast=active.get(p);
+        int age=(int)(p.level().getGameTime()-cast.start);
+        if(!allowed(p)||ability(p)!=cast.ability||age>=244){stop(p);return;}
+        if(cast.ability==ForceSelection.PUSH){
             if(age>=8){stop(p);return;}
             if(age%2==0)ModNetwork.arc(p,p.position(),age,1);
             if(age==4)push(p);

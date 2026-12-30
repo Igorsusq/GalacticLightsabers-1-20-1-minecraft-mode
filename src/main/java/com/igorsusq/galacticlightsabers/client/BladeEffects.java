@@ -31,7 +31,7 @@ public final class BladeEffects {
     private static final int GUARD=0, CLASH=1, HIT=2, SURFACE=3;
     private static final double TRAIL_LIFE=3.8;
     private record Sample(Vec3 root,Vec3 tip,double time,ItemDisplayContext view){}
-    private record WorldBlade(Vec3 root,Vec3 tip,double time){}
+    record WorldBlade(Vec3 root,Vec3 tip,double time){}
     private record Spark(Vec3 velocity,double life,double width,double tail,int color){}
     private record Burst(Vec3 point,double time,int kind,List<Spark> sparks){}
     private static final class Track {
@@ -52,6 +52,13 @@ public final class BladeEffects {
             history.clear();blades.clear();bursts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
+    }
+    static WorldBlade renderedBlade(LivingEntity owner){
+        var mc=Minecraft.getInstance();
+        if(mc.level==null||owner.level()!=mc.level)return null;
+        double now=clock(mc);
+        WorldBlade blade=blades.get(owner.getId());
+        return blade!=null&&Math.abs(now-blade.time)<2.5&&blade.root.distanceToSqr(owner.position())<12.25?blade:null;
     }
     private static Vec3 vec(Vector3f p){return new Vec3(p.x,p.y,p.z);}
     private static Vec3 transform(Matrix4f m,Vec3 p){return vec(m.transformPosition(p.toVector3f()));}

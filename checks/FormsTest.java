@@ -41,6 +41,11 @@ public class FormsTest {
                     FormMotion.ready(form),form.oneHanded()?0:1,0,0,0,0,0);
             assert wind.hand().sub(finish.hand()).length()>.15 : form;
         }
+        var styles=new HashSet<String>();
+        for(var form:CombatForm.values())for(boolean parry:new boolean[]{false,true}){
+            String signature=FormMotion.reaction(form,parry,0).toString();
+            assert styles.add(signature):form;
+        }
         var reactions=new HashSet<String>();
         for(int side:new int[]{-1,1}) for(int height:new int[]{-1,1}){
             var f=SaberRig.solve(CombatPose.Arc.REST,FormMotion.guard(CombatForm.SHII_CHO),
