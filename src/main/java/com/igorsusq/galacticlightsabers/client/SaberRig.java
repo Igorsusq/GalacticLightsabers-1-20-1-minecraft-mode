@@ -50,7 +50,7 @@ final class SaberRig {
         double focus=clamp(a.focus(),0,1);
         double reach=clamp(a.reach(),0,1.2);
         double breath=sin(age*PI/21)*(1-reach);
-        double sweep=59*a.side()+18*a.wrist();
+        double sweep=64*a.side()+20*a.wrist();
         double covered=1-clamp(a.stroke(),0,1);
         double look=clamp(yaw,-30,30), elevation=clamp(pitch,-30,30);
         double bearing=clamp(72*tanh(sweep/62)+covered*(.68*s.arm().yaw()+.36*s.blade().yaw()
@@ -59,11 +59,11 @@ final class SaberRig {
                 +33*a.lift()+19*a.overhead()+23*reactionLift+2*focus-.50*elevation,-31,76);
         float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
                 +12*deflect+.35*look,-32,32);
-        float lean=(float)clamp(13*reach-6*a.lift()-10*recoil,-15,17);
+        float lean=(float)clamp(17*reach-8*a.lift()-13*recoil,-19,21);
         Point right=new Point(-5,0,0).ry(turn), left=right.mul(-1);
         double dip=clamp(25+covered*.55*s.arm().pitch()-30*reach-30*a.lift()-14*guard+12*recoil
                 +breath+.45*elevation,-42,31);
-        double shoulderSweep=clamp(23*a.side()+8*a.wrist()+covered*.65*s.arm().yaw()+18*deflect,-24-14*grip,24+14*grip);
+        double shoulderSweep=clamp(25*a.side()+9*a.wrist()+covered*.65*s.arm().yaw()+18*deflect,-24-14*grip,24+14*grip);
         Point preferred=FORWARD.rx(dip).ry(shoulderSweep);
         Point axis=FORWARD.rx(-rise).ry(bearing);
         Point hand=gripPoint(right,left,axis,preferred,grip,a.side());
@@ -80,7 +80,7 @@ final class SaberRig {
                 hand=gripPoint(right,left,axis,preferred,grip,a.side());
             }
         }
-        double roll=clamp(covered*s.arm().roll()+15*a.side()+9*a.wrist()+10*deflect,-25,25);
+        double roll=clamp(covered*s.arm().roll()+17*a.side()+11*a.wrist()+12*deflect,-25,25);
         Angles main=arm(hand.sub(right),-1,roll);
         // In the one-handed duelling stance the free hand covers the ribs.
         // Occupied hands are excluded by supportWeight in both renderers.

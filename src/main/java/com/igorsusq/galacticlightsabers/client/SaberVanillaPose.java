@@ -17,9 +17,17 @@ public final class SaberVanillaPose {
     public static void setup(PlayerModel<?> model,LivingEntity entity,float age,float yaw,float pitch){
         FRAMES.remove(model);
         if(ClientModEvents.animationsEnabled||!(entity instanceof AbstractClientPlayer player))return;
-        if(ForceClient.active(player))return;
+        if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         var state=ClientForgeEvents.pose(player);
-        if(state==null)return;
+        if(state==null){
+            if(ForceClient.telekinetic(player)){
+                int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
+                ModelPart support=sign==1?model.leftArm:model.rightArm;
+                float[] a=ForceHandPose.telekinesis(-sign,ForceClient.charge(player),ForceClient.throwPulse(player),pitch,age);
+                support.setRotation(a[0],a[1],a[2]);model.rightSleeve.copyFrom(model.rightArm);model.leftSleeve.copyFrom(model.leftArm);
+            }
+            return;
+        }
         float partial=Math.max(0,Math.min(1,age-player.tickCount));
         int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
         var frame=state.frame(partial,age,sign*yaw,pitch);
@@ -30,9 +38,21 @@ public final class SaberVanillaPose {
         apply(support,frame.shoulder().mul(-1),frame.support(),sign,state.supportWeight(partial));
         model.body.yRot=rad(sign*frame.turn());
         model.body.xRot=rad(frame.lean());
+        var feet=state.feet(partial);
+        float plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
+        legs(sign==1?model.rightLeg:model.leftLeg,feet.main(),sign,plant);
+        legs(sign==1?model.leftLeg:model.rightLeg,feet.support(),sign,plant);
+        if(ForceClient.telekinetic(player)){
+            float[] a=ForceHandPose.telekinesis(-sign,ForceClient.charge(player),ForceClient.throwPulse(player),pitch,age);
+            support.setRotation(a[0],a[1],a[2]);
+        }
+        model.rightPants.copyFrom(model.rightLeg);model.leftPants.copyFrom(model.leftLeg);
         model.rightSleeve.copyFrom(model.rightArm);
         model.leftSleeve.copyFrom(model.leftArm);
         model.jacket.copyFrom(model.body);
+    }
+    private static void legs(ModelPart part,CombatPose.Angles a,int sign,float weight){
+        part.xRot+=rad(a.pitch())*weight;part.yRot+=rad(sign*a.yaw())*weight;part.zRot+=rad(sign*a.roll())*weight;
     }
     private static float rad(float deg){return (float)Math.toRadians(deg);}
     private static void apply(ModelPart part,SaberRig.Point pivot,CombatPose.Angles a,int sign,float weight){

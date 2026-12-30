@@ -77,7 +77,7 @@ public final class SaberHand implements IClientItemExtensions {
         ItemStack stack=event.getItemStack();
         var state=ClientForgeEvents.pose(player);
         // Keep the existing Force casting presentation and avoid duplicate casting hands.
-        if(state==null||!eligible(player,arm,stack)||ForceClient.active(player))return;
+        if(state==null||!eligible(player,arm,stack)||ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         if(!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
         event.setCanceled(true);
         var pose=event.getPoseStack();
@@ -86,7 +86,11 @@ public final class SaberHand implements IClientItemExtensions {
         Vector3f primary=new Vector3f(v.x,v.y,v.z);
         if(!player.isInvisible()){
             drawArm(event,renderer,player,side,primary,v.wrist);
-            if(player.getOffhandItem().isEmpty()&&v.grip>.05F){
+            if(player.getOffhandItem().isEmpty()&&ForceClient.telekinetic(player)){
+                float release=ForceClient.throwPulse(player);
+                Vector3f lift=new Vector3f(-side*.31F,-.19F+.18F*(1-release),-.63F-.12F*release);
+                drawArm(event,renderer,player,-side,lift,-side*12);
+            }else if(player.getOffhandItem().isEmpty()&&v.grip>.05F){
                 Vector3f axis=new Vector3f(0,1,0).rotateX(v.elevation-(float)Math.PI/2).rotateY(v.yaw);
                 Vector3f support=new Vector3f(primary).sub(axis.mul(.6F*5/16));
                 // Interpolate the free wrist toward the lower grip when raising the second hand.

@@ -13,6 +13,12 @@ final class ForceHandPose {
                 (float)Math.toRadians(headYaw)-side*(push?.32F-.24F*power:.08F),
                 side*(.12F-.085F*pulse)};
     }
+    static float[] telekinesis(int side,float power,float release,float pitch,float age){
+        float lift=(1-release)*power;
+        float swing=release*(.58F+.42F*release);
+        return new float[]{(float)Math.toRadians(-72+pitch*.45-44*lift-22*swing),
+                side*(-.30F+.16F*release),side*(.21F+.05F*(float)Math.sin(age*.22)*lift)};
+    }
     static Vec3 world(Player p,float partial,int side,float power,boolean push){
         float body=Mth.rotLerp(partial,p.yBodyRotO,p.yBodyRot);
         float head=Mth.rotLerp(partial,p.yHeadRotO,p.yHeadRot);

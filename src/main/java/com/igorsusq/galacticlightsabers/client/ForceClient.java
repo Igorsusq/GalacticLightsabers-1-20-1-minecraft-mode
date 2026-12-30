@@ -52,18 +52,24 @@ public final class ForceClient {
     private record Track(int id,Vec3 end,Vec3 previousEnd,long reflectedUntil){}
     private record Beam(java.util.List<Track> tracks,long time,int age,int mode){}
     private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
+    private static final WeakHashMap<Player,Long> throwsUntil=new WeakHashMap<>();
+    static boolean telekinetic(Player p){var b=beams.get(p);return b!=null&&b.mode==2||throwPulse(p)>0;}
+    static float throwPulse(Player p){
+        Long end=throwsUntil.get(p);return end==null?0:Math.max(0,Math.min(1,(end-p.level().getGameTime())/5F));
+    }
     static boolean active(Player p){return beams.containsKey(p);}
     static boolean lightning(Player p){var b=beams.get(p);return b!=null&&b.mode==0;}
     static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.mode!=0;}
     static float charge(Player p){
         var b=beams.get(p);
-        return b==null?0:Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
+        return b==null?throwPulse(p):Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
     }
     public static void arcs(int id,java.util.List<ModNetwork.ArcTarget> targets,int ticks,int mode){
         var mc=Minecraft.getInstance();
         if(mc.level==null || !(mc.level.getEntity(id) instanceof Player p))return;
         if(ticks<0){
             beams.remove(p);
+            if(mode==2)throwsUntil.put(p,mc.level.getGameTime()+5);
             if(p==mc.player)ready=mc.level.getGameTime()+80;
         }else {
             long now=mc.level.getGameTime();
@@ -87,8 +93,9 @@ public final class ForceClient {
         }
     }
     static void tick(Minecraft mc){
-        if(mc.player==null||mc.level==null){down=false;energy=100;side=0;ability=0;ready=0;beams.clear();return;}
+        if(mc.player==null||mc.level==null){down=false;energy=100;side=0;ability=0;ready=0;beams.clear();throwsUntil.clear();return;}
         long time=mc.level.getGameTime();
+        throwsUntil.entrySet().removeIf(e->e.getKey().level()!=mc.level||e.getValue()<=time);
         beams.entrySet().removeIf(e->e.getKey().level()!=mc.level || time-e.getValue().time>6);
         while(ClientModEvents.SIDE.consumeClick())if(mc.screen==null)mc.setScreen(new ForceScreen());
         while(ClientModEvents.ABILITIES.consumeClick())if(mc.screen==null)mc.setScreen(new ForceAbilityScreen());

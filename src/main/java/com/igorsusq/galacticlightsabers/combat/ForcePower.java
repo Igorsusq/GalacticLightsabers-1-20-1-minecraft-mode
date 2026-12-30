@@ -90,7 +90,7 @@ public final class ForcePower {
         if(cast==null)return;
         if(cast.mass!=null&&cast.mass.held())cast.mass.cancel();
         p.getPersistentData().putLong(READY,p.level().getGameTime()+80);
-        ModNetwork.arc(p,p.position(),-1,0);
+        ModNetwork.arc(p,p.position(),-1,cast.mass!=null&&!cast.mass.held()?2:0);
     }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e){
         if(e.getEntity() instanceof ServerPlayer p)sync(p);

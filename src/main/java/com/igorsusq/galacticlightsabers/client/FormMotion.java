@@ -60,7 +60,25 @@ final class FormMotion {
         return new Reaction(sign*lateral,height*vertical);
     }
 
+    /** Form-specific acceleration toward contact, smooth follow-through into recovery.
+     * The server contact and both endpoints are fixed. */
+    static float tempo(CombatForm form,float t,float contact){
+        float drive=switch(form){
+            case SHII_CHO -> .32F;case MAKASHI -> .43F;case SORESU -> .16F;
+            case ATARU -> .54F;case SHIEN -> .37F;case DJEM_SO -> .53F;
+            case NIMAN -> .20F;case JUYO -> .60F;case VAAPAD -> .49F;
+        };
+        if(t<=contact){
+            float q=Math.max(0,Math.min(1,t/contact));
+            return contact*(q-drive*q*(1-q));
+        }
+        float q=Math.max(0,Math.min(1,(t-contact)/(1-contact)));
+        return contact+(1-contact)*(q+drive*q*(1-q));
+    }
     static Arc attack(CombatForm form, int cut, float t, float contact) {
+        return timedAttack(form,cut,tempo(form,t,contact),contact);
+    }
+    private static Arc timedAttack(CombatForm form,int cut,float t,float contact){
         // Centre each cut on its server tick without slowing the sweep through the target.
         float span = Math.min(.18F, contact*.52F);
         float focus = envelope(t, contact-span, contact, contact+span);
@@ -74,7 +92,8 @@ final class FormMotion {
 
     /** Three visual attack lines per server cut; the contact tick never moves. */
     static Arc attack(CombatForm form,int cut,float t,float contact,int variant) {
-        Arc base=attack(form,cut,t,contact);
+        t=tempo(form,t,contact);
+        Arc base=timedAttack(form,cut,t,contact);
         if(variant%3==0)return base;
         float direction=cut%2==0?-1:1;
         float weight=form==CombatForm.MAKASHI||form==CombatForm.SORESU?.62F:1F;

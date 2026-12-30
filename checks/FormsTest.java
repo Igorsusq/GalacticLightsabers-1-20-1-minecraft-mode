@@ -13,6 +13,12 @@ public class FormsTest {
             assert guards.add(FormMotion.guard(form));
             for (int cut=1; cut<=12; cut++) {
                 float contact = (float)form.impact(cut)/form.duration(cut);
+                float previous=0;
+                for(int phase=0;phase<=100;phase++){
+                    float warped=FormMotion.tempo(form,phase/100F,contact);
+                    assert warped>=previous-1e-6&&warped<=1.00001F;previous=warped;
+                }
+                assert Math.abs(FormMotion.tempo(form,contact,contact)-contact)<.00001;
                 assert FormMotion.attack(form,cut,0,contact).equals(CombatPose.Arc.REST)
                         || close(FormMotion.attack(form,cut,0,contact),CombatPose.Arc.REST);
                 assert close(FormMotion.attack(form,cut,1,contact),CombatPose.Arc.REST);
@@ -87,6 +93,8 @@ public class FormsTest {
             assert Math.abs(prev.turn()-now.turn())<.001 && Math.abs(prev.grip()-now.grip())<.001;
             for(int j=0;j<=4;j++) {
                 var frame=p.frame(j/4F,tick+j/4F);
+                var feet=p.feet(j/4F);
+                assert Float.isFinite(feet.main().pitch()+feet.support().roll());
                 for(var angle:new CombatPose.Angles[]{frame.main(),frame.support(),frame.blade()})
                     assert Float.isFinite(angle.pitch()+angle.yaw()+angle.roll());
             }

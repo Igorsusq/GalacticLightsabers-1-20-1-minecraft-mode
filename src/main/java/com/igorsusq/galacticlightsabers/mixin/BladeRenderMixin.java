@@ -39,7 +39,7 @@ abstract class BladeRenderMixin {
             PoseStack poses, MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci){
         if(!(stack.getItem() instanceof LightsaberItem saber))return;
         if(!view.firstPerson() && view!=ItemDisplayContext.THIRD_PERSON_LEFT_HAND
-                && view!=ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)return;
+                && view!=ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && view!=ItemDisplayContext.GROUND)return;
         poses.pushPose();
         try {
             model.getTransforms().getTransform(view).apply(left,poses);

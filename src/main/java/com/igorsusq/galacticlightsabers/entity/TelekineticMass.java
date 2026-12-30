@@ -100,11 +100,15 @@ public final class TelekineticMass extends Entity {
         var hit=level().clip(new ClipContext(eye,eye.add(look.scale(3.7)),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
         double dist=hit.getType()==HitResult.Type.MISS?3.7:Math.max(1.3,eye.distanceTo(hit.getLocation())-1);
         for(double d=dist;d>=1.15;d-=.25){
-            Vec3 at=eye.add(look.scale(d)).add(0,.27,0);
+            Vec3 at=eye.add(look.scale(d)).add(0,1.05+.09*Math.sin(tickCount*.22),0);
             if(clear(at))return at;
         }
         for(double d=1.1;d<=2.6;d+=.3){
             Vec3 at=eye.add(0,d,0).add(look.scale(.4));
+            if(clear(at))return at;
+        }
+        for(double d=dist;d>=1.15;d-=.25){
+            Vec3 at=eye.add(look.scale(d)).add(0,.27,0);
             if(clear(at))return at;
         }
         return eye.add(look.scale(1.35));

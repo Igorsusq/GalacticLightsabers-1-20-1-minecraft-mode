@@ -12,9 +12,6 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -36,9 +33,8 @@ public final class BladeEffects {
     private record Burst(Vec3 point,double time,int kind,List<Spark> sparks){}
     private static final class Track {
         final Deque<Sample> samples=new ArrayDeque<>();
-        double probe=-1e9,contact=-1e9;
-        Vec3 previousTip;
-        void reset(){samples.clear();probe=-1e9;contact=-1e9;previousTip=null;}
+        final BladeHeat.Trace heat=new BladeHeat.Trace();
+        void reset(){samples.clear();heat.reset();}
     }
     private static final Map<ItemStack,Track> history=new WeakHashMap<>();
     private static final Map<Integer,WorldBlade> blades=new HashMap<>();
@@ -115,16 +111,10 @@ public final class BladeEffects {
         Vec3 axis=b.subtract(a), side=axis.cross(a).normalize();
         if(side.lengthSqr()<.01)side=new Vec3(1,0,0);
         var out=buffers.getBuffer(GLOW);
-        double width=first?.135:.22;
+        double width=first?.135:view==ItemDisplayContext.GROUND?.11:.22;
         strip(out,a,b,side.scale(width),rgb,86,.5f);
         strip(out,a,b,side.scale(width*.48),rgb,106,.5f);
         ellipse(out,b,width*.88,width*.88,rgb,90);
-        if(length<.98f){
-            history.remove(stack);
-            if(main)blades.remove(owner.getId());
-            return;
-        }
-
         Vec3 camera=mc.gameRenderer.getMainCamera().getPosition();
         Vec3 worldRoot=viewWorld==null?null:transform(viewWorld,a).add(camera);
         Vec3 worldTip=viewWorld==null?null:transform(viewWorld,b).add(camera);
@@ -139,8 +129,15 @@ public final class BladeEffects {
         if(owner!=null&&worldRoot!=null&&owner.level()==mc.level&&owner.isAlive()
                 &&worldRoot.distanceToSqr(owner.position())<12.25&&!mc.isPaused()){
             if(main)blades.put(owner.getId(),new WorldBlade(worldRoot,worldTip,now));
-            probeSurface(mc,owner,track,worldRoot,worldTip,now);
+
         }
+        boolean physical=owner!=null&&owner.level()==mc.level&&owner.isAlive()&&worldRoot!=null
+                &&worldRoot.distanceToSqr(owner.position())<12.25;
+        boolean dropped=view==ItemDisplayContext.GROUND&&worldRoot!=null&&mc.player!=null&&worldRoot.distanceToSqr(camera)<64*64;
+        if(LightsaberItem.isActive(stack)&&(physical||dropped)){
+            BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now);
+        }else track.heat.reset();
+        if(length<.98f||view==ItemDisplayContext.GROUND){samples.clear();return;}
         while(!samples.isEmpty()&&now-samples.getLast().time>TRAIL_LIFE)samples.removeLast();
         Vec3 root=a,tip=b;
         double time=now;
@@ -162,32 +159,7 @@ public final class BladeEffects {
         }
     }
 
-    private static BlockHitResult clip(Minecraft mc,LivingEntity owner,Vec3 a,Vec3 b){
-        return mc.level.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner));
-    }
-    private static boolean surface(BlockHitResult hit){
-        return hit.getType()==HitResult.Type.BLOCK&&!hit.isInside();
-    }
-    private static void probeSurface(Minecraft mc,LivingEntity owner,Track track,Vec3 root,Vec3 tip,double now){
-        if(now-track.probe<.45)return;
-        Vec3 previous=track.previousTip;
-        double dt=now-track.probe;
-        track.probe=now;track.previousTip=tip;
-        Vec3 axis=tip.subtract(root);
-        if(axis.lengthSqr()<.04)return;
-        // Only accept a collision at the outer quarter of the blade.
-        BlockHitResult hit=clip(mc,owner,root,tip.add(axis.normalize().scale(.055)));
-        boolean valid=surface(hit)&&root.distanceToSqr(hit.getLocation())>=axis.lengthSqr()*.75*.75;
-        if(!valid&&previous!=null&&BladeFxMath.fresh(dt,previous.distanceToSqr(tip))
-                &&previous.distanceToSqr(tip)>.0004){
-            hit=clip(mc,owner,previous,tip);
-            valid=surface(hit);
-        }
-        if(!valid||now-track.contact<2.1)return;
-        track.contact=now;
-        var normal=Vec3.atLowerCornerOf(hit.getDirection().getNormal());
-        emit(hit.getLocation().add(normal.scale(.025)),now,SURFACE,normal);
-    }
+    static void surfaceSpark(Vec3 p,Vec3 n,double now){emit(p.add(n.scale(.025)),now,SURFACE,n);}
     public static void contact(double x,double y,double z,int kind,int attacker,int defender){
         var mc=Minecraft.getInstance();
         if(mc.level==null||kind<GUARD||kind>HIT)return;

@@ -24,7 +24,7 @@ final class TelekineticRenderer extends EntityRenderer<TelekineticMass> {
         var renderer=Minecraft.getInstance().getBlockRenderer();
         Vec3 center=new Vec3(Mth.lerp(partial,mass.xo,mass.getX()),Mth.lerp(partial,mass.yo,mass.getY()),Mth.lerp(partial,mass.zo,mass.getZ()));
         float age=mass.visualAge(partial);
-        float spin=age*3.2F;
+        float spin=age*1.75F+5*(float)Math.sin(age*.18);
         var materials=mass.pieces();
         for(int i=0;i<materials.size();i++){
             var piece=materials.get(i);
@@ -33,7 +33,7 @@ final class TelekineticRenderer extends EntityRenderer<TelekineticMass> {
                     .yRot((float)Math.toRadians(spin));
             Vec3 from=Vec3.atCenterOf(piece.origin()).subtract(center);
             Vec3 point=from.lerp(offset,progress);
-            float scale=(float)(1-.37*progress);
+            float scale=(float)(1-(.34+.055*(i%3))*progress);
             pose.pushPose();
             pose.translate(point.x,point.y,point.z);
             pose.mulPose(Axis.YP.rotationDegrees((spin+i*37)*(float)progress));

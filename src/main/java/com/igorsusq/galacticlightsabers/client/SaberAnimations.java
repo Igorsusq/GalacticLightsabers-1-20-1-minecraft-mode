@@ -24,11 +24,15 @@ final class SaberAnimations {
     static final class Layer implements IAnimation {
         private boolean left;
         private float cast,oldCast;
-        private boolean pushing;
+        private boolean pushing,telekinetic;
+        private float throwPulse,plant;
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
             oldCast=cast;
-            if(ForceClient.active(player))pushing=ForceClient.pushing(player);
+            telekinetic=ForceClient.telekinetic(player);
+            throwPulse=ForceClient.throwPulse(player);
+            plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
+            if(ForceClient.active(player)||telekinetic)pushing=ForceClient.pushing(player)||telekinetic;
             float target=ForceClient.charge(player);
             cast+=Math.max(-.25F,Math.min(.33F,target-cast));
             boolean mirror = player.getMainArm() == HumanoidArm.LEFT;
@@ -61,7 +65,7 @@ final class SaberAnimations {
             if(power>0 && (name.equals(left?"rightArm":"leftArm") || (!pushing && name.equals(left?"leftArm":"rightArm")))){
                 int side=name.equals("rightArm")?1:-1;
                 if(type==TransformType.ROTATION){
-                    var angles=ForceHandPose.anglesForHeading(side,power,pushing,age+partial,
+                    var angles=telekinetic?ForceHandPose.telekinesis(side,power,throwPulse,pitchNow,age+partial):ForceHandPose.anglesForHeading(side,power,pushing,age+partial,
                             pitchBefore+partial*(pitchNow-pitchBefore),
                             (left?-1:1)*(yawBefore+partial*net.minecraft.util.Mth.wrapDegrees(yawNow-yawBefore)));
                     var extended=new Vec3f(angles[0],angles[1],angles[2]);
@@ -71,6 +75,12 @@ final class SaberAnimations {
             }
             if (pose == null || (type != TransformType.ROTATION && type != TransformType.POSITION)) return base;
             if (frame == null) setupAnim(partial);
+            if(type==TransformType.ROTATION&&(name.equals("rightLeg")||name.equals("leftLeg"))){
+                var legs=pose.feet(partial);
+                var a=name.equals(left?"leftLeg":"rightLeg")?legs.main():legs.support();
+                float sign=left?-1:1, k=(float)Math.PI/180*plant*CombatPose.smooth(before+(weight-before)*partial);
+                return base.add(new Vec3f(a.pitch()*k,sign*a.yaw()*k,sign*a.roll()*k));
+            }
             float blend = CombatPose.smooth(before + (weight-before)*partial);
             boolean main = name.equals(left ? "leftArm" : "rightArm");
             boolean support = name.equals(left ? "rightArm" : "leftArm");

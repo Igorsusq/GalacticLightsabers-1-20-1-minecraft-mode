@@ -117,6 +117,23 @@ final class CombatPose {
                 .plus(carry, 1-smooth(t/.20F));
     }
 
+    record Footwork(Angles main,Angles support){}
+    Footwork feet(float partial){
+        Arc a=arc(partial);
+        float g=guard(partial),r=recoil(partial);
+        float weight=switch(clip()==IDLE||blocking?form:attackForm){
+            case SHII_CHO -> .82F;case MAKASHI -> .69F;case SORESU -> .45F;
+            case ATARU -> 1.18F;case SHIEN -> .86F;case DJEM_SO -> 1.04F;
+            case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;
+        };
+        float lateral=(float)Math.tanh(a.side())*weight;
+        float drive=Math.min(1,a.reach())*weight;
+        float load=(float)Math.tanh(a.lift())*weight;
+        // Pure animation: opposite-foot support and opening of the stance.
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r,6*lateral-4*g,-5-4*g-4*lateral),
+                new Angles(10*drive-4*load-5*g-5*r,-7*lateral+5*g,5+4*g-4*lateral));
+    }
+
     record Angles(float pitch, float yaw, float roll) {
         Angles toward(Angles b, float t) {
             return new Angles(pitch+(b.pitch-pitch)*t, yaw+(b.yaw-yaw)*t, roll+(b.roll-roll)*t);

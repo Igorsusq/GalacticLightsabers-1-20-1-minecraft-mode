@@ -87,6 +87,7 @@ public final class BladeLights {
                 }
             }
         }
+        BladeHeat.lights(level,next);
         publish(engine, next, level != null && level.getGameTime() % 10 == 0);
     }
 
