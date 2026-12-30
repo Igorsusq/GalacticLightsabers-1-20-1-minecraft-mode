@@ -73,6 +73,7 @@ public class ClientForgeEvents {
             if (active && cut > 0) playSwing(trainer);
         }
         state.pose.setForm(npc.combatForm());
+        state.pose.setStaff(LightsaberItem.staff(trainer.getMainHandItem()));
         state.pose.setDual(npc.combatForm()==CombatForm.JAR_KAI&&LightsaberItem.dual(trainer)&&state.push==0);
         applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
@@ -155,6 +156,7 @@ public class ClientForgeEvents {
                 POSES.put(player, held);
             }
             held.pose().setForm(cue == null ? LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG))) : cue.form());
+            held.pose().setStaff(LightsaberItem.staff(player.getMainHandItem()));
             held.pose().setDual(LightsaberItem.dual(player)&&LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)))==CombatForm.JAR_KAI);
             applyImpact(player,held.pose());
             held.pose().tick(guarding, -1, !ForceClient.active(player) && player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());

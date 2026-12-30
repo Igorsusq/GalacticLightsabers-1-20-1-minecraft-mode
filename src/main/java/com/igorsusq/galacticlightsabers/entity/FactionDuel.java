@@ -59,13 +59,16 @@ final class FactionDuel {
             LightsaberItem.setActive(stack,true,now);
             self.level().playSound(null,self.blockPosition(),item.sounds().ignite().get(),SoundSource.PLAYERS,.8F,1F);
         }
-        boolean rear=maul&&count>1;
-        if(LightsaberItem.rearActive(stack)!=rear&&hitAt<0&&finishAt<0){
+        double distance=self.distanceTo(target);
+        // Maul opens the second emitter when entering melee or fighting a group.
+        // Leave it on until the duel ends so transient target counts cannot flicker it.
+        boolean rear=maul&&item.isStaff()&&(LightsaberItem.rearActive(stack)||count>1||distance<=6);
+        if(LightsaberItem.rearActive(stack)!=rear&&hitAt<0&&finishAt<0&&forceAt==0&&guardUntil<=age){
             LightsaberItem.setRearActive(stack,rear,now);
             self.level().playSound(null,self.blockPosition(),(rear?item.sounds().ignite():item.sounds().retract()).get(),SoundSource.PLAYERS,.7F,1F);
         }
-        if(LightsaberItem.getBladeProgress(stack,now,0)<1)return;
-        double distance=self.distanceTo(target);
+        if(LightsaberItem.getBladeProgress(stack,now,0)<1
+                ||LightsaberItem.rearActive(stack)&&LightsaberItem.getRearProgress(stack,now,0)<1)return;
         boolean visible=self.hasLineOfSight(target);
         if(forceAt>0){
             self.getNavigation().stop();
@@ -87,7 +90,7 @@ final class FactionDuel {
                     if(npc.combatForm()==CombatForm.TERAS_KASI)target.knockback(.7,self.getX()-target.getX(),self.getZ()-target.getZ());
                     else self.level().playSound(null,target.blockPosition(),item.sounds().hit().get(),SoundSource.PLAYERS,.7F,1F);
                 }
-                if(rear&&npc.combatForm()==CombatForm.STAFF)
+                if(LightsaberItem.activeBladeCount(stack)==2&&npc.combatForm()==CombatForm.STAFF)
                     for(var other:self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(2.6),
                         t->t!=target&&FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=2.8&&self.hasLineOfSight(t)))
                         other.hurt(self.damageSources().mobAttack(self),3.5F);
@@ -97,6 +100,8 @@ final class FactionDuel {
         if(guardUntil>age){self.getNavigation().stop();return;}
         if(self.isUsingItem())self.stopUsingItem();
         if(age<nextAction)return;
+        // Use the physical blade state after the ignition/guard checks.
+        rear=LightsaberItem.activeBladeCount(stack)==2;
         if(distance>9||!visible){self.getNavigation().moveTo(target,1.15);return;}
         if(age>=nextForce&&distance>=1.8){
             self.getNavigation().stop();nextForce=age+85+self.getRandom().nextInt(55);

@@ -51,5 +51,10 @@
   "item.galacticlightsabers.darth_maul_spawn_egg": "Яйцо призыва Дарта Мола",
   "key.galacticlightsabers.kasi_guard": "Терас Каси — блок",
   "faction.galacticlightsabers.jedi": "Джедаи",
-  "faction.galacticlightsabers.sith": "Ситхи"
+  "faction.galacticlightsabers.sith": "Ситхи",
+  "tooltip.galacticlightsabers.staff.front": "Передний клинок: %s",
+  "tooltip.galacticlightsabers.staff.rear": "Задний клинок: %s",
+  "tooltip.galacticlightsabers.staff.on": "включён",
+  "tooltip.galacticlightsabers.staff.off": "выключен",
+  "tooltip.galacticlightsabers.staff.controls": "%1$s — передний, Shift + %1$s — задний"
 }

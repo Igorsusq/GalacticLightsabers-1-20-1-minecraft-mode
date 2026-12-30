@@ -54,10 +54,21 @@ public class LightsaberItem extends SwordItem {
             net.minecraft.world.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
             net.minecraft.world.entity.EquipmentSlot slot, ItemStack stack) {
         var modifiers=super.getAttributeModifiers(slot,stack);
-        if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND || heldActive(stack))return modifiers;
+        if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND)return modifiers;
+        if(heldActive(stack)&&(!staff||activeBladeCount(stack)==2))return modifiers;
         var copy=com.google.common.collect.HashMultimap.create(modifiers);
-        copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
-        copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        if(heldActive(stack)){
+            // One lit end has the same base damage as an ordinary lightsaber.
+            var damage=net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE;
+            for(var modifier:java.util.List.copyOf(copy.get(damage))){
+                copy.remove(damage,modifier);
+                copy.put(damage,new net.minecraft.world.entity.ai.attributes.AttributeModifier(
+                        modifier.getId(),modifier.getName(),modifier.getAmount()-1,modifier.getOperation()));
+            }
+        }else{
+            copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+            copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        }
         return copy;
     }
 
@@ -99,7 +110,30 @@ public class LightsaberItem extends SwordItem {
     public static boolean rearActive(ItemStack stack){
         return staff(stack)&&stack.hasTag()&&stack.getTag().getBoolean(REAR_ACTIVE);
     }
-    public static boolean isActive(ItemStack stack) {return frontActive(stack)||rearActive(stack);}
+    public static int activeBladeCount(ItemStack stack){
+        if(!(stack.getItem() instanceof LightsaberItem))return 0;
+        return (frontActive(stack)?1:0)+(rearActive(stack)?1:0);
+    }
+    public static boolean isActive(ItemStack stack) {return activeBladeCount(stack)>0;}
+    public static float maxBladeProgress(ItemStack stack,long gameTime,float partial){
+        return Math.max(getBladeProgress(stack,gameTime,partial),getRearProgress(stack,gameTime,partial));
+    }
+
+    @Override public void appendHoverText(ItemStack stack,Level level,
+            java.util.List<net.minecraft.network.chat.Component> lines,net.minecraft.world.item.TooltipFlag flag){
+        super.appendHoverText(stack,level,lines,flag);
+        if(!staff)return;
+        for(boolean rear:new boolean[]{false,true}){
+            boolean active=rear?rearActive(stack):frontActive(stack);
+            lines.add(net.minecraft.network.chat.Component.translatable(
+                    rear?"tooltip.galacticlightsabers.staff.rear":"tooltip.galacticlightsabers.staff.front",
+                    net.minecraft.network.chat.Component.translatable(active?"tooltip.galacticlightsabers.staff.on":"tooltip.galacticlightsabers.staff.off")
+                            .withStyle(active?net.minecraft.ChatFormatting.RED:net.minecraft.ChatFormatting.GRAY)));
+        }
+        lines.add(net.minecraft.network.chat.Component.translatable("tooltip.galacticlightsabers.staff.controls",
+                net.minecraft.network.chat.Component.keybind("key.galacticlightsabers.toggle"))
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
     public static void setRearActive(ItemStack stack,boolean active,long gameTime){
         if(!staff(stack))return;
         float start=getRearProgress(stack,gameTime,0);

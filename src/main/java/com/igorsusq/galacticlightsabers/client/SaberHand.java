@@ -44,16 +44,17 @@ public final class SaberHand implements IClientItemExtensions {
                 side*frame.main().roll(),frame.grip());
     }
 
-    private static void transform(PoseStack pose,View v,int side){
+    private static void transform(PoseStack pose,View v,int side,boolean staff){
         pose.translate(v.x,v.y,v.z);
         pose.mulPose(Axis.YP.rotation(v.yaw));
         pose.mulPose(Axis.XP.rotation(v.elevation-(float)Math.PI/2));
         // Twist around the hilt's longitudinal axis, not the camera origin.
         pose.mulPose(Axis.YP.rotationDegrees(v.wrist*.45F));
-        pose.translate(0,.6*13.3/16,0);
+        pose.translate(0,staff?-.6*(SaberRig.STAFF_GRIP_Y-8)/16:.6*13.3/16,0);
         pose.mulPose(Axis.ZP.rotationDegrees(5*side));
         pose.mulPose(Axis.XP.rotationDegrees(25));
-        pose.translate(-side*1.13/16,-7.8/16,4.4/16);
+        if(staff)pose.translate(-side*1.13/16,-.5676638594475332/16,1.0275062713092185/16);
+        else pose.translate(-side*1.13/16,-7.8/16,4.4/16);
     }
 
     private static boolean eligible(LocalPlayer player,HumanoidArm arm,ItemStack stack){
@@ -65,7 +66,7 @@ public final class SaberHand implements IClientItemExtensions {
         CombatPose state=ClientForgeEvents.pose(player);
         if(state==null||!eligible(player,arm,stack)||arm!=player.getMainArm()&&state.dualWeight(partial)<.01F)return false;
         int side=arm==HumanoidArm.RIGHT?1:-1;
-        transform(pose,view(state,player,side,partial,equip),side);
+        transform(pose,view(state,player,side,partial,equip),side,LightsaberItem.staff(stack));
         return true;
     }
 
@@ -101,7 +102,7 @@ public final class SaberHand implements IClientItemExtensions {
             }
             if(!stack.isEmpty()){
                 var pose=event.getPoseStack();pose.pushPose();
-                try{transform(pose,v,side);mc.getItemRenderer().renderStatic(player,stack,
+                try{transform(pose,v,side,LightsaberItem.staff(stack));mc.getItemRenderer().renderStatic(player,stack,
                     side==1?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                     side==-1,pose,event.getMultiBufferSource(),player.level(),event.getPackedLight(),OverlayTexture.NO_OVERLAY,player.getId());}
                 finally{pose.popPose();}
@@ -133,7 +134,7 @@ public final class SaberHand implements IClientItemExtensions {
         }
         pose.pushPose();
         try{
-            transform(pose,v,side);
+            transform(pose,v,side,LightsaberItem.staff(stack));
             mc.getItemRenderer().renderStatic(player,stack,
                     side==1?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                     side==-1,pose,event.getMultiBufferSource(),player.level(),event.getPackedLight(),

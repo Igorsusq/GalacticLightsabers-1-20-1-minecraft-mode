@@ -131,7 +131,8 @@ public final class SaberStrikes {
             }else p.attack(victim);
             // Alternating off-hand cuts retain one authoritative hit per attack.
             // Cross/staff sweeps can clip one additional nearby hostile at reduced strength.
-            if(s.form==CombatForm.STAFF||s.form==CombatForm.JAR_KAI&&s.cut%3==0){
+            if(s.form==CombatForm.STAFF&&LightsaberItem.activeBladeCount(p.getMainHandItem())==2
+                    ||s.form==CombatForm.JAR_KAI&&s.cut%3==0){
                 LivingEntity first=victim;
                 var others=p.level().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(2.4),t->t!=first&&eligible(p,t)
                         &&!p.isAlliedTo(t)&&t.distanceToSqr(p)<=7.0&&GuardRules.inFront(p.getYRot(),t.getX()-p.getX(),t.getZ()-p.getZ()));

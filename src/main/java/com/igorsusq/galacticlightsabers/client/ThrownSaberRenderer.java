@@ -24,10 +24,10 @@ final class ThrownSaberRenderer extends EntityRenderer<ThrownSaber>{
             pose.mulPose(Axis.XP.rotationDegrees(75+entity.getXRot()));
             pose.mulPose(Axis.ZP.rotationDegrees(SaberThrowRules.spin(entity.visualAge(partial),entity.returning())));
             pose.scale(1.45F,1.45F,1.45F);
-            BladeEffects.flying(true);
+            BladeEffects.flying(entity);
             Minecraft.getInstance().getItemRenderer().renderStatic(entity.stack(),ItemDisplayContext.GROUND,
                     0xf000f0,OverlayTexture.NO_OVERLAY,pose,buffers,entity.level(),entity.getId());
-        }finally{BladeEffects.flying(false);pose.popPose();}
+        }finally{BladeEffects.flying(null);pose.popPose();}
         super.render(entity,yaw,partial,pose,buffers,light);
     }
 }

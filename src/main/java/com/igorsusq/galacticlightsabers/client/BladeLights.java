@@ -40,67 +40,70 @@ public final class BladeLights {
                 float length = LightsaberItem.getBladeProgress(stack, level.getGameTime(), 0);
                 float rearLength=LightsaberItem.getRearProgress(stack,level.getGameTime(),0);
                 if (length<=0&&rearLength<=0) continue;
-                var origin = player.getEyePosition();
-                var look = player.getLookAngle().normalize();
-                int sign = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-                if (hand == InteractionHand.OFF_HAND) sign = -sign;
-                var side = new Vec3(-look.z, 0, look.x).normalize().scale(sign * 0.22);
-                var hilt = origin.add(look.scale(0.42)).add(side).add(0, -0.28, 0);
-                var blade = look.scale(2.05 * length);
-                boolean trainer=player instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant&&hand==InteractionHand.MAIN_HAND;
+                var origin=player.getEyePosition();
+                var look=player.getLookAngle().normalize();
+                int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
+                if(hand==InteractionHand.OFF_HAND)sign=-sign;
+                var side=new Vec3(-look.z,0,look.x).normalize().scale(sign*.22);
+                Vec3 grip=origin.add(look.scale(.42)).add(side).add(0,-.28,0);
+                Vec3 axis=look;
+                boolean main=hand==InteractionHand.MAIN_HAND;
+                boolean trainer=player instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant&&main;
                 if(trainer){
-                    var actual=BladeEffects.renderedBlade(player);
-                    if(actual!=null&&length>=.98F){
-                        hilt=actual.root();blade=actual.tip().subtract(hilt);
-                    }else {
-                        var npc=player;
-                        var state=ClientForgeEvents.trainerPose(npc);
-                        if(state!=null){
-                            var frame=state.frame(1,npc.tickCount,
-                                    net.minecraft.util.Mth.wrapDegrees(npc.yHeadRot-npc.yBodyRot),npc.getXRot());
-                            var grip=frame.hand();
-                            var axis=frame.axis();
-                            float yaw=(float)-Math.toRadians(npc.yBodyRot);
-                            double scale=.9375/16;
-                            var dir=new Vec3(axis.x(),-axis.y(),-axis.z()).yRot(yaw).normalize();
-                            hilt=npc.position().add(0,1.50,0)
-                                    .add(new Vec3(grip.x(),-grip.y()-2,-grip.z()).scale(scale).yRot(yaw))
-                                    .add(dir.scale(.23));
-                            blade=dir.scale(2.05*length);
-                        }
+                    var state=ClientForgeEvents.trainerPose(player);
+                    if(state!=null){
+                        var frame=state.frame(1,player.tickCount,
+                                net.minecraft.util.Mth.wrapDegrees(player.yHeadRot-player.yBodyRot),player.getXRot());
+                        var handPoint=frame.hand();
+                        var a=frame.axis();
+                        float yaw=(float)-Math.toRadians(player.yBodyRot);
+                        double scale=.9375/16;
+                        axis=new Vec3(a.x(),-a.y(),-a.z()).yRot(yaw).normalize();
+                        grip=player.position().add(0,1.50,0)
+                                .add(new Vec3(handPoint.x(),-handPoint.y()-2,-handPoint.z()).scale(scale).yRot(yaw));
                     }
-                    TrainerBladeLight.segment(level,hilt,hilt.add(blade),length,saber.getColor());
                 }
-                // Place several transient block-light samples along the blade instead of
-                // concentrating all emitted light beside the player's eyes/hand.
-                for (int sample = 1; sample <= 6; sample++) {
-                    var target = hilt.add(blade.scale(sample / 6.0));
-                    var hit = level.clip(new ClipContext(origin, target, ClipContext.Block.COLLIDER,
-                            ClipContext.Fluid.NONE, player));
-                    var point = hit.getType() == HitResult.Type.MISS
-                            ? target : hit.getLocation().lerp(origin, 0.08);
-                    BlockPos pos = BlockPos.containing(point);
-                    if (!level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
-                            || level.isOutsideBuildHeight(pos)) continue;
-                    if (level.getBlockState(pos).getLightBlock(level, pos) >= 15)
-                        pos = BlockPos.containing(origin);
-                    if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) continue;
-                    add(next, pos.asLong(), length);
-                    if(rearLength>0){
-                        Vec3 rear=origin.add(side).add(0,-.28,0).subtract(look.scale(.30+sample*.17*rearLength));
-                        BlockPos rearPos=BlockPos.containing(rear);
-                        if(level.hasChunkAt(rearPos)&&level.getBlockState(rearPos).getLightBlock(level,rearPos)<15)
-                            add(next,rearPos.asLong(),rearLength);
-                    }
+                for(boolean rear:new boolean[]{false,true}){
+                    float progress=rear?rearLength:length;
+                    if(progress<=.015F)continue;
+                    Vec3 direction=rear?axis.scale(-1):axis;
+                    Vec3 hilt=saber.isStaff()?grip.add(axis.scale(.7*(rear?1.4-SaberRig.STAFF_GRIP_Y:14.6-SaberRig.STAFF_GRIP_Y)/16))
+                            :trainer?grip.add(axis.scale(.23)):grip;
+                    Vec3 tip=hilt.add(direction.scale((saber.isStaff()?.7*17.2/16:2.05)*progress));
+                    var actual=main&&(saber.isStaff()||trainer)?BladeEffects.renderedBlade(player,rear):null;
+                    if(actual!=null){hilt=actual.root();tip=actual.tip();}
+                    sample(level,next,player,hilt,tip,progress);
+                    if(trainer)TrainerBladeLight.segment(level,hilt,tip,progress,saber.getColor());
                 }
             }
         }
         if(level!=null)for(var e:level.entitiesForRendering())if(e instanceof com.igorsusq.galacticlightsabers.entity.ThrownSaber flight){
-            BlockPos pos=flight.blockPosition();
-            if(level.hasChunkAt(pos)&&level.getBlockState(pos).getLightBlock(level,pos)<15)add(next,pos.asLong(),1);
+            var stack=flight.stack();
+            if(!(stack.getItem() instanceof LightsaberItem))continue;
+            for(boolean rear:new boolean[]{false,true}){
+                float progress=rear?LightsaberItem.getRearProgress(stack,level.getGameTime(),0)
+                        :LightsaberItem.getBladeProgress(stack,level.getGameTime(),0);
+                if(progress<=.015F)continue;
+                var actual=BladeEffects.renderedBlade(flight,rear);
+                if(actual!=null)sample(level,next,flight,actual.root(),actual.tip(),progress);
+                else sample(level,next,flight,flight.position(),flight.position(),progress);
+            }
         }
         BladeHeat.lights(level,next);
         publish(engine, next, level != null && level.getGameTime() % 10 == 0);
+    }
+
+    private static void sample(ClientLevel level,Long2IntOpenHashMap next,net.minecraft.world.entity.Entity owner,
+                               Vec3 root,Vec3 tip,float progress){
+        for(int i=0;i<=6;i++){
+            Vec3 target=root.lerp(tip,i/6.0);
+            var hit=level.clip(new ClipContext(root,target,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner));
+            Vec3 point=hit.getType()==HitResult.Type.MISS?target:hit.getLocation().lerp(root,.08);
+            BlockPos pos=BlockPos.containing(point);
+            if(!level.hasChunkAt(pos)||level.isOutsideBuildHeight(pos)
+                    ||level.getBlockState(pos).getLightBlock(level,pos)>=15)continue;
+            add(next,pos.asLong(),progress);
+        }
     }
 
     static void add(Long2IntOpenHashMap next, long key, float length) {

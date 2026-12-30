@@ -36,6 +36,12 @@ public final class SaberThrow {
                 ||p.level().getGameTime()<p.getPersistentData().getLong(READY))return false;
         ItemStack stack=p.getMainHandItem();
         if(!LightsaberItem.heldActive(stack))return false;
+        if(LightsaberItem.staff(stack)){
+            long now=p.level().getGameTime();
+            float front=LightsaberItem.getBladeProgress(stack,now,0),rear=LightsaberItem.getRearProgress(stack,now,0);
+            if(Math.abs(front-(LightsaberItem.frontActive(stack)?1F:0F))>.02F
+                    ||Math.abs(rear-(LightsaberItem.rearActive(stack)?1F:0F))>.02F)return false;
+        }
         ThrownSaber entity=ModEntities.THROWN_SABER.get().create(((ServerLevel)p.level()));
         if(entity==null)return false;
         entity.initialize(p,stack.copy());

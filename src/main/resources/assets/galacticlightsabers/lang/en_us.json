@@ -51,5 +51,10 @@
   "item.galacticlightsabers.darth_maul_spawn_egg": "Darth Maul Spawn Egg",
   "key.galacticlightsabers.kasi_guard": "Teräs Käsi guard",
   "faction.galacticlightsabers.jedi": "Jedi",
-  "faction.galacticlightsabers.sith": "Sith"
+  "faction.galacticlightsabers.sith": "Sith",
+  "tooltip.galacticlightsabers.staff.front": "Front blade: %s",
+  "tooltip.galacticlightsabers.staff.rear": "Rear blade: %s",
+  "tooltip.galacticlightsabers.staff.on": "on",
+  "tooltip.galacticlightsabers.staff.off": "off",
+  "tooltip.galacticlightsabers.staff.controls": "%1$s — front, Shift + %1$s — rear"
 }

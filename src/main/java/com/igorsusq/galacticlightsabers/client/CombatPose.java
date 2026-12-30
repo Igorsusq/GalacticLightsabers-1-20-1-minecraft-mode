@@ -8,9 +8,10 @@ final class CombatPose {
     private static final int RESET_AFTER = 24;
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut, attackVariant, reactionSerial;
     private final int[] variants=new int[CombatForm.CUTS+1];
-    private boolean blocking,dualRequested;
+    private boolean blocking,dualRequested,staff;
     private float oldDual,dual;
     void setDual(boolean value){dualRequested=value;}
+    void setStaff(boolean value){staff=value;}
     float dualWeight(float pt){return smooth(oldDual+pt*(dual-oldDual));}
     private float oldFree, free;
     private float oldGuard, guard, oldGrip, grip, oldRecoil, recoil, pendingImpact;
@@ -180,7 +181,7 @@ final class CombatPose {
     }
     Frame frame(float partial, float age, float yaw, float pitch) {
         Frame main=SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch,
-                oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift));
+                oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift),staff);
         float mix=dualWeight(partial);
         if(mix<=0)return main;
         Frame second=offhandFrame(partial,age,yaw,pitch);

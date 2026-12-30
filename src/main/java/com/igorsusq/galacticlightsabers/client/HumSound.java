@@ -37,6 +37,10 @@ public class HumSound extends AbstractTickableSoundInstance {
             stop();
             return;
         }
+        float progress=LightsaberItem.getBladeProgress(stack,player.level().getGameTime(),0)
+                +LightsaberItem.getRearProgress(stack,player.level().getGameTime(),0);
+        float target=.342125F*(1F+.22F*Math.max(0F,progress-1F));
+        volume+=(target-volume)*.25F;
         follow();
     }
 

@@ -34,8 +34,11 @@ final class SaberRig {
 
     static final double MAIN = 9.0, SECOND = 8.6, GAP = .7*5.0;
     private static final Point FORWARD = new Point(0,0,-1);
-    // All four models use the same display transform and a hilt from y=-13 to 0.
+    // Single hilt and staff have distinct model-space grip points and display transforms.
+    static final double STAFF_GRIP_Y=10.5;
     private static final Point MODEL_GRIP = new Point(0,(-5.3-8)*.7,0).rx(-10).add(new Point(0,9.7,-.5));
+    private static final Point STAFF_GRIP = new Point(0,(STAFF_GRIP_Y-8)*.7,0).rx(-10)
+            .add(new Point(0,.5314398194563417,1.1166645340791215));
     private static final Point CORRECTION = new Point(0,-2,10-MAIN);
 
     private static float deg(double rad) { return (float)toDegrees(rad); }
@@ -47,6 +50,11 @@ final class SaberRig {
 
     static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch,
                        float deflect,float reactionLift) {
+        return solve(a,s,grip,guard,recoil,age,yaw,pitch,deflect,reactionLift,false);
+    }
+
+    static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch,
+                       float deflect,float reactionLift,boolean staff) {
         double focus=clamp(a.focus(),0,1);
         double reach=clamp(a.reach(),0,1.2);
         double breath=sin(age*PI/21)*(1-reach);
@@ -92,7 +100,7 @@ final class SaberRig {
         Point elbowMain=ArticulatedRig.solve(right,hand,5.8,5.8,new Point(-1,.22*a.lift()+.25*guard,.28+.30*a.wrist())).joint();
         Point elbowSupport=ArticulatedRig.solve(left,supportHand,5.8,5.8,new Point(1,-.18*a.lift()+.22*guard,.28-.26*a.wrist())).joint();
         return new Frame(main,support,blade,grip,turn,lean,right,
-                CORRECTION.sub(MODEL_GRIP.rotate(blade)),hand,axis,elbowMain,elbowSupport);
+                CORRECTION.sub((staff?STAFF_GRIP:MODEL_GRIP).rotate(blade)),hand,axis,elbowMain,elbowSupport);
     }
 
     private static Point gripPoint(Point right,Point left,Point axis,Point preferred,float grip,double side) {

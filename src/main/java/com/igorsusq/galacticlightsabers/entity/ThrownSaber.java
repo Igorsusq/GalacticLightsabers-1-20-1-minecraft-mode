@@ -79,13 +79,15 @@ public final class ThrownSaber extends Entity {
         return !(t instanceof Player other)||p instanceof ServerPlayer player&&!other.isCreative()&&player.serverLevel().getServer().isPvpAllowed()&&player.canHarmPlayer(other);
     }
     private void impacts(LivingEntity p,Vec3 a,Vec3 b){
-        double radius=LightsaberItem.staff(stack())?.92:.76;
+        int blades=LightsaberItem.activeBladeCount(stack());
+        if(blades==0)return;
+        double radius=SaberThrowRules.impactRadius(blades);
         AABB volume=new AABB(a,b).inflate(radius);
         for(var t:level().getEntitiesOfClass(LivingEntity.class,volume,e->target(p,e))){
             Vec3 centre=t.getBoundingBox().getCenter();
             if(!clear(b,centre))continue;
             hit.add(t.getUUID());
-            float damage=SaberThrowRules.damage(LightsaberItem.staff(stack()),returning());
+            float damage=SaberThrowRules.damage(blades,returning());
             damage=SaberGuard.thrownImpact(t,p,damage,b);
             if(damage>0&&t.hurt(level().damageSources().thrown(this,p),damage)){
                 if(stack().getItem() instanceof LightsaberItem item)

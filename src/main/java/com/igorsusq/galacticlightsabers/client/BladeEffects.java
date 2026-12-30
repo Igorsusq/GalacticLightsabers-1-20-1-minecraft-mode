@@ -37,9 +37,9 @@ public final class BladeEffects {
         void reset(){samples.clear();heat.reset();}
     }
     private static final Map<ItemStack,Track> history=new WeakHashMap<>(),rearHistory=new WeakHashMap<>();
-    private static boolean flying;
-    static void flying(boolean enabled){flying=enabled;}
-    private static final Map<Integer,WorldBlade> blades=new HashMap<>();
+    private static net.minecraft.world.entity.Entity flying;
+    static void flying(net.minecraft.world.entity.Entity entity){flying=entity;}
+    private static final Map<Integer,WorldBlade> blades=new HashMap<>(),rearBlades=new HashMap<>();
     private static final Deque<Burst> bursts=new ArrayDeque<>();
     private static java.lang.ref.WeakReference<Object> world=new java.lang.ref.WeakReference<>(null);
     private static Matrix4f worldView,viewWorld;
@@ -47,17 +47,18 @@ public final class BladeEffects {
     private static double clock(Minecraft mc){
         if(world.get()!=mc.level){
             world=new java.lang.ref.WeakReference<>(mc.level);
-            history.clear();rearHistory.clear();blades.clear();bursts.clear();worldView=null;viewWorld=null;
+            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();bursts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
     }
-    static WorldBlade renderedBlade(LivingEntity owner){
+    static WorldBlade renderedBlade(net.minecraft.world.entity.Entity owner,boolean rear){
         var mc=Minecraft.getInstance();
         if(mc.level==null||owner.level()!=mc.level)return null;
         double now=clock(mc);
-        WorldBlade blade=blades.get(owner.getId());
+        WorldBlade blade=(rear?rearBlades:blades).get(owner.getId());
         return blade!=null&&Math.abs(now-blade.time)<2.5&&blade.root.distanceToSqr(owner.position())<12.25?blade:null;
     }
+    static WorldBlade renderedBlade(LivingEntity owner){return renderedBlade(owner,false);}
     private static Vec3 vec(Vector3f p){return new Vec3(p.x,p.y,p.z);}
     private static Vec3 transform(Matrix4f m,Vec3 p){return vec(m.transformPosition(p.toVector3f()));}
     private static BladeFxMath.Point point(Vec3 p){return new BladeFxMath.Point(p.x,p.y,p.z);}
@@ -103,10 +104,12 @@ public final class BladeEffects {
         float length=rear?LightsaberItem.getRearProgress(stack,mc.level.getGameTime(),mc.getFrameTime()):LightsaberItem.getBladeProgress(stack,mc.level.getGameTime(),mc.getFrameTime());
         boolean first=view.firstPerson();
         if(first&&owner==null)owner=mc.player;
-        boolean main=!rear&&owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
+        boolean main=owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
+        var worldBlades=rear?rearBlades:blades;
+        net.minecraft.world.entity.Entity source=main?owner:flying;
         if(length<.05f){
             (rear?rearHistory:history).remove(stack);
-            if(main)blades.remove(owner.getId());
+            if(source!=null)worldBlades.remove(source.getId());
             return;
         }
         int rgb=switch(saber.getColor()){
@@ -135,18 +138,16 @@ public final class BladeEffects {
         if(last!=null&&(last.view!=view||!BladeFxMath.fresh(now-last.time,last.root.distanceToSqr(current.root))))track.reset();
 
         // Use the rendered blade, rather than a ray cast from the player's crosshair.
-        if(owner!=null&&worldRoot!=null&&owner.level()==mc.level&&owner.isAlive()
-                &&worldRoot.distanceToSqr(owner.position())<12.25&&!mc.isPaused()){
-            if(main)blades.put(owner.getId(),new WorldBlade(worldRoot,worldTip,now));
-
-        }
+        if(source!=null&&worldRoot!=null&&source.level()==mc.level&&!source.isRemoved()
+                &&worldRoot.distanceToSqr(source.position())<12.25&&!mc.isPaused())
+            worldBlades.put(source.getId(),new WorldBlade(worldRoot,worldTip,now));
         boolean physical=owner!=null&&owner.level()==mc.level&&owner.isAlive()&&worldRoot!=null
                 &&worldRoot.distanceToSqr(owner.position())<12.25;
         boolean dropped=view==ItemDisplayContext.GROUND&&worldRoot!=null&&mc.player!=null&&worldRoot.distanceToSqr(camera)<64*64;
         if(LightsaberItem.isActive(stack)&&(physical||dropped)){
             BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now,physical);
         }else track.heat.reset();
-        if(length<.98f||view==ItemDisplayContext.GROUND&&!flying){samples.clear();return;}
+        if(length<.98f||view==ItemDisplayContext.GROUND&&flying==null){samples.clear();return;}
         while(!samples.isEmpty()&&now-samples.getLast().time>TRAIL_LIFE)samples.removeLast();
         Vec3 root=a,tip=b;
         double time=now;
@@ -174,12 +175,19 @@ public final class BladeEffects {
         if(mc.level==null||kind<GUARD||kind>HIT)return;
         double now=clock(mc);
         Vec3 p=new Vec3(x,y,z);
-        var a=blades.get(attacker);var b=blades.get(defender);
-        if(kind!=HIT&&a!=null&&b!=null&&Math.abs(now-a.time)<1.9&&Math.abs(now-b.time)<1.9){
-            var closest=BladeFxMath.closest(point(a.root),point(a.tip),point(b.root),point(b.tip));
-            Vec3 mid=vec(closest.midpoint());
-            // Use visual contact only when both recent rendered blades are genuinely close.
-            if(closest.distanceSquared()<.38*.38&&mid.distanceToSqr(p)<1.65*1.65)p=mid;
+        if(kind!=HIT){
+            Vec3 best=null;
+            double distance=.38*.38;
+            for(var a:new WorldBlade[]{blades.get(attacker),rearBlades.get(attacker)})
+                for(var b:new WorldBlade[]{blades.get(defender),rearBlades.get(defender)}){
+                    if(a==null||b==null||Math.abs(now-a.time)>=1.9||Math.abs(now-b.time)>=1.9)continue;
+                    var closest=BladeFxMath.closest(point(a.root),point(a.tip),point(b.root),point(b.tip));
+                    Vec3 mid=vec(closest.midpoint());
+                    if(closest.distanceSquared()<distance&&mid.distanceToSqr(p)<1.65*1.65){
+                        distance=closest.distanceSquared();best=mid;
+                    }
+                }
+            if(best!=null)p=best;
         }
         emit(p,now,kind,null);
     }
@@ -214,6 +222,7 @@ public final class BladeEffects {
         viewWorld=new Matrix4f(worldView).invert();
         if(stage!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
         blades.values().removeIf(b->Math.abs(now-b.time)>4);
+        rearBlades.values().removeIf(b->Math.abs(now-b.time)>4);
         bursts.removeIf(b->now-b.time>12||now-b.time< -1);
         if(bursts.isEmpty())return;
         var buffers=mc.renderBuffers().bufferSource();

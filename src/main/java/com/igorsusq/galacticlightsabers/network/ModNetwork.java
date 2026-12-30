@@ -172,10 +172,11 @@ public final class ModNetwork {
             if(!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack))return;
             if(p.rear&&!saber.isStaff())return;
             boolean active=p.rear?!LightsaberItem.rearActive(stack):!LightsaberItem.frontActive(stack);
-            if (!active) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
-            if(!active&&com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))player.stopUsingItem();
+            boolean guarding=com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player);
+            if (!active||saber.isStaff()) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
             if(p.rear)LightsaberItem.setRearActive(stack,active,player.level().getGameTime());
             else LightsaberItem.setActive(stack,active,player.level().getGameTime());
+            if(guarding&&!LightsaberItem.isActive(stack))player.stopUsingItem();
             ItemStack off=player.getOffhandItem();
             if(off.getItem() instanceof LightsaberItem&&!LightsaberItem.staff(stack)&&!LightsaberItem.staff(off))
                 LightsaberItem.setActive(off,active,player.level().getGameTime());

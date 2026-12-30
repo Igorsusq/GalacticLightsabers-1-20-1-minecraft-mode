@@ -63,8 +63,8 @@ public final class ComplementaryHeldLight {
 
     private static float progress(ItemStack stack) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(stack.getItem() instanceof LightsaberItem)) return 0;
-        return LightsaberItem.getBladeProgress(stack, mc.level.getGameTime(), mc.getFrameTime());
+        if (mc.level == null || !(stack.getItem() instanceof LightsaberItem)||LightsaberItem.inFlight(stack)) return 0;
+        return LightsaberItem.maxBladeProgress(stack, mc.level.getGameTime(), mc.getFrameTime());
     }
 
     public static Integer material(InteractionHand hand) {

@@ -9,6 +9,13 @@ public class SaberThrowTest{
         assert SaberThrowRules.steps(SaberThrowRules.RETURN_SPEED)>=8;
         assert SaberThrowRules.steps(100)==16;
         assert SaberThrowRules.damage(true,false)>SaberThrowRules.damage(false,false);
+        assert SaberThrowRules.damage(0,false)==0;
+        assert SaberThrowRules.damage(0,true)==0;
+        assert SaberThrowRules.damage(1,false)==7F;
+        assert SaberThrowRules.damage(2,false)==9F;
+        assert SaberThrowRules.damage(1,true)<SaberThrowRules.damage(2,true);
+        assert SaberThrowRules.impactRadius(0)==0;
+        assert SaberThrowRules.impactRadius(2)>SaberThrowRules.impactRadius(1);
         assert SaberThrowRules.damage(false,true)<SaberThrowRules.damage(false,false);
         assert GuardRules.cost(CombatForm.STAFF)<GuardRules.cost(CombatForm.SHII_CHO);
         assert GuardRules.canParry(CombatForm.JAR_KAI,4,50,null);

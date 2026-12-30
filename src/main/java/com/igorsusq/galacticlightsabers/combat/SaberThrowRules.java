@@ -9,6 +9,12 @@ public final class SaberThrowRules {
         return obstructed||age>=OUTBOUND_TICKS||traveled>=REACH;
     }
     public static int steps(double distance){return Math.max(1,Math.min(16,(int)Math.ceil(distance/.18)));}
-    public static float damage(boolean staff,boolean returning){return (staff?9F:7F)*(returning?.65F:1F);}
+    public static float damage(int blades,boolean returning){
+        return (blades<=0?0F:blades==1?7F:9F)*(returning?.65F:1F);
+    }
+    public static float damage(boolean staff,boolean returning){return damage(staff?2:1,returning);}
+    public static double impactRadius(int blades){
+        return blades<=0?0:blades==1?.76:.92;
+    }
     public static float spin(float age,boolean returning){return age*42F+(returning?8F:0);}
 }

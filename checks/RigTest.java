@@ -33,7 +33,35 @@ public class RigTest {
         assert tip.sub(primary).unit().sub(mirror(f.axis(),hand)).length()<.001;
         assert tip.z()<primary.z() && primary.z()<-3 : f;
     }
+    private static Point staffItem(Frame f,int hand,double y) {
+        return new Point(0,(y-8)*.7,0).rx(-10).add(new Point(0,.5314398194563417,1.1166645340791215))
+                .rotate(mirror(f.blade(),hand)).add(mirror(f.itemOffset(),hand))
+                .add(new Point(hand,2,-10)).ry(180).rx(-90)
+                .rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
+    }
+    private static void staffGrips(Frame f,int hand){
+        Point primary=new Point(-hand,9,0).rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
+        Point support=new Point(hand,SECOND,0).rotate(mirror(f.support(),hand)).sub(mirror(f.shoulder(),hand));
+        assert primary.sub(staffItem(f,hand,10.5)).length()<.001:f;
+        assert support.sub(staffItem(f,hand,5.5)).length()<.001:f;
+        Point front=staffItem(f,hand,31.8),rear=staffItem(f,hand,-15.8);
+        assert front.sub(primary).unit().sub(mirror(f.axis(),hand)).length()<.001;
+        assert rear.sub(primary).unit().add(mirror(f.axis(),hand)).length()<.001;
+        assert abs(front.sub(rear).length()-47.6*.7)<.001;
+    }
     public static void main(String[] args) {
+        for(var form:new CombatForm[]{CombatForm.STAFF,CombatForm.JUYO}){
+            for(int cut=1;cut<=CombatForm.CUTS;cut++){
+                float contact=(float)form.impact(cut)/form.duration(cut);
+                for(int step=0;step<=60;step++){
+                    float t=step/60F;
+                    Frame f=solve(FormMotion.attack(form,cut,t,contact),FormMotion.ready(form),1,0,0,t,0,0,0,0,true);
+                    staffGrips(f,1);staffGrips(f,-1);
+                }
+            }
+        }
+        System.out.println("Staff: both grips and opposite blade axes verified");
+
         var styles=new java.util.HashSet<JointStyle>();
         for(var form:CombatForm.values()){
             var state=new CombatPose();

@@ -96,12 +96,25 @@ tasks.register('verifySaberAssets') {
             assert base.overrides.size() == (color=='red_double'?120:10)
             assert base.elements && !base.parent
             if(color=='red_double'){
+                def sourceFrames=(1..10).collect { readJson("models/item/red_double_lightsaber_${it}.json") }
+                def hiltSize=base.elements.size()
                 (0..10).each { front ->
                     (0..10).each { rear ->
-                        if(front!=0||rear!=0){
-                            def combined=readJson("models/item/red_double_lightsaber_f${front}_r${rear}.json")
-                            assert combined.elements.take(base.elements.size())==base.elements
-                            assert combined.elements.size()==base.elements.size()+(front>0?2:0)+(rear>0?2:0)
+                        // Resolve overrides in Minecraft's last-matching order for every state.
+                        def chosen=base.overrides.reverse().find { override ->
+                            override.predicate[mod_id+':blade']<=front/10.0d &&
+                                    override.predicate[mod_id+':rear_blade']<=rear/10.0d
+                        }
+                        if(front==0&&rear==0){
+                            assert chosen==null
+                        }else{
+                            assert chosen.model==mod_id+":item/red_double_lightsaber_f${front}_r${rear}"
+                            def combined=readJson("models/${pathOf(chosen.model)}.json")
+                            def expected=base.elements +
+                                    (front>0?sourceFrames[front-1].elements.drop(hiltSize).take(2):[]) +
+                                    (rear>0?sourceFrames[rear-1].elements.drop(hiltSize+2):[])
+                            assert combined.elements==expected : "Wrong blade geometry: ${chosen.model}"
+                            assert combined.display==base.display
                         }
                     }
                 }
