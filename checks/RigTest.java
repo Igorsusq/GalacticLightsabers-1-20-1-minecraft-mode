@@ -17,6 +17,11 @@ public class RigTest {
                 .rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
     }
     private static void grips(Frame f,int hand) {
+        assert abs(f.elbowMain().sub(f.shoulder()).length()-5.8)<.001;
+        assert abs(f.elbowMain().sub(f.hand()).length()-5.8)<.001;
+        Point supportHand=new Point(1,SECOND,0).rotate(f.support()).sub(f.shoulder());
+        assert abs(f.elbowSupport().add(f.shoulder()).length()-5.8)<.001;
+        assert abs(f.elbowSupport().sub(supportHand).length()-5.8)<.001;
         Point primary = new Point(-hand,9,0).rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
         assert primary.sub(item(f,hand,-5.3)).length()<.001 : f;
         assert primary.sub(mirror(f.hand(),hand)).length()<.001;
@@ -72,3 +77,4 @@ public class RigTest {
         assert back< -1.95;
     }
 }
+

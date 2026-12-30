@@ -162,6 +162,7 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/ArticulatedRig.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
             'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java',
@@ -241,5 +242,6 @@ processResources {
         fileJson.text = groovy.json.JsonOutput.toJson(entries)
     }
 }
+
 
 

@@ -49,6 +49,7 @@ jobs:
             src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/ArticulatedRig.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java \
             src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java \
             src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java \
@@ -158,3 +159,4 @@ jobs:
           path: dist/GalacticLightsabers-source.zip
           if-no-files-found: error
           retention-days: 30
+

@@ -16,13 +16,12 @@ final class ArticulatedRig {
         if (upperLength <= 0 || lowerLength <= 0) throw new IllegalArgumentException("Bone lengths must be positive");
         SaberRig.Point delta = end.sub(root);
         double distance = delta.length();
-        if (distance < 1.0e-7) throw new IllegalArgumentException("Limb endpoints must be distinct");
+        
         double minimum = Math.abs(upperLength - lowerLength) + 1.0e-5;
         double maximum = upperLength + lowerLength - 1.0e-5;
-        if (distance < minimum || distance > maximum)
-            throw new IllegalArgumentException("Limb target outside reachable range: " + distance);
-
-        SaberRig.Point direction = delta.mul(1.0 / distance);
+        SaberRig.Point direction = distance < 1.0e-7 ? new SaberRig.Point(0,1,0) : delta.mul(1.0 / distance);
+        distance = Math.max(minimum, Math.min(maximum, distance));
+        end = root.add(direction.mul(distance));
         double along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance)
                 / (2.0 * distance);
         double height = Math.sqrt(Math.max(0.0, upperLength * upperLength - along * along));
@@ -36,3 +35,4 @@ final class ArticulatedRig {
         return new Limb(root, joint, end);
     }
 }
+

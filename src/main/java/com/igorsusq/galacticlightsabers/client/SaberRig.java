@@ -88,9 +88,9 @@ final class SaberRig {
         Angles support=cover.toward(arm(hand.sub(axis.mul(GAP)).sub(left),1,-roll*.7),grip);
         Point local=axis.undo(main).itemBasis();
         Angles blade=align(local);
-        Point supportHand=hand.sub(axis.mul(GAP));
-        Point elbowMain=ArticulatedRig.solve(right,hand,5.8,5.8,new Point(-1,0,.28)).joint();
-        Point elbowSupport=ArticulatedRig.solve(left,supportHand,5.8,5.8,new Point(1,0,.28)).joint();
+        Point supportHand=new Point(1,SECOND,0).rotate(support).add(left);
+        Point elbowMain=ArticulatedRig.solve(right,hand,5.8,5.8,new Point(-1,.22*a.lift()+.25*guard,.28+.30*a.wrist())).joint();
+        Point elbowSupport=ArticulatedRig.solve(left,supportHand,5.8,5.8,new Point(1,-.18*a.lift()+.22*guard,.28-.26*a.wrist())).joint();
         return new Frame(main,support,blade,grip,turn,lean,right,
                 CORRECTION.sub(MODEL_GRIP.rotate(blade)),hand,axis,elbowMain,elbowSupport);
     }
@@ -125,3 +125,4 @@ final class SaberRig {
                 deg(atan2(-v.x*v.y,k-v.x*v.x)));
     }
 }
+
