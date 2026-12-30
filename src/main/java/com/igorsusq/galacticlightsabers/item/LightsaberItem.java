@@ -93,9 +93,11 @@ public class LightsaberItem extends SwordItem {
 
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
-        if (!entity.level().isClientSide && isActive(stack) && !entity.swinging
+        if (!entity.level().isClientSide && !(entity instanceof Player)
+                && !(entity instanceof com.igorsusq.galacticlightsabers.entity.PloKoon)
+                && isActive(stack) && !entity.swinging
                 && SWING_SOUNDS.allow(entity, entity.level().getGameTime())) {
-            play(entity, sounds().swing().get(), 0.32F);
+            play(entity, sounds().swing().get(), 0.368F);
         }
         return false;
     }

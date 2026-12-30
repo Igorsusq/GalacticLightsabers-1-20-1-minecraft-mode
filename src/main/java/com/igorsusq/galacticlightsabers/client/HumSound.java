@@ -17,7 +17,7 @@ public class HumSound extends AbstractTickableSoundInstance {
         this.saber = saber;
         this.looping = true;
         this.delay = 0;
-        this.volume = 0.2975F; // 85% of the 0.1.5 idle volume.
+        this.volume = 0.342125F; // 15% above the 0.2.4 idle volume.
         follow();
     }
 

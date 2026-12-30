@@ -30,26 +30,37 @@ public final class BladeLights {
         if(level!=null) ForceClient.lights(level,next);
         if (level != null) for (var player : wielders) {
             if (player.isSpectator() || !player.isAlive()) continue;
+            // Avoid adding beige vanilla light over Complementary's RGB handheld source.
+            if (player == net.minecraft.client.Minecraft.getInstance().player
+                    && ComplementaryHeldLight.ownsLocalLight()) continue;
             for (var hand : InteractionHand.values()) {
                 var stack = player.getItemInHand(hand);
                 if (!(stack.getItem() instanceof LightsaberItem)) continue;
                 float length = LightsaberItem.getBladeProgress(stack, level.getGameTime(), 0);
                 if (length <= 0) continue;
                 var origin = player.getEyePosition();
-                var look = player.getLookAngle();
+                var look = player.getLookAngle().normalize();
                 int sign = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
                 if (hand == InteractionHand.OFF_HAND) sign = -sign;
-                var side = new Vec3(-look.z, 0, look.x).scale(sign * 0.22);
-                var target = origin.add(look.scale(0.52 + 0.35 * length)).add(side).add(0, -0.28, 0);
-                // Keep the source on the near side of a wall, even when looking into it.
-                var hit = level.clip(new ClipContext(origin, target, ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE, player));
-                var point = hit.getType() == HitResult.Type.MISS ? target : hit.getLocation().lerp(origin, 0.08);
-                BlockPos pos = BlockPos.containing(point);
-                if (!level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4) || level.isOutsideBuildHeight(pos)) continue;
-                if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) pos = BlockPos.containing(origin);
-                if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) continue;
-                add(next, pos.asLong(), length);
+                var side = new Vec3(-look.z, 0, look.x).normalize().scale(sign * 0.22);
+                var hilt = origin.add(look.scale(0.42)).add(side).add(0, -0.28, 0);
+                var blade = look.scale(2.05 * length);
+                // Place several transient block-light samples along the blade instead of
+                // concentrating all emitted light beside the player's eyes/hand.
+                for (int sample = 1; sample <= 6; sample++) {
+                    var target = hilt.add(blade.scale(sample / 6.0));
+                    var hit = level.clip(new ClipContext(origin, target, ClipContext.Block.COLLIDER,
+                            ClipContext.Fluid.NONE, player));
+                    var point = hit.getType() == HitResult.Type.MISS
+                            ? target : hit.getLocation().lerp(origin, 0.08);
+                    BlockPos pos = BlockPos.containing(point);
+                    if (!level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                            || level.isOutsideBuildHeight(pos)) continue;
+                    if (level.getBlockState(pos).getLightBlock(level, pos) >= 15)
+                        pos = BlockPos.containing(origin);
+                    if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) continue;
+                    add(next, pos.asLong(), length);
+                }
             }
         }
         publish(engine, next, level != null && level.getGameTime() % 10 == 0);

@@ -21,5 +21,9 @@
   "training.galacticlightsabers.stop": "Plo Koon ended the training session.",
   "training.galacticlightsabers.busy": "Plo Koon is already training another player.",
   "training.galacticlightsabers.low": "Recover some health first.",
-  "training.galacticlightsabers.form": "Plo Koon is demonstrating form %s — %s."
+  "training.galacticlightsabers.form": "Plo Koon is demonstrating form %s — %s.",
+  "gui.galacticlightsabers.music.previous": "Previous track",
+  "gui.galacticlightsabers.music.stop": "Stop music",
+  "gui.galacticlightsabers.music.play": "Play music",
+  "gui.galacticlightsabers.music.next": "Next track"
 }

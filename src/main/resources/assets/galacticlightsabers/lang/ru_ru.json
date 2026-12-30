@@ -21,5 +21,9 @@
   "training.galacticlightsabers.stop": "Пло Кун завершил тренировку.",
   "training.galacticlightsabers.busy": "Пло Кун уже тренирует другого игрока.",
   "training.galacticlightsabers.low": "Сначала восстанови здоровье.",
-  "training.galacticlightsabers.form": "Пло Кун демонстрирует форму %s — %s."
+  "training.galacticlightsabers.form": "Пло Кун демонстрирует форму %s — %s.",
+  "gui.galacticlightsabers.music.previous": "Предыдущая композиция",
+  "gui.galacticlightsabers.music.stop": "Остановить музыку",
+  "gui.galacticlightsabers.music.play": "Включить музыку",
+  "gui.galacticlightsabers.music.next": "Следующая композиция"
 }

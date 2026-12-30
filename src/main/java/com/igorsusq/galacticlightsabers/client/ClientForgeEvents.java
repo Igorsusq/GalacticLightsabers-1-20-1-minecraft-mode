@@ -2,8 +2,6 @@ package com.igorsusq.galacticlightsabers.client;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
-import com.igorsusq.galacticlightsabers.registry.ModSounds;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -26,7 +24,6 @@ import com.igorsusq.galacticlightsabers.entity.PloKoon;
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
     private static final Map<UUID, HumSound> HUMS = new HashMap<>();
-    private static MenuMusicSound menuMusic;
 
     private static final class TrainerState {
         int event;
@@ -71,6 +68,7 @@ public class ClientForgeEvents {
         if (state.event != event) {
             cut = trainer.strike() == 0 ? -1 : trainer.strike();
             state.event = event;
+            if (active && cut > 0) playSwing(trainer);
         }
         state.pose.setForm(trainer.combatForm());
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
@@ -93,8 +91,13 @@ public class ClientForgeEvents {
     }
 
     @SubscribeEvent
-    public static void renderBladeGlow(net.minecraftforge.client.event.RenderLevelStageEvent event) {
-        BladeGlowRenderer.render(event);
+    public static void menuButtons(net.minecraftforge.client.event.ScreenEvent.Init.Post event) {
+        MenuPlaylist.buttons(event);
+    }
+
+    @SubscribeEvent
+    public static void menuRender(net.minecraftforge.client.event.ScreenEvent.Render.Post event) {
+        MenuPlaylist.render(event);
     }
 
     @SubscribeEvent
@@ -103,14 +106,13 @@ public class ClientForgeEvents {
         var mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || player.isSpectator() || mc.hitResult == null
-                || mc.hitResult.getType() == HitResult.Type.BLOCK
                 || !(player.getMainHandItem().getItem() instanceof LightsaberItem)
                 || !LightsaberItem.isActive(player.getMainHandItem())) return;
-        int target = -1;
-        if (mc.hitResult instanceof EntityHitResult hit) {
-            if (!(hit.getEntity() instanceof LivingEntity)) return;
-            target = hit.getEntity().getId();
-        }
+        var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
+                player.isCreative()?5:3.5,.42,target->true);
+        if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
+        if (assisted == null && mc.hitResult instanceof EntityHitResult hit && !(hit.getEntity() instanceof LivingEntity)) return;
+        int target = assisted == null ? -1 : assisted.getEntity().getId();
         event.setSwingHand(false);
         event.setCanceled(true);
         ModNetwork.requestStrike(target);
@@ -124,8 +126,17 @@ public class ClientForgeEvents {
         return held == null ? null : held.pose();
     }
 
+    private static void playSwing(LivingEntity wielder) {
+        if (!(wielder.getMainHandItem().getItem() instanceof LightsaberItem saber)) return;
+        var level = Minecraft.getInstance().level;
+        if (level != null) level.playLocalSound(wielder.getX(),wielder.getEyeY(),wielder.getZ(),
+                saber.sounds().swing().get(),net.minecraft.sounds.SoundSource.PLAYERS,.368F,
+                .95F + wielder.getRandom().nextFloat()*.1F,false);
+    }
+
     private static void animate(AbstractClientPlayer player, boolean active) {
         Cue cue = CUES.remove(player);
+        if (active && cue != null && cue.cut() > 0) playSwing(player);
         boolean guarding = active && SaberGuard.raised(player);
         if (!active || (player.isUsingItem() && !guarding) || player.isSwimming() || player.isFallFlying()) {
             POSES.remove(player);
@@ -147,16 +158,7 @@ public class ClientForgeEvents {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getInstance();
-        var soundManager = minecraft.getSoundManager();
-        if (minecraft.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
-            if (menuMusic == null || menuMusic.isStopped() || !soundManager.isActive(menuMusic)) {
-                menuMusic = new MenuMusicSound(ModSounds.MENU_THEME.get());
-                soundManager.play(menuMusic);
-            }
-        } else if (menuMusic != null) {
-            soundManager.stop(menuMusic);
-            menuMusic = null;
-        }
+        MenuPlaylist.tick(minecraft);
         ForceClient.tick(minecraft);
         BladeMotionSound.update(minecraft);
 
@@ -214,4 +216,5 @@ public class ClientForgeEvents {
         }
     }
 }
+
 

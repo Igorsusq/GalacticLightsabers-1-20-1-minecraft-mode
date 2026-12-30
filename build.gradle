@@ -130,7 +130,10 @@ tasks.register('verifySaberAssets') {
             assert [spec, normal].every { it.width == image.width && it.height == image.height }
             assert (spec.getRGB(0,0) >>> 24) in 1..254 : "Missing labPBR emission: $id"
         }
+        def menuTrack = new File(assets, 'sounds/menu_theme.ogg')
+        assert menuTrack.isFile() && menuTrack.length() > 0 : "Missing main-menu theme audio"
         def sounds = readJson("sounds.json")
+        assert sounds.menu_theme?.sounds?.any { (it instanceof String ? it : it.name) == 'galacticlightsabers:menu_theme' } : "Missing menu_theme sound event"
         ['jedi','sith'].each { family ->
             ['hum','ignite','retract','swing','hit','turn'].each { action ->
                 def clips = sounds["${action}_${family}"].sounds
@@ -154,6 +157,8 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
             'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java',
+            'checks/MenuSequenceTest.java',
             'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
             'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
     classpath = files()
@@ -161,7 +166,7 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+['client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
@@ -193,8 +198,14 @@ processResources.doLast {
         0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
     }
     paint('effect/force_arc',32){ x,y ->
-        int d=Math.abs(2*x-31)
-        d<5 ? 0xfffaffffL : d<9 ? 0xff9adfffL : d<15 ? 0xc06372ffL : d<23 ? 0x684d31ea : 0x203821cb
+        double d=Math.abs(2*x-31)/31.0
+        double core=Math.exp(-d*d*38.0)
+        double glow=Math.pow(Math.max(0.0,1.0-d),2.6)
+        int alpha=(int)Math.min(255,255*(0.78*core+0.65*glow))
+        int red=(int)(125+130*core)
+        int green=(int)(62+193*core)
+        int blue=255
+        ((long)alpha<<24)|((long)red<<16)|((long)green<<8)|blue
     }
     paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
     paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
@@ -212,17 +223,4 @@ processResources {
     }
 }
 
-processResources.doLast {
-    def glowFile = new File(destinationDir, "assets/galacticlightsabers/textures/effect/blade_glow.png")
-    glowFile.parentFile.mkdirs()
-    def image = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
-        double dx = (x - 31.5D) / 31.5D
-        double dy = (y - 31.5D) / 31.5D
-        double distance = Math.sqrt(dx * dx + dy * dy)
-        double falloff = Math.max(0D, 1D - distance)
-        int alpha = (int)(255D * falloff * falloff * falloff)
-        image.setRGB(x, y, (alpha << 24) | 0x00FFFFFF)
-    }
-    javax.imageio.ImageIO.write(image, "png", glowFile)
-}
+
