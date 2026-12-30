@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="11";
+    private static final String PROTOCOL="12";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public static void register(){
@@ -51,10 +51,9 @@ public final class ModNetwork {
                     if(player!=null) com.igorsusq.galacticlightsabers.combat.ForcePower.input(player,p.action);
                 }).add();
         CHANNEL.messageBuilder(Arc.class,7,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeInt(p.id).writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeInt(p.ticks).writeByte(p.mode))
-                .decoder(b->new Arc(b.readInt(),b.readDouble(),b.readDouble(),b.readDouble(),b.readInt(),b.readByte()))
+                .encoder(Arc::encode).decoder(Arc::decode)
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks,p.mode);
+                    com.igorsusq.galacticlightsabers.client.ForceClient.arcs(p.id,p.targets,p.ticks,p.mode);
                 }).add();
         CHANNEL.messageBuilder(Energy.class,9,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Energy(b.readUnsignedByte()))
@@ -67,9 +66,25 @@ public final class ModNetwork {
     }
     public static void force(int action){CHANNEL.sendToServer(new Command(action));}
     private record Command(int action) {}
-    private record Arc(int id,double x,double y,double z,int ticks,int mode) {}
+    public record ArcTarget(int id,net.minecraft.world.phys.Vec3 end,boolean reflected){}
+    private record Arc(int id,java.util.List<ArcTarget> targets,int ticks,int mode){
+        static void encode(Arc p,FriendlyByteBuf b){
+            b.writeInt(p.id).writeInt(p.ticks).writeByte(p.mode).writeVarInt(p.targets.size());
+            for(var t:p.targets)b.writeInt(t.id).writeDouble(t.end.x).writeDouble(t.end.y).writeDouble(t.end.z).writeBoolean(t.reflected);
+        }
+        static Arc decode(FriendlyByteBuf b){
+            int id=b.readInt(),ticks=b.readInt(),mode=b.readByte(),count=b.readVarInt();
+            if(count<0||count>6)throw new IllegalArgumentException("Invalid Force arc count");
+            var list=new java.util.ArrayList<ArcTarget>(count);
+            for(int i=0;i<count;i++)list.add(new ArcTarget(b.readInt(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readBoolean()));
+            return new Arc(id,java.util.List.copyOf(list),ticks,mode);
+        }
+    }
     public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks,mode));
+        arcs(p,java.util.List.of(new ArcTarget(-1,v,mode==2)),ticks,mode);
+    }
+    public static void arcs(ServerPlayer p,java.util.List<ArcTarget> targets,int ticks,int mode){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),java.util.List.copyOf(targets),ticks,mode));
     }
     public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
     private record Energy(int value){}

@@ -44,7 +44,8 @@ public final class ForceClient {
     }
     private static boolean down;
     private static long ready;
-    private record Beam(Vec3 end,Vec3 previousEnd,long time,int age,boolean push,long reflectedUntil){}
+    private record Track(int id,Vec3 end,Vec3 previousEnd,long reflectedUntil){}
+    private record Beam(java.util.List<Track> tracks,long time,int age,boolean push){}
     private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
     static boolean active(Player p){return beams.containsKey(p);}
     static boolean lightning(Player p){return active(p)&&!pushing(p);}
@@ -53,7 +54,7 @@ public final class ForceClient {
         var b=beams.get(p);
         return b==null?0:Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
     }
-    public static void arc(int id,double x,double y,double z,int ticks,int mode){
+    public static void arcs(int id,java.util.List<ModNetwork.ArcTarget> targets,int ticks,int mode){
         var mc=Minecraft.getInstance();
         if(mc.level==null || !(mc.level.getEntity(id) instanceof Player p))return;
         if(ticks<0){
@@ -62,8 +63,16 @@ public final class ForceClient {
         }else {
             long now=mc.level.getGameTime();
             Beam prev=beams.get(p);
-            Vec3 end=new Vec3(x,y,z);
-            beams.put(p,new Beam(end,prev==null?end:prev.end,now,ticks,mode==1,mode==2?now+5:prev==null?0:prev.reflectedUntil));
+            var tracks=new java.util.ArrayList<Track>(targets.size());
+            for(var target:targets){
+                Track old=null;
+                if(prev!=null)for(var candidate:prev.tracks)if(candidate.id==target.id()){old=candidate;break;}
+                Vec3 end=target.end();
+                // Stable entity IDs prevent beams jumping between targets as priority changes.
+                tracks.add(new Track(target.id(),end,old==null?end:old.end,
+                        target.reflected()?now+5:old==null?0:old.reflectedUntil));
+            }
+            beams.put(p,new Beam(java.util.List.copyOf(tracks),now,ticks,mode==1));
             if(mode!=1 && (prev==null || prev.push))mc.getSoundManager().play(new ArcSound(p));
         }
     }
@@ -93,8 +102,8 @@ public final class ForceClient {
             if(b.push)return;
             if(p==Minecraft.getInstance().player && ComplementaryHeldLight.ownsForceLight())return;
             Vec3 from=ForceHandPose.world(p,1,1,charge(p),false);
-            for(int i=0;i<=(b.age<4?0:3);i++){
-                BlockPos pos=BlockPos.containing(from.lerp(b.end,i*.32));
+            for(var track:b.tracks)for(int i=0;i<=(b.age<4?0:3);i++){
+                BlockPos pos=BlockPos.containing(from.lerp(track.end,i*.32));
                 if(level.hasChunkAt(pos)&&!level.isOutsideBuildHeight(pos)&&level.getBlockState(pos).getLightBlock(level,pos)<15)
                     BladeLights.add(next,pos.asLong(),i==0?.86F:1F);
             }
@@ -118,17 +127,20 @@ public final class ForceClient {
             float power=charge(p);
             Vec3 from=(first?ForceHandPose.camera(p,pt,(int)dir,power):ForceHandPose.world(p,pt,(int)dir,power,false)).subtract(cam);
             double blend=Math.max(0,Math.min(1,(mc.level.getGameTime()-b.time+pt)/2.0));
-            Vec3 goal=b.previousEnd.lerp(b.end,blend);
-            // Keep the visual endpoint responsive to the local view while the server ray catches up.
-            Vec3 end=goal.subtract(cam);
             double flicker=(mc.level.getGameTime()+pt)*.7;
-            LightningModel.draw(event.getPoseStack(),out,core,from,end,p.getId()*31L,flicker,b.age<4);
             Vec3 other=(first?ForceHandPose.camera(p,pt,(int)-dir,power):ForceHandPose.world(p,pt,(int)-dir,power,false)).subtract(cam);
-            LightningModel.draw(event.getPoseStack(),out,core,other,end,p.getId()*71L+79,flicker,b.age<4);
-            if(b.reflectedUntil>mc.level.getGameTime()){
-                Vec3 back=p.getEyePosition(pt).subtract(cam).add(0,-.42,0);
-                if(first)back=from.lerp(other,.5).add(0,-.09,0);
-                LightningModel.draw(event.getPoseStack(),out,core,end,back,p.getId()*43L,flicker,false);
+            for(int index=0;index<b.tracks.size();index++){
+                if(b.age<4 && index>0)break;
+                Track track=b.tracks.get(index);
+                Vec3 end=track.previousEnd.lerp(track.end,blend).subtract(cam);
+                long seed=p.getId()*31L+track.id*131L;
+                // Two main streams for priority target; one stream per extra target.
+                LightningModel.draw(event.getPoseStack(),out,core,index%2==0?from:other,end,seed,flicker,b.age<4);
+                if(index==0)LightningModel.draw(event.getPoseStack(),out,core,other,end,seed+79,flicker,b.age<4);
+                if(track.reflectedUntil>mc.level.getGameTime()){
+                    Vec3 back=first?from.lerp(other,.5).add(0,-.09,0):p.getEyePosition(pt).subtract(cam).add(0,-.42,0);
+                    LightningModel.draw(event.getPoseStack(),out,core,end,back,seed+173,flicker,false);
+                }
             }
         });
         buffers.endBatch(type);

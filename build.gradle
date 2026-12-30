@@ -151,6 +151,8 @@ tasks.named('check') { dependsOn 'verifySaberAssets' }
 def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     source = files(
             'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java',
+            'checks/ForceConeTest.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
@@ -166,7 +168,7 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+['combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks

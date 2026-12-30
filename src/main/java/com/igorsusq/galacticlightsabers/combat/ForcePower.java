@@ -4,13 +4,11 @@ import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.phys.EntityHitResult;
 import com.igorsusq.galacticlightsabers.entity.PloKoon;
 import net.minecraft.sounds.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -89,11 +87,32 @@ public final class ForcePower {
         target.hurtMarked=true;
     }
 
-    private record Ray(Vec3 end,EntityHitResult hit){}
-    private static Ray ray(ServerPlayer p){
-        Vec3 end=CombatTargeting.end(p,12);
-        var hit=CombatTargeting.pick(p,12,.55,target->hostile(p,target));
-        return new Ray(hit==null?end:hit.getLocation(),hit);
+    private static final double LIGHTNING_REACH=12;
+    private static final int LIGHTNING_TARGET_LIMIT=6;
+    private record Target(LivingEntity entity,Vec3 point,double alignment,double distance){}
+    /**
+     * A 40-degree full cone centred on the actual server-side aim. Each target has
+     * independent reach and line-of-sight checks; no chained damage outside the cone.
+     */
+    private static java.util.List<Target> lightningTargets(ServerPlayer p){
+        Vec3 eye=p.getEyePosition(), look=p.getLookAngle().normalize();
+        var targets=new java.util.ArrayList<Target>();
+        for(var t:p.level().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(LIGHTNING_REACH))){
+            if(!hostile(p,t)||!t.isPickable())continue;
+            Vec3 center=t.getBoundingBox().getCenter(), delta=center.subtract(eye);
+            double distance=delta.lengthSqr(), alignment=delta.dot(look);
+            if(!ForceConeRules.contains(distance,alignment,LIGHTNING_REACH))continue;
+            if(p.level().clip(new ClipContext(eye,center,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p))
+                    .getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
+            targets.add(new Target(t,center,alignment/Math.sqrt(distance),distance));
+        }
+        // Keep the old exact/assisted target first when it also satisfies the cone.
+        var primary=CombatTargeting.pick(p,LIGHTNING_REACH,.55,t->hostile(p,t));
+        int preferred=primary==null?-1:primary.getEntity().getId();
+        targets.sort(java.util.Comparator.<Target>comparingInt(t->t.entity.getId()==preferred?0:1)
+                .thenComparing(java.util.Comparator.comparingDouble(Target::alignment).reversed())
+                .thenComparingDouble(Target::distance).thenComparingInt(t->t.entity.getId()));
+        return java.util.List.copyOf(targets.subList(0,Math.min(LIGHTNING_TARGET_LIMIT,targets.size())));
     }
 
     public static int lightningThreat(ServerPlayer caster,PloKoon target){
@@ -101,8 +120,7 @@ public final class ForcePower {
         if(start==null||side(caster)!=2||!allowed(caster)||!hostile(caster,target))return -1;
         int age=(int)(caster.level().getGameTime()-start);
         if(age<0||age>=244)return -1;
-        var hit=ray(caster).hit();
-        if(hit==null||hit.getEntity()!=target)return -1;
+        if(lightningTargets(caster).stream().noneMatch(t->t.entity==target))return -1;
         return age<=4?4-age:(10-(age-4)%10)%10;
     }
 
@@ -132,22 +150,30 @@ public final class ForcePower {
         }
         if(age%2!=0)return;
         var level=p.serverLevel();
-        var ray=ray(p);
-        Vec3 end=ray.end();
-        var hit=ray.hit();
+        var targets=lightningTargets(p);
         boolean pulse=age>=4 && age%10==4;
-        boolean reflected=false;
-        if(age>=4 && hit!=null && hit.getEntity() instanceof LivingEntity target && hostile(p,target)){
-            if(SaberGuard.raised(target) && SaberGuard.facing(target,p)){
-                end=target.getEyePosition().add(target.getLookAngle().scale(.68)).add(0,-.24,0);
-                float residual=SaberGuard.residual(target,3F);
-                if(pulse && SaberGuard.lightningImpact(target)){
-                    reflected=true;
-                    p.hurt(level.damageSources().indirectMagic(target,target),3F);
-                }else if(pulse && residual>0)target.hurt(level.damageSources().indirectMagic(p,p),residual);
-            }else if(pulse)target.hurt(level.damageSources().indirectMagic(p,p),3F);
+        boolean reflectedDamage=false;
+        var arcs=new java.util.ArrayList<ModNetwork.ArcTarget>();
+        for(var selected:targets){
+            LivingEntity target=selected.entity;
+            Vec3 end=selected.point;
+            boolean reflected=false;
+            if(age>=4 && hostile(p,target)){
+                if(SaberGuard.raised(target) && SaberGuard.facing(target,p)){
+                    end=target.getEyePosition().add(target.getLookAngle().scale(.68)).add(0,-.24,0);
+                    float residual=SaberGuard.residual(target,3F);
+                    if(pulse && SaberGuard.lightningImpact(target)){
+                        reflected=true;
+                        if(!reflectedDamage){
+                            p.hurt(level.damageSources().indirectMagic(target,target),3F);
+                            reflectedDamage=true;
+                        }
+                    }else if(pulse && residual>0)target.hurt(level.damageSources().indirectMagic(p,p),residual);
+                }else if(pulse)target.hurt(level.damageSources().indirectMagic(p,p),3F);
+            }
+            arcs.add(new ModNetwork.ArcTarget(target.getId(),end,reflected));
         }
-        ModNetwork.arc(p,end,age,reflected?2:0);
-
+        if(arcs.isEmpty())arcs.add(new ModNetwork.ArcTarget(-1,CombatTargeting.end(p,LIGHTNING_REACH),false));
+        ModNetwork.arcs(p,arcs,age,0);
     }
 }
