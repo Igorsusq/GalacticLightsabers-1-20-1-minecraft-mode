@@ -47,15 +47,18 @@ public final class SaberGuard {
         return GuardRules.inFront(a.getYRot(), b.getX()-a.getX(), b.getZ()-a.getZ());
     }
     private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
+    // Fixed-point regeneration: 8/5 stamina per tick = 1.6 stamina/tick.
+    private static final WeakHashMap<LivingEntity,Integer> RECOVERY_PROGRESS=new WeakHashMap<>();
     private static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
     public static void resetStamina(PloKoon trainer){
         ENERGY.remove(trainer);
+        RECOVERY_PROGRESS.remove(trainer);
         LAST_PARRY.remove(trainer);
         trainer.syncStamina(100);
     }
     private static void set(LivingEntity e,int value){
         if(value==energy(e))return;
-        if(value==100)ENERGY.remove(e);else ENERGY.put(e,value);
+        if(value==100){ENERGY.remove(e);RECOVERY_PROGRESS.remove(e);}else ENERGY.put(e,value);
         if(e instanceof PloKoon trainer)trainer.syncStamina(value);
         if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
     }
@@ -63,7 +66,11 @@ public final class SaberGuard {
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
         if(e.level().isClientSide || !ENERGY.containsKey(e))return;
-        set(e,GuardRules.recover(energy(e),raised(e)));
+        if(raised(e)){RECOVERY_PROGRESS.remove(e);return;}
+        int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
+        int gain=progress/5;
+        RECOVERY_PROGRESS.put(e,progress%5);
+        if(gain>0)set(e,Math.min(100,energy(e)+gain);
     }
     @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event){
         if(event.getEntity() instanceof ServerPlayer p)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(p,energy(p));
