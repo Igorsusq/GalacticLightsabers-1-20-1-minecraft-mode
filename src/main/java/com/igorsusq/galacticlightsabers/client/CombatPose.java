@@ -146,7 +146,8 @@ final class CombatPose {
         }
     }
     record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean,
-                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis) {}
+                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis,
+                 SaberRig.Point elbowMain, SaberRig.Point elbowSupport) {}
     Frame frame(float partial, float age) {
         return frame(partial,age,0,0);
     }
