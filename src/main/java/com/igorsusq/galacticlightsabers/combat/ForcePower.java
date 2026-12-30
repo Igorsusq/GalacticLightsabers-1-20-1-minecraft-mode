@@ -172,7 +172,9 @@ public final class ForcePower {
                 if(t==w.caster||w.hit.contains(t.getUUID()))continue;
                 Vec3 offset=t.getEyePosition().subtract(w.origin);
                 double d=offset.length();
-                if(d>radius||d<=radius-ForceConeRules.SPEED||!w.valid.test(t))continue;
+                // Include inward crossings even if the target skipped the shell in one tick.
+                double prior=new Vec3(t.xo,t.yo+t.getEyeHeight(),t.zo).distanceTo(w.origin);
+                if(d>radius||prior<=radius-ForceConeRules.SPEED||!w.valid.test(t))continue;
                 double power=w.radial?ForceConeRules.radialStrength(d,offset.y):GuardRules.pushStrength(d,offset.normalize().dot(w.axis));
                 if(power<=0||offset.horizontalDistanceSqr()<1e-8)continue;
                 w.hit.add(t.getUUID());
@@ -196,7 +198,7 @@ public final class ForcePower {
                 if(to.length()<=3||!m.source.hasLineOfSight(t))return true;
                 delta=to.normalize().scale(to.length()-3);
             }else delta=new Vec3(delta.x,0,delta.z);
-            double fraction=.5/(1-Math.pow(.5,m.ticks-age+1));
+            double fraction=ForceConeRules.motionFraction(m.ticks-age+1);
             Vec3 request=delta.scale(fraction),actual=safeDisplacement(t,request);
             shift(t,actual,pull);
             return actual.distanceToSqr(request)>1e-8||age==m.ticks;

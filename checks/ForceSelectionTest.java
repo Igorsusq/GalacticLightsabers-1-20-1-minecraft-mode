@@ -32,6 +32,9 @@ public class ForceSelectionTest {
         assert ForceSelection.resolve(1,ForceSelection.CHOKE)==ForceSelection.PUSH;
         assert ForceSelection.resolve(2,ForceSelection.HEAL)==ForceSelection.PUSH;
         assert ForceSelection.cooldown(ForceSelection.BARRIER)>ForceSelection.BARRIER_TICKS;
+        double apex=0;
+        for(double vy=ForceSelection.JUMP_VELOCITY;vy>0;vy=(vy-.08)*.98)apex+=vy;
+        assert Math.abs(apex-15)<.00001;
         assert ForceSelection.BARRIER_MULTIPLIER==.5F;
         System.out.println("Force selection: 12 abilities, faction exclusivity, cooldowns, packet modes and legacy migration OK");
     }

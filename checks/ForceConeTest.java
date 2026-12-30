@@ -16,6 +16,15 @@ public final class ForceConeTest {
         expect(ForceConeRules.radialStrength(5,2.51)>0,false);
         expect(ForceConeRules.radialStrength(5,-2.51)>0,false);
         expect(ForceConeRules.radialStrength(5,2.5)>0,true);
+        double left=5,previous=0;
+        for(int ticks=4;ticks>0;ticks--){
+            double step=left*ForceConeRules.motionFraction(ticks);
+            if(ticks<4)assert Math.abs(previous-2*step)<1e-8;
+            left-=step;previous=step;
+        }
+        assert Math.abs(left)<1e-8;
+        assert ForceConeRules.PUSH_REACH/ForceConeRules.SPEED==10;
+        assert ForceConeRules.RADIAL_REACH/ForceConeRules.SPEED==16;
         assert ForceConeRules.DASH_DISTANCE==5;
         assert ForceConeRules.movementSteps(5)==25;
         assert ForceConeRules.pullDistance(1.9)==0;

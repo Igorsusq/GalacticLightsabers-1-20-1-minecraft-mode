@@ -150,11 +150,23 @@ public final class ForceClient {
         Beam b=beams.get(p);
         return b==null?2:Math.max(2,b.tracks.size()+1);
     }
+    private static org.joml.Matrix4f view;
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
+        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS){
+            view=new org.joml.Matrix4f(event.getPoseStack().last().pose());
+            return;
+        }
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL||beams.isEmpty())return;
         var mc=Minecraft.getInstance();
         var cam=event.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
+        var stack=event.getPoseStack();
+        stack.pushPose();
+        try {
+        if(view!=null){
+            stack.last().pose().set(view);
+            stack.last().normal().set(view);
+        }
         for(int pass=0;pass<2;pass++){
         var type=pass==0?LightningModel.TYPE:LightningModel.CORE;
         var consumer=buffers.getBuffer(type);
@@ -190,6 +202,7 @@ public final class ForceClient {
         buffers.endBatch(type);
         }
         if(mc.level!=null)ForceLightField.draw(mc.level,event,buffers);
+        } finally {stack.popPose();}
     }
 }
 

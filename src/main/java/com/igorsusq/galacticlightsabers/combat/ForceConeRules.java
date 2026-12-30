@@ -17,6 +17,10 @@ public final class ForceConeRules {
     public static double pullDistance(double distance){
         return Double.isFinite(distance)&&distance<=PULL_REACH?Math.max(0,distance-PULL_STOP):0;
     }
+    /** Normalized geometric decay. The final tick consumes the full remainder. */
+    public static double motionFraction(int ticksLeft){
+        return .5/(1-Math.pow(.5,ticksLeft));
+    }
     public static int movementSteps(double distance){
         return Math.max(1,(int)Math.ceil(Math.max(0,distance)/.20));
     }
