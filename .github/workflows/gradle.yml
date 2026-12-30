@@ -1,0 +1,54 @@
+name: Build GalacticLightsabers
+
+on:
+  push:
+    branches: [ "main", "feature/**" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galacticlightsabers-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build mod and run checks
+        run: ./gradlew --no-daemon clean build
+
+      - name: Package source archive
+        run: |
+          mkdir -p dist
+          git archive --format=zip --output=dist/GalacticLightsabers-source.zip HEAD
+
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: GalacticLightsabers-JAR
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: GalacticLightsabers-source
+          path: dist/GalacticLightsabers-source.zip
+          if-no-files-found: error
+          retention-days: 30

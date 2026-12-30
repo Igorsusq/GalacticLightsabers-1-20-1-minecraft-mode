@@ -1,0 +1,228 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            mods { "${mod_id}" { source sourceSets.main } }
+        }
+        client { args '--mixin.config', 'galacticlightsabers.mixins.json' }
+        server { args '--nogui' }
+    }
+}
+
+repositories {
+    maven { url = 'https://maven.minecraftforge.net/' }
+    maven { url 'https://maven.kosmx.dev/' }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_animator_version}")
+}
+
+
+processResources {
+    def replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.21)',
+            forge_version: forge_version, forge_version_range: '[47,)',
+            loader_version_range: '[47,)', mod_id: mod_id, mod_name: mod_name,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+                'MixinConfigs': 'galacticlightsabers.mixins.json',
+                'Specification-Title': mod_id,
+                'Specification-Vendor': mod_authors,
+                'Specification-Version': '1',
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.jar.archiveVersion,
+                'Implementation-Vendor': mod_authors
+        ])
+    }
+}
+
+jar.finalizedBy('reobfJar')
+
+// Exclude obsolete flat copies from early snapshots of the repository.
+sourceSets.main.resources {
+    include 'META-INF/**', 'assets/**', 'data/**', 'pack.mcmeta', 'galacticlightsabers.mixins.json'
+}
+
+// Validate packaged resources, so a misplaced model or texture breaks CI immediately.
+tasks.register('verifySaberAssets') {
+    dependsOn 'processResources'
+    doLast {
+        def assets = new File(processResources.destinationDir, "assets/${mod_id}")
+        def readJson = { path -> new groovy.json.JsonSlurper().parse(new File(assets, path)) }
+        def pathOf = { id ->
+            assert id.startsWith(mod_id + ':') : "Invalid mod resource: $id"
+            id.substring(mod_id.length() + 1)
+        }
+        def skin = javax.imageio.ImageIO.read(new File(assets, 'textures/entity/plo_koon.png'))
+        assert skin.width == 64 && skin.height == 64
+        assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
+        assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
+        def textures = [] as Set
+        ['blue','green','purple','red'].each { color ->
+            def name = "${color}_lightsaber"
+            def base = readJson("models/item/${name}.json")
+            assert base.overrides.size() == 10
+            assert base.elements && !base.parent
+            def prev = 0
+            def height = 0
+            def models = [base]
+            base.overrides.each { entry ->
+                def step = entry.predicate[mod_id + ':blade']
+                assert step > prev && step <= 1
+                prev = step
+                def frame = readJson("models/${pathOf(entry.model)}.json")
+                assert frame.elements.take(base.elements.size()) == base.elements : "Hilt changed in ${entry.model}"
+                def tip = frame.elements.collect { it.to[1] }.max()
+                assert tip > height
+                height = tip
+                models << frame
+            }
+            models.each { model ->
+                assert model.textures.hilt && model.textures.particle
+                model.elements.each { part ->
+                    (0..2).each { axis ->
+                        assert part.from[axis] >= -16 && part.from[axis] < part.to[axis] && part.to[axis] <= 32
+                    }
+                    part.faces.values().each { face ->
+                        assert face.texture.startsWith('#') && model.textures[face.texture.substring(1)]
+                    }
+                }
+                textures.addAll(model.textures.values())
+            }
+        }
+        textures.each { id ->
+            def png = new File(assets, "textures/${pathOf(id)}.png")
+            assert png.isFile() && javax.imageio.ImageIO.read(png) != null : "Invalid texture: $id"
+        }
+        textures.findAll { it.contains(':item/blade_') }.each { id ->
+            def base = "textures/${pathOf(id)}"
+            def image = javax.imageio.ImageIO.read(new File(assets, base + '.png'))
+            def spec = javax.imageio.ImageIO.read(new File(assets, base + '_s.png'))
+            def normal = javax.imageio.ImageIO.read(new File(assets, base + '_n.png'))
+            assert [spec, normal].every { it.width == image.width && it.height == image.height }
+            assert (spec.getRGB(0,0) >>> 24) in 1..254 : "Missing labPBR emission: $id"
+        }
+        def sounds = readJson("sounds.json")
+        ['jedi','sith'].each { family ->
+            ['hum','ignite','retract','swing','hit','turn'].each { action ->
+                def clips = sounds["${action}_${family}"].sounds
+                assert clips
+                clips.each { id -> assert new File(assets, "sounds/${pathOf(id)}.ogg").length() > 0 }
+            }
+        }
+        logger.lifecycle("Verified all four hilts, 40 blade frames, ${textures.size()} textures and both sound sets.")
+    }
+}
+tasks.named('check') { dependsOn 'verifySaberAssets' }
+
+
+// Pure Java checks are independent of Minecraft's runtime and use Java 17.
+def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
+    source = files(
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
+            'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
+            'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
+    options.encoding = 'UTF-8'
+}
+['client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+ 'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
+    def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
+        dependsOn combatChecks
+        classpath = files(combatChecks.flatMap { it.destinationDirectory })
+        mainClass.set("com.igorsusq.galacticlightsabers.${testName}")
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+        enableAssertions = true
+    }
+    tasks.named('check') { dependsOn run }
+}
+
+// Generate original pixel textures during resource processing, including labPBR companions.
+processResources.doLast {
+    def root = new File(destinationDir, "assets/galacticlightsabers/textures")
+    def paint = { String name, int size, Closure pixel ->
+        def output = new File(root, name+'.png')
+        output.parentFile.mkdirs()
+        def image = new java.awt.image.BufferedImage(size,size,2)
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            image.setRGB(x,y,((Number)pixel(x,y)).intValue())
+        javax.imageio.ImageIO.write(image,'png',output)
+    }
+    def palette=[0x141823,0x353942,0x7d8691,0xc0c7ca,0x861421,0xff3240,0x080c13,0x50443e]
+    paint('item/eclipse_hilt',64){ x,y ->
+        int band=y.intdiv(8)
+        int shade=(x%8==0?14:x%8==7?-7:0)+(y%8==0?5:0)
+        int color=palette[band]
+        def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade)) }
+        0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
+    }
+    paint('effect/force_arc',32){ x,y ->
+        int d=Math.abs(2*x-31)
+        d<5 ? 0xfffaffffL : d<9 ? 0xff9adfffL : d<15 ? 0xc06372ffL : d<23 ? 0x684d31ea : 0x203821cb
+    }
+    paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
+}
+
+processResources {
+    inputs.file('force-arc.b64')
+    doLast {
+        def assets = new File(destinationDir,'assets/galacticlightsabers')
+        new File(assets,'sounds/force_arc.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-arc.b64').text)
+        def fileJson = new File(assets,'sounds.json')
+        def entries = new groovy.json.JsonSlurper().parse(fileJson)
+        entries['force_arc']=[sounds:['galacticlightsabers:force_arc']]
+        fileJson.text = groovy.json.JsonOutput.toJson(entries)
+    }
+}
+
+processResources.doLast {
+    def glowFile = new File(destinationDir, "assets/galacticlightsabers/textures/effect/blade_glow.png")
+    glowFile.parentFile.mkdirs()
+    def image = new java.awt.image.BufferedImage(64, 64, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
+        double dx = (x - 31.5D) / 31.5D
+        double dy = (y - 31.5D) / 31.5D
+        double distance = Math.sqrt(dx * dx + dy * dy)
+        double falloff = Math.max(0D, 1D - distance)
+        int alpha = (int)(255D * falloff * falloff * falloff)
+        image.setRGB(x, y, (alpha << 24) | 0x00FFFFFF)
+    }
+    javax.imageio.ImageIO.write(image, "png", glowFile)
+}

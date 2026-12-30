@@ -1,0 +1,19 @@
+package com.igorsusq.galacticlightsabers.registry;
+
+import com.igorsusq.galacticlightsabers.GalacticLightsabers;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public final class ModItems {
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, GalacticLightsabers.MOD_ID);
+
+    public static final RegistryObject<Item> BLUE_LIGHTSABER = ITEMS.register("blue_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.BLUE, new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> GREEN_LIGHTSABER = ITEMS.register("green_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.GREEN, new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> RED_LIGHTSABER = ITEMS.register("red_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.RED, new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> PURPLE_LIGHTSABER = ITEMS.register("purple_lightsaber", () -> new LightsaberItem(LightsaberItem.Color.PURPLE, new Item.Properties().stacksTo(1)));
+
+    private ModItems() {}
+}
