@@ -148,7 +148,12 @@ public class ClientForgeEvents {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft minecraft = Minecraft.getInstance();
         var soundManager = minecraft.getSoundManager();
-        if (minecraft.screen instanceof net.minecraft.client.gui.screens.TitleScreen) {
+        // Keep the soundtrack alive across every front-end screen (Options,
+        // Multiplayer, language/resource-pack menus, etc.). Stop only after a
+        // world has actually loaded; checking TitleScreen alone cuts the music
+        // whenever the user opens a submenu.
+        boolean inFrontEnd = minecraft.player == null && minecraft.level == null;
+        if (inFrontEnd) {
             if (menuMusic == null || menuMusic.isStopped() || !soundManager.isActive(menuMusic)) {
                 menuMusic = new MenuMusicSound(ModSounds.MENU_THEME.get());
                 soundManager.play(menuMusic);
