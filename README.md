@@ -1,4 +1,4 @@
-# Galactic Lightsabers 0.2.8-preview
+# Galactic Lightsabers 0.2.9-preview
 
 Тестовая версия для Minecraft Java 1.20.1, Forge 47.2.0, Java 17.
 Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит a39c3d1.
@@ -6,7 +6,7 @@
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй galacticlightsabers-0.2.8-preview.jar в mods.
+2. Скопируй galacticlightsabers-0.2.9-preview.jar в mods.
 3. Для стойки, блока и двенадцати ударов от третьего лица добавь туда же [playerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar). Без библиотеки от третьего лица используются стандартные движения игрока. Анимации от первого лица работают через Forge независимо от библиотеки.
 4. Запусти игру через профиль Forge. В сетевой игре установи одинаковую версию Galactic Lightsabers на клиент и сервер.
 
@@ -137,3 +137,7 @@ K открывает выбор стороны. ЛКМ по половине к�
 - Server-confirmed melee hits, blocks and clashes have separate warm spark bursts. A blade clash uses a short white/gold flash and, where recent rendered blade geometry agrees with the server, places it at the nearest point of the two blades.
 - The tip can graze solid block collision shapes, including floors, and produce small outward sparks. This is purely visual, with a cooldown and no block or damage changes. First- and third-person held blades use the actual render pose.
 - Network protocol 14 requires matching 0.2.8-preview client and server versions. Geometry/timing tests are included in both Gradle and CI. Visually check all colors, fast swings, PvP/Plo Koon, first/third person and block contact in-game; shader packs may affect emissive effects.
+
+## 0.2.9-preview — Force lightning presentation
+
+Faster procedural multi-scale arcs, travelling thickness pulses, intermittent branching, shared exposure budget for all visual streams, restrained block light sampled along both hands' beams, and a blue surface wash on exposed solid block faces. Mono loop and ignition crack synthesized from the reference clip's noise-band statistics, without its dialogue or music. Vanilla light is scalar; the blue wash is a visual approximation rather than a replacement RGB lighting engine. ForcePower, damage, target selection, splash, cooldown and the network protocol are unchanged. Verify with and without shaders in-game.

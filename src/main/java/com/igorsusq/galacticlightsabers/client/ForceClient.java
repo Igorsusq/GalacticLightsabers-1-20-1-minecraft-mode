@@ -73,7 +73,12 @@ public final class ForceClient {
                         target.reflected()?now+5:old==null?0:old.reflectedUntil));
             }
             beams.put(p,new Beam(java.util.List.copyOf(tracks),now,ticks,mode==1));
-            if(mode!=1 && (prev==null || prev.push))mc.getSoundManager().play(new ArcSound(p));
+            if(mode!=1 && (prev==null || prev.push)){
+                mc.getSoundManager().play(new ArcSound(p));
+                mc.level.playLocalSound(p.getX(),p.getEyeY(),p.getZ(),
+                        net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(
+                                GalacticLightsabers.MOD_ID,"force_arc")),net.minecraft.sounds.SoundSource.PLAYERS,.55F,1F,false);
+            }
         }
     }
     static void tick(Minecraft mc){
@@ -98,16 +103,34 @@ public final class ForceClient {
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
+        ForceLightField.begin(level);
         beams.forEach((p,b)->{
-            if(b.push)return;
-            if(p==Minecraft.getInstance().player && ComplementaryHeldLight.ownsForceLight())return;
-            Vec3 from=ForceHandPose.world(p,1,1,charge(p),false);
-            for(var track:b.tracks)for(int i=0;i<=(b.age<4?0:3);i++){
-                BlockPos pos=BlockPos.containing(from.lerp(track.end,i*.32));
-                if(level.hasChunkAt(pos)&&!level.isOutsideBuildHeight(pos)&&level.getBlockState(pos).getLightBlock(level,pos)<15)
-                    BladeLights.add(next,pos.asLong(),i==0?.86F:1F);
+            if(b.push||p.level()!=level)return;
+            var mc=Minecraft.getInstance();
+            if(mc.player==null||p.distanceToSqr(mc.player)>4096)return;
+            int dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
+            float power=charge(p);
+            boolean first=p==mc.player&&mc.options.getCameraType().isFirstPerson();
+            Vec3 from=first?ForceHandPose.camera(p,1,dir,power):ForceHandPose.world(p,1,dir,power,false);
+            Vec3 other=first?ForceHandPose.camera(p,1,-dir,power):ForceHandPose.world(p,1,-dir,power,false);
+            int count=b.age<4?2:Math.max(2,b.tracks.size()+1);
+            int strength=LightningStyle.light(count,power);
+            for(int index=0;index<b.tracks.size();index++){
+                if(b.age<4&&index>0)break;
+                Track track=b.tracks.get(index);
+                Vec3 origin=index%2==0?from:other;
+                Vec3 end=b.age<4?origin.add(track.end.subtract(origin).normalize().scale(.31)):track.end;
+                ForceLightField.segment(level,next,origin,end,strength);
+                if(index==0){
+                    Vec3 second=b.age<4?other.add(track.end.subtract(other).normalize().scale(.31)):end;
+                    ForceLightField.segment(level,next,other,second,strength);
+                }
             }
         });
+    }
+    static int streamCount(Player p){
+        Beam b=beams.get(p);
+        return b==null?2:Math.max(2,b.tracks.size()+1);
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||beams.isEmpty())return;
@@ -127,7 +150,10 @@ public final class ForceClient {
             float power=charge(p);
             Vec3 from=(first?ForceHandPose.camera(p,pt,(int)dir,power):ForceHandPose.world(p,pt,(int)dir,power,false)).subtract(cam);
             double blend=Math.max(0,Math.min(1,(mc.level.getGameTime()-b.time+pt)/2.0));
-            double flicker=(mc.level.getGameTime()+pt)*.7;
+            double flicker=(mc.level.getGameTime()+pt)*1.35;
+            int streams=b.age<4?2:Math.max(2,b.tracks.size()+1);
+            for(var track:b.tracks)if(track.reflectedUntil>mc.level.getGameTime())streams++;
+            double exposure=LightningStyle.budget(streams);
             Vec3 other=(first?ForceHandPose.camera(p,pt,(int)-dir,power):ForceHandPose.world(p,pt,(int)-dir,power,false)).subtract(cam);
             for(int index=0;index<b.tracks.size();index++){
                 if(b.age<4 && index>0)break;
@@ -135,15 +161,16 @@ public final class ForceClient {
                 Vec3 end=track.previousEnd.lerp(track.end,blend).subtract(cam);
                 long seed=p.getId()*31L+track.id*131L;
                 // Two main streams for priority target; one stream per extra target.
-                LightningModel.draw(event.getPoseStack(),out,core,index%2==0?from:other,end,seed,flicker,b.age<4);
-                if(index==0)LightningModel.draw(event.getPoseStack(),out,core,other,end,seed+79,flicker,b.age<4);
+                LightningModel.draw(event.getPoseStack(),out,core,index%2==0?from:other,end,seed,flicker,b.age<4,exposure);
+                if(index==0)LightningModel.draw(event.getPoseStack(),out,core,other,end,seed+79,flicker,b.age<4,exposure);
                 if(track.reflectedUntil>mc.level.getGameTime()){
                     Vec3 back=first?from.lerp(other,.5).add(0,-.09,0):p.getEyePosition(pt).subtract(cam).add(0,-.42,0);
-                    LightningModel.draw(event.getPoseStack(),out,core,end,back,seed+173,flicker,false);
+                    LightningModel.draw(event.getPoseStack(),out,core,end,back,seed+173,flicker,false,exposure*.8);
                 }
             }
         });
         buffers.endBatch(type);
         }
+        if(mc.level!=null)ForceLightField.draw(mc.level,event,buffers);
     }
 }

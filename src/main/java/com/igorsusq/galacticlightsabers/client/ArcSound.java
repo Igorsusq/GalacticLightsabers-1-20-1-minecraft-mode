@@ -15,8 +15,12 @@ final class ArcSound extends AbstractTickableSoundInstance {
     }
     public void tick(){
         if(caster.isRemoved()){stop();return;}
-        if(!ForceClient.lightning(caster)){volume-=.17F;if(volume<=.02F){stop();return;}}
-        else volume=Math.min(.76F,volume+.22F);
+        if(!ForceClient.lightning(caster)){volume-=.10F;if(volume<=.02F){stop();return;}}
+        else {
+            float goal=(float)(.43+.09*(1-LightningStyle.budget(ForceClient.streamCount(caster))));
+            volume+=(goal-volume)*.34F;
+            pitch=(float)(.97+.045*LightningStyle.noise(caster.getId(),4,caster.tickCount*.65));
+        }
         x=caster.getX();y=caster.getEyeY();z=caster.getZ();
     }
 }

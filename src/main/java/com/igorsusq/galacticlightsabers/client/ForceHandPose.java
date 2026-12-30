@@ -8,10 +8,10 @@ import net.minecraft.world.phys.Vec3;
 final class ForceHandPose {
     private ForceHandPose() {}
     static float[] anglesForHeading(int side,float power,boolean push,float age,float pitch,float headYaw){
-        float pulse=push?0:(float)Math.sin(age*1.8-side);
-        return new float[]{(float)Math.toRadians(-92+pitch+2*pulse+(push?45*(1-power):0)),
+        float pulse=push?0:(float)(.68*Math.sin(age*2.7-side)+.32*Math.sin(age*4.6+side));
+        return new float[]{(float)Math.toRadians(-92+pitch+3.3*pulse+(push?45*(1-power):0)),
                 (float)Math.toRadians(headYaw)-side*(push?.32F-.24F*power:.08F),
-                side*(.12F-.06F*pulse)};
+                side*(.12F-.085F*pulse)};
     }
     static Vec3 world(Player p,float partial,int side,float power,boolean push){
         float body=Mth.rotLerp(partial,p.yBodyRotO,p.yBodyRot);

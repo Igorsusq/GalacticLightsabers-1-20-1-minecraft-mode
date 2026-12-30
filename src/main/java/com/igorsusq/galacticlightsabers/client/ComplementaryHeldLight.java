@@ -87,7 +87,7 @@ public final class ComplementaryHeldLight {
     }
 
     public static Integer brightness(InteractionHand hand) {
-        if(forceHand(hand)){lightSeen=true;return Math.round(14*ForceClient.charge(Minecraft.getInstance().player));}
+        if(forceHand(hand)){lightSeen=true;return Math.round(6*ForceClient.charge(Minecraft.getInstance().player));}
         ItemStack stack = stack(hand);
         if (!(stack.getItem() instanceof LightsaberItem)) return null;
         if (!lightSeen) LOG.info("[GL light] Oculus held-light brightness hook active");
