@@ -1,0 +1,123 @@
+package com.igorsusq.galacticlightsabers.entity;
+
+import com.igorsusq.galacticlightsabers.combat.*;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.level.ServerLevel;
+
+/** Shared server-side duel state machine; training is separate from real faction combat. */
+final class FactionDuel {
+    private LivingEntity enemy;
+    private int age, nextAction, hitAt=-1, finishAt=-1, guardUntil, forceAt, nextForce, cut, count=1;
+    private boolean pulling, engaged, riposte;
+    LivingEntity enemy(PathfinderMob self){
+        if(enemy!=null&&(!FactionCombatant.enemy(self,enemy)||self.distanceToSqr(enemy)>32*32))enemy=null;
+        if(enemy==null||self.tickCount%10==0){
+            var candidates=self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(26),
+                    t->FactionCombatant.enemy(self,t)&&self.distanceToSqr(t)<=26*26&&self.hasLineOfSight(t));
+            count=candidates.size();
+            if(enemy==null)enemy=candidates.stream().min(java.util.Comparator.comparingDouble(t->self.distanceToSqr(t))).orElse(null);
+        }
+        return enemy;
+    }
+    boolean engaged(){return engaged;}
+    void parry(){riposte=true;guardUntil=0;nextAction=age+1;}
+    void stagger(){hitAt=-1;finishAt=-1;forceAt=0;guardUntil=0;nextAction=age+12;}
+    void idle(PathfinderMob self,FactionCombatant npc){
+        if(engaged||LightsaberItem.isActive(self.getMainHandItem())||SaberThrow.active(self)){
+            SaberThrow.cancel(self);
+            retract(self);
+            self.stopUsingItem();self.getNavigation().stop();self.setAggressive(false);self.setTarget(null);
+            npc.signalCut(0);npc.setPushing(false);
+        }
+        engaged=false;enemy=null;age=0;nextAction=0;hitAt=-1;finishAt=-1;guardUntil=0;forceAt=0;nextForce=35;riposte=false;
+    }
+    private void retract(PathfinderMob self){
+        var stack=self.getMainHandItem();
+        if(stack.getItem() instanceof LightsaberItem item&&LightsaberItem.isActive(stack)){
+            long now=self.level().getGameTime();
+            LightsaberItem.setActive(stack,false,now);LightsaberItem.setRearActive(stack,false,now);
+            self.level().playSound(null,self.blockPosition(),item.sounds().retract().get(),SoundSource.PLAYERS,.8F,1F);
+        }
+    }
+    void tick(PathfinderMob self,FactionCombatant npc,LivingEntity target){
+        if(!FactionCombatant.enemy(self,target)){idle(self,npc);return;}
+        boolean maul=npc.faction()==ForceSelection.SITH;
+        if(!engaged){engaged=true;nextAction=4;nextForce=30;self.setAggressive(true);}
+        ++age;
+        self.setTarget(target);
+        self.getLookControl().setLookAt(target,40,40);self.lookAt(target,40,40);self.setYBodyRot(self.getYRot());
+        var stack=self.getMainHandItem();
+        if(!(stack.getItem() instanceof LightsaberItem item))return;
+        if(SaberThrow.active(self)){self.getNavigation().stop();return;}
+        long now=self.level().getGameTime();
+        if(!LightsaberItem.frontActive(stack)){
+            LightsaberItem.setActive(stack,true,now);
+            self.level().playSound(null,self.blockPosition(),item.sounds().ignite().get(),SoundSource.PLAYERS,.8F,1F);
+        }
+        boolean rear=maul&&count>1;
+        if(LightsaberItem.rearActive(stack)!=rear&&hitAt<0&&finishAt<0){
+            LightsaberItem.setRearActive(stack,rear,now);
+            self.level().playSound(null,self.blockPosition(),(rear?item.sounds().ignite():item.sounds().retract()).get(),SoundSource.PLAYERS,.7F,1F);
+        }
+        if(LightsaberItem.getBladeProgress(stack,now,0)<1)return;
+        double distance=self.distanceTo(target);
+        boolean visible=self.hasLineOfSight(target);
+        if(forceAt>0){
+            self.getNavigation().stop();
+            if(age>=forceAt){
+                if(visible&&distance<=9){
+                    Vec3 delta=target.position().subtract(self.position()).normalize();
+                    if(pulling){target.setDeltaMovement(delta.scale(-.65).add(0,.35,0));target.hurtMarked=true;}
+                    else ForcePower.npcPush(self,target);
+                }
+                forceAt=0;npc.setPushing(false);nextAction=age+10;
+            }
+            return;
+        }
+        if(hitAt>=0&&age>=hitAt){
+            hitAt=-1;
+            if(visible&&distance<=(npc.combatForm()==CombatForm.TERAS_KASI?2.45:3.25)&&SaberGuard.facing(self,target)){
+                float damage=npc.combatForm()==CombatForm.DJEM_SO?7:npc.combatForm()==CombatForm.TERAS_KASI?4:6;
+                if(target.hurt(self.damageSources().mobAttack(self),damage)){
+                    if(npc.combatForm()==CombatForm.TERAS_KASI)target.knockback(.7,self.getX()-target.getX(),self.getZ()-target.getZ());
+                    else self.level().playSound(null,target.blockPosition(),item.sounds().hit().get(),SoundSource.PLAYERS,.7F,1F);
+                }
+                if(rear&&npc.combatForm()==CombatForm.STAFF)
+                    for(var other:self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(2.6),
+                        t->t!=target&&FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=2.8&&self.hasLineOfSight(t)))
+                        other.hurt(self.damageSources().mobAttack(self),3.5F);
+            }
+        }
+        if(finishAt>=0){self.getNavigation().stop();if(age<finishAt)return;finishAt=-1;npc.signalCut(0);}
+        if(guardUntil>age){self.getNavigation().stop();return;}
+        if(self.isUsingItem())self.stopUsingItem();
+        if(age<nextAction)return;
+        if(distance>9||!visible){self.getNavigation().moveTo(target,1.15);return;}
+        if(age>=nextForce&&distance>=1.8){
+            self.getNavigation().stop();nextForce=age+85+self.getRandom().nextInt(55);
+            if(distance>=5&&self.getRandom().nextFloat()<.40F&&SaberThrow.launch(self)){
+                npc.signalCut(0);nextAction=age+14;return;
+            }
+            pulling=maul?self.getRandom().nextFloat()<.65F:self.getRandom().nextFloat()<.35F;
+            npc.setPushing(true);npc.signalCut(0);forceAt=age+7;return;
+        }
+        if(distance>2.9){self.getNavigation().moveTo(target,maul?1.2:1.04);return;}
+        self.getNavigation().stop();
+        if(!riposte&&npc.stamina()>15&&self.getRandom().nextFloat()<(maul?.27F:.49F)){
+            npc.setCombatForm(maul?(rear?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
+            self.startUsingItem(InteractionHand.MAIN_HAND);guardUntil=age+npc.combatForm().guardTicks();nextAction=guardUntil;
+            return;
+        }
+        CombatForm form=maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
+                rear?CombatForm.STAFF:CombatForm.JUYO):(self.getRandom().nextFloat()<.32F?CombatForm.SHIEN:CombatForm.DJEM_SO);
+        npc.setCombatForm(form);
+        cut=riposte?CombatForm.riposte(cut):form==CombatForm.TERAS_KASI?3*(1+self.getRandom().nextInt(4)):1+self.getRandom().nextInt(CombatForm.CUTS);riposte=false;
+        npc.signalCut(cut);self.swing(InteractionHand.MAIN_HAND);
+        hitAt=age+form.impact(cut);finishAt=age+form.duration(cut);nextAction=age+form.interval();
+    }
+}

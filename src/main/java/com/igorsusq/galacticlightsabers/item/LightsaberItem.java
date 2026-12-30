@@ -21,6 +21,7 @@ public class LightsaberItem extends SwordItem {
     public static final String ACTIVE_TAG = "LightsaberActive";
     public static final String TOGGLED_TAG = "LightsaberToggled";
     private static final String START_TAG = "LightsaberStart";
+    private static final String REAR_ACTIVE="GLRearActive",REAR_START="GLRearStart",REAR_TOGGLED="GLRearToggle";
     private static final SwingSoundLimiter<LivingEntity> SWING_SOUNDS = new SwingSoundLimiter<>();
     private static final float ANIMATION_TICKS = 8.0F;
 
@@ -85,16 +86,34 @@ public class LightsaberItem extends SwordItem {
 
     @Override public void inventoryTick(ItemStack stack,Level level,net.minecraft.world.entity.Entity entity,int slot,boolean selected){
         super.inventoryTick(stack,level,entity,slot,selected);
-        if(!level.isClientSide&&inFlight(stack)&&(!(entity instanceof net.minecraft.server.level.ServerPlayer player)
+        if(!level.isClientSide&&inFlight(stack)&&(!(entity instanceof LivingEntity player)
             ||!com.igorsusq.galacticlightsabers.combat.SaberThrow.owns(player,stack)))stack.removeTagKey(THROWN_TAG);
     }
     public Color getColor() { return color; }
 
     public ModSounds.Set sounds() { return color == Color.RED ? ModSounds.SITH : ModSounds.JEDI; }
 
-    public static boolean isActive(ItemStack stack) {
-        CompoundTag tag = stack.getTag();
-        return tag != null && tag.getBoolean(ACTIVE_TAG);
+    public static boolean frontActive(ItemStack stack) {
+        CompoundTag tag=stack.getTag();return tag!=null&&tag.getBoolean(ACTIVE_TAG);
+    }
+    public static boolean rearActive(ItemStack stack){
+        return staff(stack)&&stack.hasTag()&&stack.getTag().getBoolean(REAR_ACTIVE);
+    }
+    public static boolean isActive(ItemStack stack) {return frontActive(stack)||rearActive(stack);}
+    public static void setRearActive(ItemStack stack,boolean active,long gameTime){
+        if(!staff(stack))return;
+        float start=getRearProgress(stack,gameTime,0);
+        stack.getOrCreateTag().putFloat(REAR_START,start);
+        stack.getOrCreateTag().putBoolean(REAR_ACTIVE,active);
+        stack.getOrCreateTag().putLong(REAR_TOGGLED,gameTime);
+    }
+    public static float getRearProgress(ItemStack stack,long gameTime,float partial){
+        if(!staff(stack)||!stack.hasTag())return 0;
+        var tag=stack.getTag();boolean active=rearActive(stack);
+        if(!tag.contains(REAR_TOGGLED))return active?1:0;
+        float start=tag.getFloat(REAR_START);
+        float passed=Math.max(0,gameTime-tag.getLong(REAR_TOGGLED)+partial)/ANIMATION_TICKS;
+        return net.minecraft.util.Mth.clamp(start+(active?passed:-passed),0,1);
     }
 
     public static void setActive(ItemStack stack, boolean active, long gameTime) {
@@ -107,8 +126,8 @@ public class LightsaberItem extends SwordItem {
     /** 0 = only the hilt, 1 = blade fully extended. */
     public static float getBladeProgress(ItemStack stack, long gameTime, float partialTick) {
         CompoundTag tag = stack.getTag();
-        if (tag == null || !tag.contains(TOGGLED_TAG)) return isActive(stack) ? 1.0F : 0.0F;
-        boolean active = isActive(stack);
+        if (tag == null || !tag.contains(TOGGLED_TAG)) return frontActive(stack) ? 1.0F : 0.0F;
+        boolean active = frontActive(stack);
         float start = tag.contains(START_TAG) ? tag.getFloat(START_TAG) : (active ? 0 : 1);
         float passed = Math.max(0, gameTime - tag.getLong(TOGGLED_TAG) + partialTick) / ANIMATION_TICKS;
         return net.minecraft.util.Mth.clamp(start + (active ? passed : -passed), 0.0F, 1.0F);
@@ -126,7 +145,7 @@ public class LightsaberItem extends SwordItem {
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         if (!entity.level().isClientSide && !(entity instanceof Player)
-                && !(entity instanceof com.igorsusq.galacticlightsabers.entity.PloKoon)
+                && !(entity instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant)
                 && isActive(stack) && !entity.swinging
                 && SWING_SOUNDS.allow(entity, entity.level().getGameTime())) {
             play(entity, sounds().swing().get(), 0.368F);

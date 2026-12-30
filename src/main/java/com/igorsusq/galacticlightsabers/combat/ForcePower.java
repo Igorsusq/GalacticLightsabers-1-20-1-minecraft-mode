@@ -129,6 +129,12 @@ public final class ForcePower {
         ModNetwork.pushWave(p,origin.add(0,-.25,0),look);
     }
 
+    public static void npcPush(LivingEntity caster,LivingEntity target){
+        if(!(caster.level() instanceof ServerLevel l)||!caster.hasLineOfSight(target)||!com.igorsusq.galacticlightsabers.entity.FactionCombatant.enemy(caster,target))return;
+        pushEffect(caster,l);
+        Vec3 away=target.position().subtract(caster.position());target.knockback(1.15,-away.x,-away.z);target.hurtMarked=true;
+    }
+
     /** Training push affects only the current student. No direct damage. */
     public static void trainerPush(PloKoon p,ServerPlayer target){
         if(!p.trainingWith(target)||!target.isAlive()||target.isSpectator()||target.isCreative()

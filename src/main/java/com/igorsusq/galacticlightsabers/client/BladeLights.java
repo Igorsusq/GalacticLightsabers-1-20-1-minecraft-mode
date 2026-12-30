@@ -38,7 +38,8 @@ public final class BladeLights {
                 var stack = player.getItemInHand(hand);
                 if (!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack)) continue;
                 float length = LightsaberItem.getBladeProgress(stack, level.getGameTime(), 0);
-                if (length <= 0) continue;
+                float rearLength=LightsaberItem.getRearProgress(stack,level.getGameTime(),0);
+                if (length<=0&&rearLength<=0) continue;
                 var origin = player.getEyePosition();
                 var look = player.getLookAngle().normalize();
                 int sign = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
@@ -46,12 +47,13 @@ public final class BladeLights {
                 var side = new Vec3(-look.z, 0, look.x).normalize().scale(sign * 0.22);
                 var hilt = origin.add(look.scale(0.42)).add(side).add(0, -0.28, 0);
                 var blade = look.scale(2.05 * length);
-                boolean trainer=player instanceof com.igorsusq.galacticlightsabers.entity.PloKoon&&hand==InteractionHand.MAIN_HAND;
+                boolean trainer=player instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant&&hand==InteractionHand.MAIN_HAND;
                 if(trainer){
                     var actual=BladeEffects.renderedBlade(player);
                     if(actual!=null&&length>=.98F){
                         hilt=actual.root();blade=actual.tip().subtract(hilt);
-                    }else if(player instanceof com.igorsusq.galacticlightsabers.entity.PloKoon npc){
+                    }else {
+                        var npc=player;
                         var state=ClientForgeEvents.trainerPose(npc);
                         if(state!=null){
                             var frame=state.frame(1,npc.tickCount,
@@ -84,11 +86,11 @@ public final class BladeLights {
                         pos = BlockPos.containing(origin);
                     if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) continue;
                     add(next, pos.asLong(), length);
-                    if(saber.isStaff()){
-                        Vec3 rear=origin.add(side).add(0,-.28,0).subtract(look.scale(.30+sample*.17*length));
+                    if(rearLength>0){
+                        Vec3 rear=origin.add(side).add(0,-.28,0).subtract(look.scale(.30+sample*.17*rearLength));
                         BlockPos rearPos=BlockPos.containing(rear);
                         if(level.hasChunkAt(rearPos)&&level.getBlockState(rearPos).getLightBlock(level,rearPos)<15)
-                            add(next,rearPos.asLong(),length);
+                            add(next,rearPos.asLong(),rearLength);
                     }
                 }
             }

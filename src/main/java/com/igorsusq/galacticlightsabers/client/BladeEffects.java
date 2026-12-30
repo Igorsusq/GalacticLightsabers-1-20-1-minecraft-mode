@@ -100,7 +100,7 @@ public final class BladeEffects {
         var mc=Minecraft.getInstance();
         if(mc.level==null)return;
         double now=clock(mc);
-        float length=LightsaberItem.getBladeProgress(stack,mc.level.getGameTime(),mc.getFrameTime());
+        float length=rear?LightsaberItem.getRearProgress(stack,mc.level.getGameTime(),mc.getFrameTime()):LightsaberItem.getBladeProgress(stack,mc.level.getGameTime(),mc.getFrameTime());
         boolean first=view.firstPerson();
         if(first&&owner==null)owner=mc.player;
         boolean main=!rear&&owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
@@ -144,7 +144,7 @@ public final class BladeEffects {
                 &&worldRoot.distanceToSqr(owner.position())<12.25;
         boolean dropped=view==ItemDisplayContext.GROUND&&worldRoot!=null&&mc.player!=null&&worldRoot.distanceToSqr(camera)<64*64;
         if(LightsaberItem.isActive(stack)&&(physical||dropped)){
-            BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now);
+            BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now,physical);
         }else track.heat.reset();
         if(length<.98f||view==ItemDisplayContext.GROUND&&!flying){samples.clear();return;}
         while(!samples.isEmpty()&&now-samples.getLast().time>TRAIL_LIFE)samples.removeLast();

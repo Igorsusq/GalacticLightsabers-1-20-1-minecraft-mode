@@ -84,18 +84,22 @@ tasks.register('verifySaberAssets') {
         }
         def skin = javax.imageio.ImageIO.read(new File(assets, 'textures/entity/plo_koon.png'))
         assert skin.width == 64 && skin.height == 64
+        def maulSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_maul.png'))
+        assert maulSkin.width==64 && maulSkin.height==64
+        assert readJson('models/item/darth_maul_spawn_egg.json').parent=='minecraft:item/template_spawn_egg'
         assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
         assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
         def textures = [] as Set
         ['blue','green','purple','red','red_double'].each { color ->
             def name = "${color}_lightsaber"
             def base = readJson("models/item/${name}.json")
-            assert base.overrides.size() == 10
+            assert base.overrides.size() == (color=='red_double'?120:10)
             assert base.elements && !base.parent
             def prev = 0
             def height = 0
             def models = [base]
-            base.overrides.each { entry ->
+            def checkFrames=color=='red_double'?(1..10).collect { [predicate:[(mod_id+':blade'):it/10.0-.01], model:mod_id+":item/red_double_lightsaber_${it}"] }:base.overrides
+            checkFrames.each { entry ->
                 def step = entry.predicate[mod_id + ':blade']
                 assert step > prev && step <= 1
                 prev = step
@@ -170,13 +174,14 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java',
             'checks/SaberThrowTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/FactionRules.java', 'checks/FactionTest.java',
             'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
     classpath = files()
     destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest','combat.SaberThrowTest',
+['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest','combat.SaberThrowTest','combat.FactionTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
@@ -248,3 +253,30 @@ processResources {
 
 
 
+
+// Generate every independent front/rear blade combination for the staff.
+processResources.doLast {
+    def directory = new File(destinationDir,'assets/galacticlightsabers/models/item')
+    def reader = new groovy.json.JsonSlurper()
+    def baseFile = new File(directory,'red_double_lightsaber.json')
+    def base = reader.parse(baseFile)
+    def hilt = base.elements
+    def frames = (1..10).collect { reader.parse(new File(directory,"red_double_lightsaber_${it}.json")) }
+    def overrides = []
+    (0..10).each { front ->
+        (0..10).each { rear ->
+            if(front != 0 || rear != 0) {
+                def model = [gui_light:base.gui_light, textures:frames.last().textures,
+                    elements:hilt + (front>0 ? frames[front-1].elements.drop(hilt.size()).take(2) : [])
+                        + (rear>0 ? frames[rear-1].elements.drop(hilt.size()+2) : []),
+                    display:base.display]
+                def name="red_double_lightsaber_f${front}_r${rear}"
+                new File(directory,name+'.json').text=groovy.json.JsonOutput.toJson(model)
+                overrides << [predicate:['galacticlightsabers:blade':Math.max(0,front/10.0-.01),
+                    'galacticlightsabers:rear_blade':Math.max(0,rear/10.0-.01)],model:"galacticlightsabers:item/$name"]
+            }
+        }
+    }
+    base.overrides=overrides
+    baseFile.text=groovy.json.JsonOutput.toJson(base)
+}

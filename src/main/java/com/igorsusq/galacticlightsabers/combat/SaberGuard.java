@@ -35,7 +35,7 @@ public final class SaberGuard {
     private SaberGuard() {}
 
     private static boolean armed(LivingEntity entity) {
-        return (entity instanceof Player || entity instanceof PloKoon) && entity.isAlive() && !entity.isSpectator()
+        return (entity instanceof Player || entity instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant) && entity.isAlive() && !entity.isSpectator()
                 && entity.getMainHandItem().getItem() instanceof LightsaberItem
                 && LightsaberItem.heldActive(entity.getMainHandItem());
     }
@@ -59,11 +59,11 @@ public final class SaberGuard {
     private static void set(LivingEntity e,int value){
         if(value==energy(e))return;
         if(value==100){ENERGY.remove(e);RECOVERY_PROGRESS.remove(e);}else ENERGY.put(e,value);
-        if(e instanceof PloKoon trainer)trainer.syncStamina(value);
+        if(e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer)trainer.syncStamina(value);
         if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
     }
     private static CombatForm style(LivingEntity e){
-        return LightsaberItem.effective(e,e instanceof PloKoon npc?npc.combatForm():CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
+        return e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc?npc.combatForm():LightsaberItem.effective(e,CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
     }
     private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-GuardRules.cost(style(e))));}
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
@@ -81,7 +81,7 @@ public final class SaberGuard {
     static boolean lightningImpact(LivingEntity defender) {
         long tick=defender.level().getGameTime();
         boolean perfect=GuardRules.canParry(style(defender),defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
-                && (defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()));
+                && (defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()));
         if(perfect)LAST_PARRY.put(defender,tick);
         spend(defender);
         feedback(defender,perfect,true);
@@ -92,7 +92,7 @@ public final class SaberGuard {
         float remainder=residual(defender,damage);
         if(lightningImpact(defender)){
             if(defender instanceof ServerPlayer p)SaberStrikes.parry(p);
-            if(defender instanceof PloKoon npc)npc.parry();
+            if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc)npc.parry();
             return 0;
         }
         return remainder;
@@ -111,7 +111,7 @@ public final class SaberGuard {
     private static void recoil(LivingEntity target, LivingEntity other, double amount) {
         target.knockback(amount, other.getX()-target.getX(), other.getZ()-target.getZ());
         if (target instanceof ServerPlayer) target.hurtMarked = true;
-        if (target instanceof PloKoon trainer) trainer.stagger();
+        if (target instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer) trainer.stagger();
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void parry(LivingAttackEvent event) {
@@ -121,12 +121,12 @@ public final class SaberGuard {
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
         if (raised(defender)) {
-            if (!GuardRules.canParry(style(defender),defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
+            if (!GuardRules.canParry(style(defender),defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
             spend(defender);
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
             if (defender instanceof ServerPlayer player) SaberStrikes.parry(player);
-            if (defender instanceof PloKoon trainer) trainer.parry();
+            if (defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer) trainer.parry();
             recoil(attacker, defender, .52);
             if(armed(attacker)) com.igorsusq.galacticlightsabers.network.ModNetwork.contact(defender,attacker,true);
             feedback(defender, true, true);
@@ -138,7 +138,7 @@ public final class SaberGuard {
             event.setCanceled(true);
             return;
         }
-        if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND
+        if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND&&style(defender)!=CombatForm.JAR_KAI
                 || defender.swingTime > 4 || defender.swingTime < -1) return;
         event.setCanceled(true);
         if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
@@ -211,7 +211,7 @@ public final class SaberGuard {
                 || arrow.getOwner()==defender) return;
         var v = arrow.getDeltaMovement();
         if (v.lengthSqr()<.01 || !GuardRules.inFront(defender.getYRot(), -v.x, -v.z)) return;
-        if(energy(defender)==0 && !(defender instanceof PloKoon ? GuardRules.npcSuccess(0,defender.getRandom().nextFloat()) : GuardRules.success(0,defender.getRandom().nextFloat())))return;
+        if(energy(defender)==0 && !(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant ? GuardRules.npcSuccess(0,defender.getRandom().nextFloat()) : GuardRules.success(0,defender.getRandom().nextFloat())))return;
         // A fresh flight resets vanilla's leftOwner and piercing state. This avoids
         // skipping a full tick of collisions, hitting the defender or cloning pickups.
         if (!(arrow.getType().create(level) instanceof AbstractArrow reflected)) return;

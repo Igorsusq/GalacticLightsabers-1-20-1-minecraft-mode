@@ -26,7 +26,11 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public final class PloKoon extends PathfinderMob {
+public final class PloKoon extends PathfinderMob implements FactionCombatant {
+    private final FactionDuel duel=new FactionDuel();
+    public int faction(){return com.igorsusq.galacticlightsabers.combat.ForceSelection.JEDI;}
+    public void setCombatForm(CombatForm form){entityData.set(FORM,form.ordinal());}
+    public void setPushing(boolean value){entityData.set(PUSH,value);}
     private static final EntityDataAccessor<Integer> STRIKE =
             SynchedEntityData.defineId(PloKoon.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FORM =
@@ -74,18 +78,18 @@ public final class PloKoon extends PathfinderMob {
         entityData.define(STAMINA,100);
         entityData.define(STUDENT,-1);
         entityData.define(PUSH,false);
-        entityData.define(FORM, CombatForm.SHII_CHO.ordinal());
+        entityData.define(FORM, CombatForm.SHIEN.ordinal());
     }
     /** Low four bits encode cut 1..12 or 0 for cancellation; upper bits identify a new event. */
     public int attackEvent() { return entityData.get(STRIKE); }
     public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
-    private void signalCut(int cut) {
+    public void signalCut(int cut) {
         entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
     public boolean trainingWith(Player player) { return student == player; }
-    public void parry() { if (plan != null) plan.parry(elapsed); }
-    public void stagger() { entityData.set(PUSH,false); if (plan != null) { plan.stagger(elapsed); signalCut(0); } stopUsingItem(); }
+    public void parry() { duel.parry(); if (plan != null) plan.parry(elapsed); }
+    public void stagger() { duel.stagger(); signalCut(0); entityData.set(PUSH,false); if (plan != null) { plan.stagger(elapsed); signalCut(0); } stopUsingItem(); }
     private static void message(Player player, String key) {
         player.displayClientMessage(Component.translatable("training.galacticlightsabers."+key), true);
     }
@@ -111,7 +115,8 @@ public final class PloKoon extends PathfinderMob {
         if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty())
             return super.mobInteract(player, hand);
         if (player instanceof ServerPlayer server && !player.isSpectator()) {
-            if (student == player) finish();
+            if(duel.engaged()||FactionCombatant.enemy(this,player))message(player,"busy");
+            else if (student == player) finish();
             else if (student != null) message(player, "busy");
             else if (player.getHealth() <= 4) message(player, "low");
             else {
@@ -152,6 +157,9 @@ public final class PloKoon extends PathfinderMob {
     }
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
+        var enemy=duel.enemy(this);
+        if(enemy!=null){if(student!=null)finish();duel.tick(this,this,enemy);return;}
+        if(duel.engaged()){duel.idle(this,this);return;}
         if(student==null) {
             // A saved entity may be loaded after an interrupted session.
             if (LightsaberItem.isActive(saberStack())) retract();

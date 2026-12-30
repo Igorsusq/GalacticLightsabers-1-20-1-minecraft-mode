@@ -15,7 +15,7 @@ public class FormMenuTest {
             }
             assert FormMenuLayout.hit(r+2,0,r)==FormMenuLayout.OUTSIDE;
         }
-        System.out.println("Form menu: all eight rendered sectors, inner and outer boundaries OK");
+        System.out.println("Form menu: all nine rendered sectors, inner and outer boundaries OK");
     }
 }
 

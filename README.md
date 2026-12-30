@@ -149,3 +149,10 @@ Faster procedural multi-scale arcs, travelling thickness pulses, intermittent br
 - Red double-bladed saber: creative tab or `/give @s galacticlightsabers:red_double_lightsaber`; automatically uses its staff moveset.
 - K selects a Force alignment; J selects Saber Throw; G throws, a second press recalls. Both Jedi and Sith can use it with an active main-hand saber.
 - Thermal decals are attached to the first contacted block outline and camera-occluded; face offset is stable.
+
+## 0.2.18-preview — faction duels
+- Plo Koon belongs to Jedi; Darth Maul belongs to Sith. Opposing factions automatically acquire visible enemies within 26 blocks; aligned players are treated as members, unaligned players are neutral. Creative/spectator players are not targeted.
+- NPC sabers are retracted outside combat; Plo alternates Shien/Djem So, Maul uses Juyo, staff and Teräs Käsi kicks. The rear staff blade activates for multiple enemies; both NPCs use Force push, pull and saber throw, not lightning.
+- R toggles the primary blade; Shift+R toggles the staff rear blade independently. T selects Teräs Käsi; V guards while unarmed or holding an inactive/non-saber item. G throws/recalls an active saber after choosing the ability in J.
+- Spawn eggs in the mod tab; commands: `/summon galacticlightsabers:plo_koon` and `/summon galacticlightsabers:darth_maul`.
+- Faction hostility and form checks are automated; gameplay, shaders, decal occlusion and NPC animation appearance require a real client test.

@@ -1,7 +1,10 @@
 package com.igorsusq.galacticlightsabers.client;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
-import com.igorsusq.galacticlightsabers.entity.PloKoon;
+import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
+import com.igorsusq.galacticlightsabers.entity.DarthMaul;
+import net.minecraft.world.entity.PathfinderMob;
+import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.PlayerModel;
@@ -12,18 +15,18 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.HumanoidArm;
 
-final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> {
+final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends HumanoidMobRenderer<T, PloRenderer.Model<T>> {
     private static final ResourceLocation SKIN = new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/plo_koon.png");
     PloRenderer(EntityRendererProvider.Context context) {
-        super(context, new Model(context.bakeLayer(ModelLayers.PLAYER)), .5F);
+        super(context, new Model<T>(context.bakeLayer(ModelLayers.PLAYER)), .5F);
     }
-    @Override public ResourceLocation getTextureLocation(PloKoon entity) { return SKIN; }
+    @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
 
-    static final class Model extends PlayerModel<PloKoon> {
+    static final class Model<T extends PathfinderMob & FactionCombatant> extends PlayerModel<T> {
         private CombatPose.Frame frame,second;
         private float weight;
         Model(ModelPart root) { super(root, false); }
-        @Override public void setupAnim(PloKoon trainer, float walk, float amount, float age, float yaw, float pitch) {
+        @Override public void setupAnim(T trainer, float walk, float amount, float age, float yaw, float pitch) {
             ArticulatedModel.clear(this);
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
@@ -32,6 +35,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             frame = state == null ? null : state.frame(partial, age, yaw, pitch);
             second=state!=null&&state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,yaw,pitch):null;
             weight = ClientForgeEvents.trainerWeight(trainer, partial);
+            if(LightsaberItem.inFlight(trainer.getMainHandItem())){blend(rightArm,new CombatPose.Angles(-85+pitch,0,8),1);rightSleeve.copyFrom(rightArm);return;}
             if (frame == null || weight == 0) return;
             shoulders(rightArm, frame.shoulder(), weight);
             shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));

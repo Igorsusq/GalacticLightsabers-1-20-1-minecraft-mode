@@ -12,7 +12,8 @@ public enum CombatForm {
     JUYO("VII", "Джуйо", "Агрессивные быстрые связки.", 7, 3, 12, 5, .24F, 3, false),
     VAAPAD("VII", "Ваапад", "Контролируемая агрессия и непрерывные связки.", 8, 3, 13, 6, .38F, 3, false),
     JAR_KAI("✦", "Джар’Кай", "Два отдельных клинка, чередующиеся атаки, перекрёстная защита.", 7, 3, 13, 8, .66F, 3, true),
-    STAFF("✦", "Саберстафф", "Двусторонний меч: круговые атаки, отбивы и широкая защита.", 9, 4, 15, 9, .69F, 2, false);
+    STAFF("✦", "Саберстафф", "Двусторонний меч: круговые атаки, отбивы и широкая защита.", 9, 4, 15, 9, .69F, 2, false),
+    TERAS_KASI("✦","Терас Каси","Рукопашная техника: удары ногами и руками, блоки, подручное оружие.", 8, 3, 14, 8, .64F, 3, true);
 
     public static final int CUTS = 12;
     /** Pick the opposite line after a parry. */
@@ -41,6 +42,7 @@ public enum CombatForm {
     public int burst() { return burst; }
     public boolean oneHanded() { return oneHanded; }
     public static CombatForm effective(CombatForm selected,boolean dual,boolean staff) {
+        if(selected==TERAS_KASI)return TERAS_KASI;
         if(staff)return STAFF;
         if(selected==STAFF)return SHII_CHO;
         return selected==JAR_KAI&&!dual?MAKASHI:selected;

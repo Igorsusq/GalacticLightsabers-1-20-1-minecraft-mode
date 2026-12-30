@@ -47,7 +47,7 @@ public final class ThrownSaber extends Entity {
     public ItemStack stack(){return entityData.get(STACK);}
     public boolean returning(){return entityData.get(RETURNING);}
     public float visualAge(float partial){return entityData.get(AGE)+partial;}
-    public void initialize(ServerPlayer p,ItemStack visual){
+    public void initialize(LivingEntity p,ItemStack visual){
         owner=p.getUUID();direction=p.getLookAngle().normalize();
         visual.removeTagKey(LightsaberItem.THROWN_TAG);
         entityData.set(STACK,visual);
@@ -55,7 +55,7 @@ public final class ThrownSaber extends Entity {
         if(visual.getItem() instanceof LightsaberItem item)
             level().playSound(null,p.blockPosition(),item.sounds().swing().get(),SoundSource.PLAYERS,.85F,.78F);
     }
-    private static Vec3 hand(ServerPlayer p){
+    private static Vec3 hand(LivingEntity p){
         Vec3 look=p.getLookAngle(),right=new Vec3(-look.z,0,look.x).normalize();
         return p.getEyePosition().add(look.scale(.38)).add(0,-.28,0)
                 .add(right.scale(p.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?.22:-.22));
@@ -66,18 +66,19 @@ public final class ThrownSaber extends Entity {
             hit.clear(); // at most one hit per entity per leg of the flight
         }
     }
-    private ServerPlayer caster(){
-        return level() instanceof ServerLevel l&&owner!=null&&l.getPlayerByUUID(owner) instanceof ServerPlayer p?p:null;
+    private LivingEntity caster(){
+        return level() instanceof ServerLevel l&&owner!=null&&l.getEntity(owner) instanceof LivingEntity p?p:null;
     }
     private boolean clear(Vec3 a,Vec3 b){
         return level().hasChunkAt(BlockPos.containing(b))&&level().getWorldBorder().isWithinBounds(BlockPos.containing(b))
                 &&level().clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this)).getType()==HitResult.Type.MISS;
     }
-    private boolean target(ServerPlayer p,LivingEntity t){
+    private boolean target(LivingEntity p,LivingEntity t){
         if(t==p||!t.isAlive()||!t.isPickable()||t.isSpectator()||p.isAlliedTo(t)||hit.contains(t.getUUID()))return false;
-        return !(t instanceof Player other)||!other.isCreative()&&p.serverLevel().getServer().isPvpAllowed()&&p.canHarmPlayer(other);
+        if(p instanceof FactionCombatant)return FactionCombatant.enemy(p,t);
+        return !(t instanceof Player other)||p instanceof ServerPlayer player&&!other.isCreative()&&player.serverLevel().getServer().isPvpAllowed()&&player.canHarmPlayer(other);
     }
-    private void impacts(ServerPlayer p,Vec3 a,Vec3 b){
+    private void impacts(LivingEntity p,Vec3 a,Vec3 b){
         double radius=LightsaberItem.staff(stack())?.92:.76;
         AABB volume=new AABB(a,b).inflate(radius);
         for(var t:level().getEntitiesOfClass(LivingEntity.class,volume,e->target(p,e))){
@@ -99,7 +100,7 @@ public final class ThrownSaber extends Entity {
             if(interpolation>0){setPos(getX()+(targetX-getX())/interpolation,getY()+(targetY-getY())/interpolation,getZ()+(targetZ-getZ())/interpolation);interpolation--;}
             return;
         }
-        ServerPlayer p=caster();
+        LivingEntity p=caster();
         if(p==null){discard();return;}
         if(!SaberThrow.valid(p,this)||++age>=SaberThrowRules.MAX_TICKS){SaberThrow.finish(p,this);discard();return;}
         entityData.set(AGE,age);
@@ -121,7 +122,7 @@ public final class ThrownSaber extends Entity {
             if(!returning())traveled+=step.length();
         }
         if(!returning()&&SaberThrowRules.returnNow(age,traveled,false))recall();
-        if(age%2==0)ModNetwork.arc(p,position(),age,3);
+        if(age%2==0&&p instanceof ServerPlayer player)ModNetwork.arc(player,position(),age,3);
         if(age%5==0&&stack().getItem() instanceof LightsaberItem item)
             level().playSound(null,blockPosition(),item.sounds().turn().get(),SoundSource.PLAYERS,.37F,1.3F);
     }

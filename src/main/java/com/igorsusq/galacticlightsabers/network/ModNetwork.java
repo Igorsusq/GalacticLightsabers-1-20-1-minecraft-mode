@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="19";
+    private static final String PROTOCOL="21";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -40,7 +40,13 @@ public final class ModNetwork {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->caster),
                 new PushWave(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z));
     }
+    private record KasiGuard(boolean held){}
+    public static void kasiGuard(boolean held){CHANNEL.sendToServer(new KasiGuard(held));}
     public static void register(){
+        CHANNEL.messageBuilder(KasiGuard.class,12,NetworkDirection.PLAY_TO_SERVER)
+                .encoder((p,b)->b.writeBoolean(p.held)).decoder(b->new KasiGuard(b.readBoolean()))
+                .consumerMainThread((p,c)->{var player=c.get().getSender();if(player!=null)
+                    com.igorsusq.galacticlightsabers.combat.TerasKasi.guard(player,p.held);}).add();
         CHANNEL.messageBuilder(PushWave.class,11,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z)
                         .writeDouble(p.dx).writeDouble(p.dy).writeDouble(p.dz))
@@ -148,25 +154,28 @@ public final class ModNetwork {
                 com.igorsusq.galacticlightsabers.client.ClientForgeEvents.guardImpact(living,p.parry);
         }
     }
-    public static void sendToggle(){CHANNEL.sendToServer(new ToggleLightsaberPacket());}
+    public static void sendToggle(boolean rear){CHANNEL.sendToServer(new ToggleLightsaberPacket(rear));}
     public static void sendCombatForm(int id){CHANNEL.sendToServer(new SetCombatFormPacket(id));}
     public static void syncCombatForm(ServerPlayer source,ServerPlayer recipient){
         int id=CombatForm.safeId(source.getPersistentData().getString(CombatForm.TAG));
         CHANNEL.send(PacketDistributor.PLAYER.with(()->recipient),new SyncCombatFormPacket(source.getId(),id));
     }
     public static class ToggleLightsaberPacket{
-        public ToggleLightsaberPacket(){}
-        static void encode(ToggleLightsaberPacket p,FriendlyByteBuf b){}
-        static ToggleLightsaberPacket decode(FriendlyByteBuf b){return new ToggleLightsaberPacket();}
+        private final boolean rear;
+        public ToggleLightsaberPacket(boolean rear){this.rear=rear;}
+        static void encode(ToggleLightsaberPacket p,FriendlyByteBuf b){b.writeBoolean(p.rear);}
+        static ToggleLightsaberPacket decode(FriendlyByteBuf b){return new ToggleLightsaberPacket(b.readBoolean());}
         static void handle(ToggleLightsaberPacket p,Supplier<NetworkEvent.Context> c){
             ServerPlayer player=c.get().getSender();
             if(player==null||!player.isAlive()||player.isSpectator())return;
             ItemStack stack=player.getMainHandItem();
             if(!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack))return;
-            boolean active=!LightsaberItem.isActive(stack);
+            if(p.rear&&!saber.isStaff())return;
+            boolean active=p.rear?!LightsaberItem.rearActive(stack):!LightsaberItem.frontActive(stack);
             if (!active) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
             if(!active&&com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))player.stopUsingItem();
-            LightsaberItem.setActive(stack,active,player.level().getGameTime());
+            if(p.rear)LightsaberItem.setRearActive(stack,active,player.level().getGameTime());
+            else LightsaberItem.setActive(stack,active,player.level().getGameTime());
             ItemStack off=player.getOffhandItem();
             if(off.getItem() instanceof LightsaberItem&&!LightsaberItem.staff(stack)&&!LightsaberItem.staff(off))
                 LightsaberItem.setActive(off,active,player.level().getGameTime());

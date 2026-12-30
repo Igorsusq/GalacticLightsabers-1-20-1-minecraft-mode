@@ -24,6 +24,7 @@ final class FormMotion {
             case VAAPAD -> pose(-18,-31,-16,6,-18,32,-24);
             case JAR_KAI -> pose(-11,18,18,12,16,-14,12);
             case STAFF -> pose(8,-16,5,-12,28,8,-11);
+            case TERAS_KASI -> pose(-18,10,9,16,8,-8,6);
         };
     }
 
@@ -40,6 +41,7 @@ final class FormMotion {
             case VAAPAD -> pose(-18,-29,-16,-8,-12,32,-19);
             case JAR_KAI -> pose(-27,13,16,-4,-22,18,8);
             case STAFF -> pose(-13,-12,11,-22,29,-5,-5);
+            case TERAS_KASI -> pose(-30,-4,12,8,7,-17,9);
         };
     }
 
@@ -60,6 +62,7 @@ final class FormMotion {
             case VAAPAD -> {lateral=parry?.96F:.71F;vertical=parry?.69F:.46F;sign=-sign;}
             case JAR_KAI -> {lateral=parry?1.06F:.57F;vertical=parry?.57F:.38F;}
             case STAFF -> {lateral=parry?1.14F:.77F;vertical=parry?.78F:.51F;sign=-sign;}
+            case TERAS_KASI -> {lateral=parry?.83F:.58F;vertical=parry?.47F:.33F;}
             default -> throw new IllegalStateException();
         }
         // A parry cuts across the blow. A block yields inward and settles back into cover.
@@ -72,7 +75,7 @@ final class FormMotion {
         float drive=switch(form){
             case SHII_CHO -> .32F;case MAKASHI -> .43F;case SORESU -> .16F;
             case ATARU -> .54F;case SHIEN -> .37F;case DJEM_SO -> .53F;
-            case NIMAN -> .20F;case JUYO -> .60F;case VAAPAD -> .49F;case JAR_KAI -> .46F;case STAFF -> .39F;
+            case NIMAN -> .20F;case JUYO -> .60F;case VAAPAD -> .49F;case JAR_KAI -> .46F;case STAFF -> .39F;case TERAS_KASI -> .44F;
         };
         if(t<=contact){
             float q=Math.max(0,Math.min(1,t/contact));
@@ -169,6 +172,11 @@ final class FormMotion {
                 case RETURN -> new Arc(-1.44F*e,.32F*w+.30F*f,v,-.94F*e,-.24F*w);
                 default -> new Arc(.68F*e,1.11F*w-.70F*f,.98F*v,.54F*e,.72F*w);
             };
+            case TERAS_KASI -> switch(cut){
+                case OUTWARD -> new Arc(.91F*e,.27F*w-.34F*f,1.08F*v,.38F*e,.08F*w);
+                case RETURN -> new Arc(-.98F*e,.45F*w-.35F*f,1.04F*v,-.51F*e,.13F*w);
+                default -> new Arc(.38F*e,.95F*w-.64F*f,1.11F*v,.34F*e,.54F*w);
+            };
             case STAFF -> switch(cut){
                 case OUTWARD -> new Arc(1.64F*e,.31F*w+.25F*f,.94F*v,1.64F*e,.28F*w);
                 case RETURN -> new Arc(-1.66F*e,.65F*w-.38F*f,v,-1.62F*e,-.36F*w);
@@ -234,6 +242,11 @@ final class FormMotion {
                 case 5 -> new Arc(1.38F*a,-.42F*w+.76F*f,snap,.93F*a+.64F*r,-.42F*a);
                 default -> new Arc(-.74F*a+.27F*q,1.23F*w-.58F*f,1.08F*v,-.76F*a,.92F*a);
             };
+            case TERAS_KASI -> switch(cut){
+                case 4 -> new Arc(-1.04F*a,.40F*w-.32F*f,v,-.54F*a,.19F*q);
+                case 5 -> new Arc(.92F*a,-.48F*w+.64F*f,snap,.59F*a,-.31F*a);
+                default -> new Arc(-.72F*a+.15F*q,1.15F*w-.56F*f,1.15F*v,-.41F*a,.71F*a);
+            };
             case STAFF -> switch(cut){
                 case 4 -> new Arc(-1.61F*a,.71F*w-.32F*f,.92F*v,-1.48F*a-.72F*r,.49F*a);
                 case 5 -> new Arc(1.54F*a,-.48F*w+.86F*f,snap,1.53F*a+.78F*r,-.58F*a);
@@ -274,6 +287,7 @@ final class FormMotion {
             case VAAPAD -> REVERSE;
             case JAR_KAI -> new Style(1.36F,.91F,1.06F,.98F,.69F);
             case STAFF -> new Style(1.60F,1.21F,.99F,1.52F,.54F);
+            case TERAS_KASI -> new Style(1.02F,.93F,1.12F,.52F,.61F);
         };
         float a=w-f, x=s.width*a, h=s.high*a, twist=s.roll*a;
         float bait=q*s.feint;

@@ -6,6 +6,8 @@ import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import com.igorsusq.galacticlightsabers.registry.ModEntities;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -17,47 +19,46 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID)
 public final class SaberThrow {
     private record Flight(ItemStack stack,int slot,ThrownSaber entity){}
-    private static final WeakHashMap<ServerPlayer,Flight> FLIGHTS=new WeakHashMap<>();
+    private static final WeakHashMap<LivingEntity,Flight> FLIGHTS=new WeakHashMap<>();
     private static final String READY="GLSaberThrowReady";
     private SaberThrow(){}
-    public static boolean active(ServerPlayer p){return FLIGHTS.containsKey(p);}
-    public static boolean owns(ServerPlayer p,ItemStack stack){
+    public static boolean active(LivingEntity p){var f=FLIGHTS.get(p);if(f!=null&&f.entity.isRemoved()){finish(p,f.entity);return false;}return f!=null;}
+    public static boolean owns(LivingEntity p,ItemStack stack){
         var f=FLIGHTS.get(p);return f!=null&&f.stack==stack&&!f.entity.isRemoved();
     }
-    public static boolean valid(ServerPlayer p,ThrownSaber entity){
+    public static boolean valid(LivingEntity p,ThrownSaber entity){
         var f=FLIGHTS.get(p);
         return f!=null&&f.entity==entity&&p.isAlive()&&!p.isSpectator()&&p.level()==entity.level()
-                &&p.getInventory().selected==f.slot&&p.getMainHandItem()==f.stack&&LightsaberItem.inFlight(f.stack);
+                &&(!(p instanceof ServerPlayer player)||player.getInventory().selected==f.slot)&&p.getMainHandItem()==f.stack&&LightsaberItem.inFlight(f.stack);
     }
-    public static boolean launch(ServerPlayer p){
-        if(!p.isAlive()||p.isSpectator()||p.isUsingItem()||active(p)||SaberStrikes.busy(p)
+    public static boolean launch(LivingEntity p){
+        if(!p.isAlive()||p.isSpectator()||p.isUsingItem()||active(p)||(p instanceof ServerPlayer player&&SaberStrikes.busy(player))
                 ||p.level().getGameTime()<p.getPersistentData().getLong(READY))return false;
         ItemStack stack=p.getMainHandItem();
         if(!LightsaberItem.heldActive(stack))return false;
-        ThrownSaber entity=ModEntities.THROWN_SABER.get().create(p.serverLevel());
+        ThrownSaber entity=ModEntities.THROWN_SABER.get().create(((ServerLevel)p.level()));
         if(entity==null)return false;
         entity.initialize(p,stack.copy());
-        if(!p.serverLevel().addFreshEntity(entity))return false;
-        FLIGHTS.put(p,new Flight(stack,p.getInventory().selected,entity));
+        if(!((ServerLevel)p.level()).addFreshEntity(entity))return false;
+        FLIGHTS.put(p,new Flight(stack,p instanceof ServerPlayer player?player.getInventory().selected:-1,entity));
         stack.getOrCreateTag().putBoolean(LightsaberItem.THROWN_TAG,true);
-        p.getInventory().setChanged();
+        if(p instanceof ServerPlayer player)player.getInventory().setChanged();
         p.stopUsingItem();
-        SaberStrikes.interrupt(p);
-        ModNetwork.arc(p,entity.position(),0,3);
+        if(p instanceof ServerPlayer player){SaberStrikes.interrupt(player);ModNetwork.arc(player,entity.position(),0,3);}
         return true;
     }
-    public static void recall(ServerPlayer p){var f=FLIGHTS.get(p);if(f!=null)f.entity.recall();}
-    public static void finish(ServerPlayer p,ThrownSaber entity){
+    public static void recall(LivingEntity p){var f=FLIGHTS.get(p);if(f!=null)f.entity.recall();}
+    public static void finish(LivingEntity p,ThrownSaber entity){
         var f=FLIGHTS.get(p);
         if(f==null||f.entity!=entity)return;
         FLIGHTS.remove(p);
         f.stack.removeTagKey(LightsaberItem.THROWN_TAG);
-        p.getInventory().setChanged();
+        if(p instanceof ServerPlayer player)player.getInventory().setChanged();
         p.getPersistentData().putLong(READY,p.level().getGameTime()+SaberThrowRules.COOLDOWN);
-        ModNetwork.arc(p,p.position(),-1,3);
+        if(p instanceof ServerPlayer player)ModNetwork.arc(player,p.position(),-1,3);
         if(!entity.isRemoved())entity.discard();
     }
-    public static void cancel(ServerPlayer p){var f=FLIGHTS.get(p);if(f!=null)finish(p,f.entity);}
+    public static void cancel(LivingEntity p){var f=FLIGHTS.get(p);if(f!=null)finish(p,f.entity);}
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
         var f=FLIGHTS.get(p);

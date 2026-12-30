@@ -46,5 +46,10 @@
   "entity.galacticlightsabers.telekinetic_mass": "Глыба Силы",
   "item.galacticlightsabers.red_double_lightsaber": "Красный двусторонний световой меч",
   "entity.galacticlightsabers.thrown_saber": "Летящий световой меч",
-  "gui.galacticlightsabers.abilities.saber_throw": "Бросок меча"
+  "gui.galacticlightsabers.abilities.saber_throw": "Бросок меча",
+  "entity.galacticlightsabers.darth_maul": "Дарт Мол",
+  "item.galacticlightsabers.darth_maul_spawn_egg": "Яйцо призыва Дарта Мола",
+  "key.galacticlightsabers.kasi_guard": "Терас Каси — блок",
+  "faction.galacticlightsabers.jedi": "Джедаи",
+  "faction.galacticlightsabers.sith": "Ситхи"
 }

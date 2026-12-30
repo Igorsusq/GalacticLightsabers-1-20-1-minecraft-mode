@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.ArrayList;
 import net.minecraft.world.entity.LivingEntity;
-import com.igorsusq.galacticlightsabers.entity.PloKoon;
+import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
@@ -31,34 +31,35 @@ public class ClientForgeEvents {
         final CombatPose pose = new CombatPose();
         TrainerState(int event) { this.event = event; }
     }
-    private static final Map<PloKoon, TrainerState> TRAINERS = new WeakHashMap<>();
+    private static final Map<LivingEntity, TrainerState> TRAINERS = new WeakHashMap<>();
     private static final Map<LivingEntity,Boolean> IMPACTS=new WeakHashMap<>();
 
-    static CombatPose trainerPose(PloKoon trainer) {
+    static CombatPose trainerPose(LivingEntity trainer) {
         var state = TRAINERS.get(trainer);
         return state == null ? null : state.pose;
     }
-    static float trainerWeight(PloKoon trainer, float partial) {
+    static float trainerWeight(LivingEntity trainer, float partial) {
         var state = TRAINERS.get(trainer);
         return state == null ? 0 : CombatPose.smooth(state.oldWeight + partial*(state.weight-state.oldWeight));
     }
 
-    static float trainerPush(PloKoon trainer,float partial){
+    static float trainerPush(LivingEntity trainer,float partial){
         var state=TRAINERS.get(trainer);
         return state==null?0:CombatPose.smooth(state.oldPush+(state.push-state.oldPush)*partial);
     }
 
-    private static void animateTrainer(PloKoon trainer, boolean active) {
+    private static void animateTrainer(LivingEntity trainer, boolean active) {
+        FactionCombatant npc=(FactionCombatant)trainer;
         var state = TRAINERS.get(trainer);
-        int event = trainer.attackEvent();
+        int event = npc.attackEvent();
         if (state == null) {
             if (!active) return;
-            state = new TrainerState(trainer.strike()>0?event-16:event);
+            state = new TrainerState(npc.strike()>0?event-16:event);
             TRAINERS.put(trainer, state);
         }
         state.oldWeight = state.weight;
         state.oldPush=state.push;
-        state.push=Math.max(0,Math.min(1,state.push+(trainer.pushing()?.25F:-.25F)));
+        state.push=Math.max(0,Math.min(1,state.push+(npc.pushing()?.25F:-.25F)));
         state.weight = Math.max(0, Math.min(1, state.weight+(active ? .25F : -.25F)));
         if (!active && state.weight == 0 && state.oldWeight == 0) {
             TRAINERS.remove(trainer);
@@ -67,12 +68,12 @@ public class ClientForgeEvents {
 
         int cut = 0;
         if (state.event != event) {
-            cut = trainer.strike() == 0 ? -1 : trainer.strike();
+            cut = npc.strike() == 0 ? -1 : npc.strike();
             state.event = event;
             if (active && cut > 0) playSwing(trainer);
         }
-        state.pose.setForm(trainer.combatForm());
-        state.pose.setDual(trainer.combatForm()==CombatForm.JAR_KAI&&LightsaberItem.dual(trainer)&&state.push==0);
+        state.pose.setForm(npc.combatForm());
+        state.pose.setDual(npc.combatForm()==CombatForm.JAR_KAI&&LightsaberItem.dual(trainer)&&state.push==0);
         applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
                 state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
@@ -80,7 +81,7 @@ public class ClientForgeEvents {
 
     /** Called on the client thread by the server's guard-impact packet. */
     public static void guardImpact(LivingEntity entity, boolean parry) {
-        if(entity instanceof AbstractClientPlayer||entity instanceof PloKoon)
+        if(entity instanceof AbstractClientPlayer||entity instanceof FactionCombatant)
             IMPACTS.merge(entity,parry,(first,second)->first||second);
     }
     private static void applyImpact(LivingEntity entity,CombatPose pose){
@@ -112,10 +113,9 @@ public class ClientForgeEvents {
         var mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || player.isSpectator() || mc.hitResult == null
-                || !(player.getMainHandItem().getItem() instanceof LightsaberItem)
-                || !LightsaberItem.heldActive(player.getMainHandItem())) return;
+                || (!LightsaberItem.heldActive(player.getMainHandItem())&&!com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player))) return;
         var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
-                player.isCreative()?5:3.5,.42,target->true);
+                com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player)&&!LightsaberItem.heldActive(player.getMainHandItem())?2.45:player.isCreative()?5:3.5,.42,target->true);
         if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
         if (assisted == null && mc.hitResult instanceof EntityHitResult hit && !(hit.getEntity() instanceof LivingEntity)) return;
         int target = assisted == null ? -1 : assisted.getEntity().getId();
@@ -143,7 +143,7 @@ public class ClientForgeEvents {
     private static void animate(AbstractClientPlayer player, boolean active) {
         Cue cue = CUES.remove(player);
         if (active && cue != null && cue.cut() > 0) playSwing(player);
-        boolean guarding = active && SaberGuard.raised(player);
+        boolean guarding = active && (SaberGuard.raised(player)||com.igorsusq.galacticlightsabers.combat.TerasKasi.clientGuarding(player));
         if (!active || (player.isUsingItem() && !guarding) || player.isSwimming() || player.isFallFlying()) {
             POSES.remove(player);
         } else {
@@ -168,6 +168,7 @@ public class ClientForgeEvents {
         Minecraft minecraft = Minecraft.getInstance();
         MenuPlaylist.tick(minecraft);
         ForceClient.tick(minecraft);
+        KasiClient.tick(minecraft);
         BladeMotionSound.update(minecraft);
 
         if (minecraft.player == null || minecraft.level == null) {
@@ -187,7 +188,7 @@ public class ClientForgeEvents {
         }
         while (ClientModEvents.TOGGLE_LIGHTSABER.consumeClick()) {
             if (minecraft.screen == null && minecraft.player.getMainHandItem().getItem() instanceof LightsaberItem)
-                ModNetwork.sendToggle();
+                ModNetwork.sendToggle(net.minecraft.client.gui.screens.Screen.hasShiftDown());
         }
 
         var manager = minecraft.getSoundManager();
@@ -201,15 +202,15 @@ public class ClientForgeEvents {
         });
         var wielders = new ArrayList<LivingEntity>(minecraft.level.players());
         for (var entity : minecraft.level.entitiesForRendering())
-            if (entity instanceof PloKoon trainer && !trainer.isRemoved()) wielders.add(trainer);
+            if (entity instanceof LivingEntity trainer && trainer instanceof FactionCombatant && !trainer.isRemoved()) wielders.add(trainer);
         for (var player : wielders) {
             var stack = player.getMainHandItem();
             boolean active = player.isAlive() && !player.isSpectator()
                     && stack.getItem() instanceof LightsaberItem && LightsaberItem.heldActive(stack);
-            if (player instanceof AbstractClientPlayer client) animate(client, active);
-            else if (player instanceof PloKoon trainer) animateTrainer(trainer, active);
+            if (player instanceof AbstractClientPlayer client) animate(client, active||com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client));
+            else if (player instanceof FactionCombatant) animateTrainer(player, active);
             if (!active) {
-                IMPACTS.remove(player);
+                if(!(player instanceof AbstractClientPlayer client&&com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client)))IMPACTS.remove(player);
                 HumSound old = HUMS.remove(player.getUUID());
                 if (old != null) manager.stop(old);
                 continue;

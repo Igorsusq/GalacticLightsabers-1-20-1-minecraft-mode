@@ -46,5 +46,10 @@
   "entity.galacticlightsabers.telekinetic_mass": "Force debris mass",
   "item.galacticlightsabers.red_double_lightsaber": "Red Double-Bladed Lightsaber",
   "entity.galacticlightsabers.thrown_saber": "Thrown Lightsaber",
-  "gui.galacticlightsabers.abilities.saber_throw": "Saber Throw"
+  "gui.galacticlightsabers.abilities.saber_throw": "Saber Throw",
+  "entity.galacticlightsabers.darth_maul": "Darth Maul",
+  "item.galacticlightsabers.darth_maul_spawn_egg": "Darth Maul Spawn Egg",
+  "key.galacticlightsabers.kasi_guard": "Teräs Käsi guard",
+  "faction.galacticlightsabers.jedi": "Jedi",
+  "faction.galacticlightsabers.sith": "Sith"
 }

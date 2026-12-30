@@ -21,10 +21,12 @@ import org.lwjgl.glfw.GLFW;
 public class ClientModEvents {
     static boolean animationsEnabled;
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
-        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer::new);
+        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>(ctx));
+        e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>(ctx));
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
         e.registerEntityRenderer(ModEntities.THROWN_SABER.get(),ThrownSaberRenderer::new);
     }
+    static final KeyMapping KASI_GUARD=new KeyMapping("key.galacticlightsabers.kasi_guard",GLFW.GLFW_KEY_V,"key.categories.galacticlightsabers");
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
     static final KeyMapping ABILITIES=new KeyMapping("key.galacticlightsabers.abilities",GLFW.GLFW_KEY_J,"key.categories.galacticlightsabers");
     static final KeyMapping CAST=new KeyMapping("key.galacticlightsabers.cast",GLFW.GLFW_KEY_G,"key.categories.galacticlightsabers");
@@ -33,7 +35,7 @@ public class ClientModEvents {
     public static final KeyMapping OPEN_COMBAT_FORMS=new KeyMapping(
             "key.galacticlightsabers.combat_forms",GLFW.GLFW_KEY_T,"key.categories.galacticlightsabers");
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e){
-        e.register(SIDE); e.register(CAST); e.register(ABILITIES);
+        e.register(KASI_GUARD);e.register(SIDE); e.register(CAST); e.register(ABILITIES);
         e.register(TOGGLE_LIGHTSABER); e.register(OPEN_COMBAT_FORMS);
     }
     @SubscribeEvent public static void clientSetup(FMLClientSetupEvent e){
@@ -41,7 +43,10 @@ public class ClientModEvents {
             animationsEnabled=net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
             if(animationsEnabled)SaberAnimations.register();
             registerBladeProperty(ModItems.BLUE_LIGHTSABER.get());registerBladeProperty(ModItems.GREEN_LIGHTSABER.get());
-            registerBladeProperty(ModItems.RED_LIGHTSABER.get());registerBladeProperty(ModItems.RED_DOUBLE_LIGHTSABER.get());registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
+            registerBladeProperty(ModItems.RED_LIGHTSABER.get());registerBladeProperty(ModItems.RED_DOUBLE_LIGHTSABER.get());
+            ItemProperties.register(ModItems.RED_DOUBLE_LIGHTSABER.get(),new ResourceLocation(GalacticLightsabers.MOD_ID,"rear_blade"),
+                    (stack,level,entity,seed)->{var world=level!=null?level:Minecraft.getInstance().level;
+                        return world==null?0F:LightsaberItem.getRearProgress(stack,world.getGameTime(),Minecraft.getInstance().getFrameTime());});registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
         });
     }
     private static void registerBladeProperty(Item item){

@@ -84,7 +84,7 @@ public final class BladeHeat {
         marks.put(key,new Mark(center,state,matched,now));
         return true;
     }
-    static void sweep(Minecraft mc,Entity owner,Trace trace,Vec3 root,Vec3 tip,double now){
+    static void sweep(Minecraft mc,Entity owner,Trace trace,Vec3 root,Vec3 tip,double now,boolean held){
         ClientLevel l=mc.level;
         if(l==null||owner==null||mc.isPaused())return;
         world(l);
@@ -93,6 +93,8 @@ public final class BladeHeat {
         double dt=now-trace.at;
         trace.root=root;trace.tip=tip;trace.at=now;
         if(root.distanceToSqr(tip)<.003)return;
+        // A held emitter itself cannot legitimately start beyond a wall.
+        if(held&&clip(l,owner,owner.getEyePosition(),root).getType()!=HitResult.Type.MISS){trace.reset();return;}
         boolean continuous=oldRoot!=null&&oldTip!=null&&dt>0&&dt<2.8
                 &&oldRoot.distanceToSqr(root)<9&&oldTip.distanceToSqr(tip)<16;
         BlockHitResult recent=null;
@@ -102,6 +104,7 @@ public final class BladeHeat {
         for(int i=1;i<=across;i++){
             double t=i/(double)across;
             Vec3 a=continuous?oldRoot.lerp(root,t):root,b=continuous?oldTip.lerp(tip,t):tip;
+            if(held&&clip(l,owner,owner.getEyePosition(),a).getType()!=HitResult.Type.MISS)continue;
             var hit=clip(l,owner,a,b.add(b.subtract(a).normalize().scale(.035)));
             if(deposit(l,hit,now))recent=hit;
         }
@@ -116,6 +119,7 @@ public final class BladeHeat {
             if(hit.getType()!=HitResult.Type.BLOCK||hit.isInside())continue;
             double f=Math.max(0,Math.min(1,a.distanceTo(hit.getLocation())/a.distanceTo(b)));
             Vec3 hilt=oldRoot.lerp(root,f);
+            if(held&&clip(l,owner,owner.getEyePosition(),hilt).getType()!=HitResult.Type.MISS)continue;
             Vec3 inside=hit.getLocation().subtract(normal(hit.getDirection()).scale(.008));
             var first=clip(l,owner,hilt,inside);
             if(first.getType()==HitResult.Type.BLOCK&&!first.isInside()

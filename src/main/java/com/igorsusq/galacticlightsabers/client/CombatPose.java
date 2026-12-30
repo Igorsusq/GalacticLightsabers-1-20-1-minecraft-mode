@@ -135,6 +135,7 @@ final class CombatPose {
             case VAAPAD -> new JointStyle(.95F,1.27F,1.05F,1.30F);
             case JAR_KAI -> new JointStyle(.77F,1.19F,.94F,1.16F);
             case STAFF -> new JointStyle(.94F,1.35F,1.19F,1.27F);
+            case TERAS_KASI -> new JointStyle(1.13F,.71F,1.39F,1.08F);
         };
         Arc a=arc(partial);
         float drive=Math.min(1,Math.max(0,a.reach()));
@@ -149,13 +150,14 @@ final class CombatPose {
         float weight=switch(clip()==IDLE||blocking?form:attackForm){
             case SHII_CHO -> .82F;case MAKASHI -> .69F;case SORESU -> .45F;
             case ATARU -> 1.18F;case SHIEN -> .86F;case DJEM_SO -> 1.04F;
-            case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;case JAR_KAI -> .92F;case STAFF -> 1.10F;
+            case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;case JAR_KAI -> .92F;case STAFF -> 1.10F;case TERAS_KASI -> 1.28F;
         };
         float lateral=(float)Math.tanh(a.side())*weight;
         float drive=Math.min(1,a.reach())*weight;
         float load=(float)Math.tanh(a.lift())*weight;
         // Pure animation: opposite-foot support and opening of the stance.
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r,6*lateral-4*g,-5-4*g-4*lateral),
+        float kick=(form==CombatForm.TERAS_KASI&&clip()!=IDLE&&clip()!=BLOCK&&cut%3==0)?48*drive:0;
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick,6*lateral-4*g,-5-4*g-4*lateral),
                 new Angles(10*drive-4*load-5*g-5*r,-7*lateral+5*g,5+4*g-4*lateral));
     }
 

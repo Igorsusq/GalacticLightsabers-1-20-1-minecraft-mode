@@ -21,6 +21,9 @@ public final class ModItems {
     public static final RegistryObject<Item> PLO_EGG = ITEMS.register("plo_koon_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.PLO_KOON, 0x623720, 0x54BDFF, new Item.Properties()));
 
+    public static final RegistryObject<Item> MAUL_EGG=ITEMS.register("darth_maul_spawn_egg",
+        ()->new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.DARTH_MAUL,0x211c22,0x9b1b20,new Item.Properties()));
+
     private ModItems() {}
 }
 

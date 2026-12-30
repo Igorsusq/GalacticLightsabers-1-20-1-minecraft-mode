@@ -88,6 +88,26 @@ public final class SaberHand implements IClientItemExtensions {
             }
             return;
         }
+        if(main&&state!=null&&com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player)
+                &&!LightsaberItem.heldActive(stack)&&!ForceClient.active(player)
+                &&mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer){
+            event.setCanceled(true);
+            int side=arm==HumanoidArm.RIGHT?1:-1;
+            View v=view(state,player,side,event.getPartialTick(),event.getEquipProgress());
+            if(!player.isInvisible()){
+                drawArm(event,renderer,player,side,new Vector3f(v.x,v.y,v.z-.08F),v.wrist);
+                if(player.getOffhandItem().isEmpty())drawArm(event,renderer,player,-side,
+                    new Vector3f(-side*.29F,-.37F,-.53F),-v.wrist*.4F);
+            }
+            if(!stack.isEmpty()){
+                var pose=event.getPoseStack();pose.pushPose();
+                try{transform(pose,v,side);mc.getItemRenderer().renderStatic(player,stack,
+                    side==1?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                    side==-1,pose,event.getMultiBufferSource(),player.level(),event.getPackedLight(),OverlayTexture.NO_OVERLAY,player.getId());}
+                finally{pose.popPose();}
+            }
+            return;
+        }
         // Keep the existing Force casting presentation and avoid duplicate casting hands.
         if(state==null||!eligible(player,arm,stack)||!main&&state.dualWeight(event.getPartialTick())<.01F||ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         if(!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
