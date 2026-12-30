@@ -58,11 +58,13 @@ jobs:
             checks/RigTest.java \
             checks/FormsTest.java \
             checks/GuardTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java \
+            checks/SaberThrowTest.java \
             checks/TrainingTest.java \
             checks/TrainingFormsTest.java
       - name: Run combat checks
         run: |
-          for test in client.LightningStyleTest client.BladeFxTest client.HeatTest combat.ForceConeTest combat.ForceSelectionTest combat.TelekinesisTest client.FormMenuTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest entity.TrainingTest entity.TrainingFormsTest; do
+          for test in client.LightningStyleTest client.BladeFxTest client.HeatTest combat.ForceConeTest combat.ForceSelectionTest combat.TelekinesisTest client.FormMenuTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest combat.SaberThrowTest entity.TrainingTest entity.TrainingFormsTest; do
             java -ea -cp build/combat-checks "com.igorsusq.galacticlightsabers.$test" || exit 1
           done
 
@@ -159,4 +161,5 @@ jobs:
           path: dist/GalacticLightsabers-source.zip
           if-no-files-found: error
           retention-days: 30
+
 

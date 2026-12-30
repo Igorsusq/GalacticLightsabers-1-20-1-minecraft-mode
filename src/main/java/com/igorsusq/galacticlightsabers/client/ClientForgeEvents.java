@@ -72,6 +72,7 @@ public class ClientForgeEvents {
             if (active && cut > 0) playSwing(trainer);
         }
         state.pose.setForm(trainer.combatForm());
+        state.pose.setDual(trainer.combatForm()==CombatForm.JAR_KAI&&LightsaberItem.dual(trainer)&&state.push==0);
         applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
                 state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
@@ -112,7 +113,7 @@ public class ClientForgeEvents {
         var player = mc.player;
         if (player == null || player.isSpectator() || mc.hitResult == null
                 || !(player.getMainHandItem().getItem() instanceof LightsaberItem)
-                || !LightsaberItem.isActive(player.getMainHandItem())) return;
+                || !LightsaberItem.heldActive(player.getMainHandItem())) return;
         var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
                 player.isCreative()?5:3.5,.42,target->true);
         if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
@@ -153,7 +154,8 @@ public class ClientForgeEvents {
                 held = new Held(slot, blade, new CombatPose());
                 POSES.put(player, held);
             }
-            held.pose().setForm(cue == null ? CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)) : cue.form());
+            held.pose().setForm(cue == null ? LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG))) : cue.form());
+            held.pose().setDual(LightsaberItem.dual(player)&&LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)))==CombatForm.JAR_KAI);
             applyImpact(player,held.pose());
             held.pose().tick(guarding, -1, !ForceClient.active(player) && player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
         }
@@ -203,7 +205,7 @@ public class ClientForgeEvents {
         for (var player : wielders) {
             var stack = player.getMainHandItem();
             boolean active = player.isAlive() && !player.isSpectator()
-                    && stack.getItem() instanceof LightsaberItem && LightsaberItem.isActive(stack);
+                    && stack.getItem() instanceof LightsaberItem && LightsaberItem.heldActive(stack);
             if (player instanceof AbstractClientPlayer client) animate(client, active);
             else if (player instanceof PloKoon trainer) animateTrainer(trainer, active);
             if (!active) {
@@ -224,5 +226,6 @@ public class ClientForgeEvents {
         BladeLights.update(minecraft.level, wielders);
     }
 }
+
 
 

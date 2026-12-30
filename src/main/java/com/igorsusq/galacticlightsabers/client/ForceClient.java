@@ -53,6 +53,8 @@ public final class ForceClient {
     private record Beam(java.util.List<Track> tracks,long time,int age,int mode){}
     private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
     private static final WeakHashMap<Player,Long> throwsUntil=new WeakHashMap<>();
+    static boolean saberThrow(Player p){var b=beams.get(p);return b!=null&&b.mode==3||com.igorsusq.galacticlightsabers.item.LightsaberItem.inFlight(p.getMainHandItem());}
+    static float saberThrowAge(Player p){var b=beams.get(p);return b!=null&&b.mode==3?b.age+p.level().getGameTime()-b.time:0;}
     static boolean telekinetic(Player p){var b=beams.get(p);return b!=null&&b.mode==2||throwPulse(p)>0;}
     static float throwPulse(Player p){
         Long end=throwsUntil.get(p);return end==null?0:Math.max(0,Math.min(1,(end-p.level().getGameTime())/5F));
@@ -101,18 +103,18 @@ public final class ForceClient {
         while(ClientModEvents.ABILITIES.consumeClick())if(mc.screen==null)mc.setScreen(new ForceAbilityScreen());
         boolean tapped=false;
         while(ClientModEvents.CAST.consumeClick())tapped=true;
-        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || ability==ForceSelection.PUSH && tapped);
+        boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || (ability==ForceSelection.PUSH||ability==ForceSelection.SABER_THROW) && tapped);
         if(held!=down){
             down=held;
             if(!held)ModNetwork.force(ability==ForceSelection.TELEKINESIS&&mc.screen!=null?ForceSelection.CANCEL:0);
             else if(!ForceSelection.available(side,ability))mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
-            else if(!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
+            else if(ability!=ForceSelection.SABER_THROW&&!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
             else ModNetwork.force(3);
         }
         if(mc.screen==null && side!=0 && time%4==0){
             Beam b=beams.get(mc.player);
             if(b!=null || ready>time)mc.player.displayClientMessage(Component.literal(b!=null?
-                    b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
+                    b.mode==3?"§bМетание меча  •  G — вернуть":b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
@@ -187,3 +189,4 @@ public final class ForceClient {
         if(mc.level!=null)ForceLightField.draw(mc.level,event,buffers);
     }
 }
+

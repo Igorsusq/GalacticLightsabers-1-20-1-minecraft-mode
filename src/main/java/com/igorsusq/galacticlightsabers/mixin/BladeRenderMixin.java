@@ -34,12 +34,13 @@ abstract class BladeRenderMixin {
             PoseStack poses,MultiBufferSource buffers,Level level,int light,int overlay,int seed,CallbackInfo ci){
         if(!galacticlightsabers$owners.isEmpty())galacticlightsabers$owners.pop();
     }
-    @Inject(method={"render","m_115143_"},at=@At("HEAD"),require=0,remap=false)
+    @Inject(method={"render","m_115143_"},at=@At("HEAD"),cancellable=true,require=0,remap=false)
     private void galacticlightsabers$blade(ItemStack stack, ItemDisplayContext view, boolean left,
             PoseStack poses, MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci){
         if(!(stack.getItem() instanceof LightsaberItem saber))return;
         if(!view.firstPerson() && view!=ItemDisplayContext.THIRD_PERSON_LEFT_HAND
                 && view!=ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && view!=ItemDisplayContext.GROUND)return;
+        if(LightsaberItem.inFlight(stack)&&view!=ItemDisplayContext.GROUND){ci.cancel();return;}
         poses.pushPose();
         try {
             model.getTransforms().getTransform(view).apply(left,poses);
@@ -48,3 +49,4 @@ abstract class BladeRenderMixin {
         } finally { poses.popPose(); }
     }
 }
+

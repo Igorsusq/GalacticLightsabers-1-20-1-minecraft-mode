@@ -43,5 +43,8 @@
   "gui.galacticlightsabers.abilities.available": "Доступно",
   "gui.galacticlightsabers.abilities.telekinesis": "Телекинез",
   "gui.galacticlightsabers.telekinesis.no_target": "Наведи взгляд на доступную поверхность",
-  "entity.galacticlightsabers.telekinetic_mass": "Глыба Силы"
+  "entity.galacticlightsabers.telekinetic_mass": "Глыба Силы",
+  "item.galacticlightsabers.red_double_lightsaber": "Красный двусторонний световой меч",
+  "entity.galacticlightsabers.thrown_saber": "Летящий световой меч",
+  "gui.galacticlightsabers.abilities.saber_throw": "Бросок меча"
 }

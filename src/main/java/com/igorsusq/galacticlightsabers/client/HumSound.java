@@ -33,7 +33,7 @@ public class HumSound extends AbstractTickableSoundInstance {
     public void tick() {
         var stack = player.getMainHandItem();
         if (player.isRemoved() || !player.isAlive() || !(stack.getItem() instanceof LightsaberItem held)
-                || held.sounds() != saber.sounds() || !LightsaberItem.isActive(stack)) {
+                || held.sounds() != saber.sounds() || !LightsaberItem.heldActive(stack)) {
             stop();
             return;
         }
@@ -46,3 +46,4 @@ public class HumSound extends AbstractTickableSoundInstance {
         z = player.getZ();
     }
 }
+

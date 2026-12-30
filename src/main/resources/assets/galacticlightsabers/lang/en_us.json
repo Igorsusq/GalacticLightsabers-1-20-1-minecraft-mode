@@ -43,5 +43,8 @@
   "gui.galacticlightsabers.abilities.available": "Available",
   "gui.galacticlightsabers.abilities.telekinesis": "Telekinesis",
   "gui.galacticlightsabers.telekinesis.no_target": "Aim at an accessible solid surface",
-  "entity.galacticlightsabers.telekinetic_mass": "Force debris mass"
+  "entity.galacticlightsabers.telekinetic_mass": "Force debris mass",
+  "item.galacticlightsabers.red_double_lightsaber": "Red Double-Bladed Lightsaber",
+  "entity.galacticlightsabers.thrown_saber": "Thrown Lightsaber",
+  "gui.galacticlightsabers.abilities.saber_throw": "Saber Throw"
 }

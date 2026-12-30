@@ -26,10 +26,24 @@ public class LightsaberItem extends SwordItem {
 
     public enum Color { BLUE, GREEN, RED, PURPLE }
     private final Color color;
+    private final boolean staff;
+    public static final String THROWN_TAG="GLThrown";
+    public boolean isStaff(){return staff;}
+    public static boolean staff(ItemStack stack){return stack.getItem() instanceof LightsaberItem item&&item.isStaff();}
+    public static boolean heldActive(ItemStack stack){return stack.getItem() instanceof LightsaberItem&&isActive(stack)&&!inFlight(stack);}
+    public static boolean inFlight(ItemStack stack){return stack.hasTag()&&stack.getTag().getBoolean(THROWN_TAG);}
+    public static boolean dual(LivingEntity e){return heldActive(e.getMainHandItem())&&heldActive(e.getOffhandItem())&&!staff(e.getMainHandItem())&&!staff(e.getOffhandItem());}
+    public static com.igorsusq.galacticlightsabers.combat.CombatForm effective(LivingEntity e,com.igorsusq.galacticlightsabers.combat.CombatForm selected){
+        return com.igorsusq.galacticlightsabers.combat.CombatForm.effective(selected,dual(e),staff(e.getMainHandItem()));
+    }
 
     public LightsaberItem(Color color, Item.Properties properties) {
+        this(color,properties,false);
+    }
+    public LightsaberItem(Color color,Item.Properties properties,boolean staff) {
         // Player base (1) + iron tier bonus (2) + modifier (7) = 10 damage = 5 hearts.
-        super(Tiers.IRON, 7, -2.4F, properties);
+        super(Tiers.IRON, staff?8:7, -2.4F, properties);
+        this.staff=staff;
         this.color = color;
     }
 
@@ -39,7 +53,7 @@ public class LightsaberItem extends SwordItem {
             net.minecraft.world.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
             net.minecraft.world.entity.EquipmentSlot slot, ItemStack stack) {
         var modifiers=super.getAttributeModifiers(slot,stack);
-        if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND || isActive(stack))return modifiers;
+        if(slot!=net.minecraft.world.entity.EquipmentSlot.MAINHAND || heldActive(stack))return modifiers;
         var copy=com.google.common.collect.HashMultimap.create(modifiers);
         copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
         copy.removeAll(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
@@ -54,7 +68,7 @@ public class LightsaberItem extends SwordItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND || !isActive(stack))
+        if (hand != InteractionHand.MAIN_HAND || !heldActive(stack))
             return InteractionResultHolder.pass(stack);
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(stack);
@@ -65,10 +79,15 @@ public class LightsaberItem extends SwordItem {
 
     @Override
     public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
-        if (!isActive(stack) || user.getUsedItemHand() != InteractionHand.MAIN_HAND)
+        if (!heldActive(stack) || user.getUsedItemHand() != InteractionHand.MAIN_HAND)
             user.stopUsingItem();
     }
 
+    @Override public void inventoryTick(ItemStack stack,Level level,net.minecraft.world.entity.Entity entity,int slot,boolean selected){
+        super.inventoryTick(stack,level,entity,slot,selected);
+        if(!level.isClientSide&&inFlight(stack)&&(!(entity instanceof net.minecraft.server.level.ServerPlayer player)
+            ||!com.igorsusq.galacticlightsabers.combat.SaberThrow.owns(player,stack)))stack.removeTagKey(THROWN_TAG);
+    }
     public Color getColor() { return color; }
 
     public ModSounds.Set sounds() { return color == Color.RED ? ModSounds.SITH : ModSounds.JEDI; }
@@ -126,3 +145,4 @@ public class LightsaberItem extends SwordItem {
                 sound, SoundSource.PLAYERS, volume, 0.95F + source.getRandom().nextFloat() * 0.1F);
     }
 }
+

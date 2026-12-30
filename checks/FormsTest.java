@@ -6,6 +6,9 @@ import java.util.Random;
 
 public class FormsTest {
     public static void main(String[] args) {
+        assert CombatForm.effective(CombatForm.JAR_KAI,true,false)==CombatForm.JAR_KAI;
+        assert CombatForm.effective(CombatForm.JAR_KAI,false,false)==CombatForm.MAKASHI;
+        assert CombatForm.effective(CombatForm.SHII_CHO,false,true)==CombatForm.STAFF;
         var ready = new HashSet<CombatPose.Stance>();
         var guards = new HashSet<CombatPose.Stance>();
         for (var form : CombatForm.values()) {
@@ -99,7 +102,7 @@ public class FormsTest {
                     assert Float.isFinite(angle.pitch()+angle.yaw()+angle.roll());
             }
         }
-        System.out.println("9 unique forms, 324 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
+        System.out.println("11 unique weapon profiles, 396 attack paths, guard reactions, cancellation and 20000 mixed ticks OK");
     }
     static boolean close(CombatPose.Arc a, CombatPose.Arc b) {
         return Math.abs(a.side()-b.side())<.001 && Math.abs(a.lift()-b.lift())<.001
@@ -111,3 +114,4 @@ public class FormsTest {
             && Math.abs(a.roll()-b.roll())<.001 : a+" "+b;
     }
 }
+

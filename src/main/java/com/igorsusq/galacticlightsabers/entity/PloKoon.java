@@ -93,6 +93,7 @@ public final class PloKoon extends PathfinderMob {
     private void ignite() {
         if (ignited || !(saberStack().getItem() instanceof LightsaberItem saber)) return;
         LightsaberItem.setActive(saberStack(), true, level().getGameTime());
+        if(getOffhandItem().getItem() instanceof LightsaberItem)LightsaberItem.setActive(getOffhandItem(),true,level().getGameTime());
         level().playSound(null, blockPosition(), saber.sounds().ignite().get(), SoundSource.PLAYERS, .8F, 1F);
         ignited = true;
     }
@@ -103,6 +104,7 @@ public final class PloKoon extends PathfinderMob {
             LightsaberItem.setActive(saberStack(), false, level().getGameTime());
             level().playSound(null, blockPosition(), saber.sounds().retract().get(), SoundSource.PLAYERS, .8F, 1F);
         }
+        if(getOffhandItem().getItem() instanceof LightsaberItem)LightsaberItem.setActive(getOffhandItem(),false,level().getGameTime());
         ignited=false;
     }
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
@@ -117,6 +119,8 @@ public final class PloKoon extends PathfinderMob {
                 entityData.set(STUDENT,server.getId());
                 SaberGuard.resetStamina(this);
                 CombatForm form = CombatForm.fromName(server.getPersistentData().getString(CombatForm.TAG));
+                if(form==CombatForm.JAR_KAI){setItemSlot(EquipmentSlot.OFFHAND,saberStack().copy());setDropChance(EquipmentSlot.OFFHAND,-1);}
+                else setItemSlot(EquipmentSlot.OFFHAND,ItemStack.EMPTY);
                 entityData.set(FORM, form.ordinal());
                 signalCut(0);
                 plan=new TrainingPlan(form);
@@ -132,6 +136,7 @@ public final class PloKoon extends PathfinderMob {
     public void finish() {
         if (student != null && !student.isRemoved()) message(student,"stop");
         retract();
+        setItemSlot(EquipmentSlot.OFFHAND,ItemStack.EMPTY);
         signalCut(0);
         entityData.set(PUSH,false);
         entityData.set(STUDENT,-1);
@@ -186,3 +191,4 @@ public final class PloKoon extends PathfinderMob {
         }
     }
 }
+

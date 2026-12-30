@@ -24,11 +24,13 @@ final class SaberAnimations {
     static final class Layer implements IAnimation {
         private boolean left;
         private float cast,oldCast;
-        private boolean pushing,telekinetic;
+        private boolean pushing,telekinetic,saberThrow;
+        private float saberThrowAge;
         private float throwPulse,plant;
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
             oldCast=cast;
+            saberThrow=ForceClient.saberThrow(player);saberThrowAge=ForceClient.saberThrowAge(player);
             telekinetic=ForceClient.telekinetic(player);
             throwPulse=ForceClient.throwPulse(player);
             plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
@@ -55,12 +57,18 @@ final class SaberAnimations {
             if (next != null || (weight == 0 && before == 0)) pose = next;
             frame = null;
         }
-        @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0; }
+        @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0 || saberThrow; }
         @Override public void setupAnim(float partial) {
             frame = pose == null ? null : pose.frame(partial, age+partial,
                     yawBefore + partial*(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
         }
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
+            boolean primaryArm=name.equals(left?"leftArm":"rightArm");
+            if(saberThrow&&primaryArm&&type==TransformType.ROTATION){
+                float[] a=ForceHandPose.saberThrow(left?-1:1,saberThrowAge+partial,pitchNow);
+                return new Vec3f(a[0],a[1],a[2]);
+            }
+            if(saberThrow)return base;
             float power=oldCast+partial*(cast-oldCast);
             if(power>0 && (name.equals(left?"rightArm":"leftArm") || (!pushing && name.equals(left?"leftArm":"rightArm")))){
                 int side=name.equals("rightArm")?1:-1;
@@ -84,13 +92,16 @@ final class SaberAnimations {
             float blend = CombatPose.smooth(before + (weight-before)*partial);
             boolean main = name.equals(left ? "leftArm" : "rightArm");
             boolean support = name.equals(left ? "rightArm" : "leftArm");
-            boolean weapon = name.equals(left ? "leftItem" : "rightItem");
+            boolean secondWeapon=name.equals(left?"rightItem":"leftItem")&&pose.dualWeight(partial)>.001F;
+            boolean weapon = name.equals(left ? "leftItem" : "rightItem")||secondWeapon;
             int sign = left ? -1 : 1;
+            CombatPose.Frame itemFrame=secondWeapon?pose.offhandFrame(partial,age+partial,yawNow,pitchNow):frame;
+            if(secondWeapon){sign=-sign;blend*=pose.dualWeight(partial);}
             if (support) blend *= pose.supportWeight(partial);
             if (type == TransformType.POSITION) {
                 // playerAnimator uses absolute model pixels for limbs, local offsets for held items.
                 SaberRig.Point p;
-                if (weapon) p = frame.itemOffset();
+                if (weapon) p = itemFrame.itemOffset();
                 else if (main || support) p = frame.shoulder().mul(main ? 1 : -1);
                 else return base;
                 var target = new Vec3f(sign*(float)p.x(), weapon ? (float)p.y() : base.getY(), (float)p.z());
@@ -99,7 +110,7 @@ final class SaberAnimations {
             CombatPose.Angles a;
             if (main) a = frame.main();
             else if (support) a = frame.support();
-            else if (weapon) a = frame.blade();
+            else if (weapon) a = itemFrame.blade();
             else if (name.equals("torso")) a = new CombatPose.Angles(frame.lean(), frame.turn(), 0);
             else return base;
             float rad = (float)Math.PI/180;
@@ -107,4 +118,5 @@ final class SaberAnimations {
         }
     }
 }
+
 

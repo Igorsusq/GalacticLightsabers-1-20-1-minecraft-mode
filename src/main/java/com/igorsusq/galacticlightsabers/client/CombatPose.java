@@ -8,7 +8,10 @@ final class CombatPose {
     private static final int RESET_AFTER = 24;
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut, attackVariant, reactionSerial;
     private final int[] variants=new int[CombatForm.CUTS+1];
-    private boolean blocking;
+    private boolean blocking,dualRequested;
+    private float oldDual,dual;
+    void setDual(boolean value){dualRequested=value;}
+    float dualWeight(float pt){return smooth(oldDual+pt*(dual-oldDual));}
     private float oldFree, free;
     private float oldGuard, guard, oldGrip, grip, oldRecoil, recoil, pendingImpact;
     private float oldDeflect, deflect, oldLift, reactionLift, pendingDeflect, pendingLift;
@@ -52,6 +55,7 @@ final class CombatPose {
             carryAge = 0;
         } else if (carryAge < 2) carryAge++;
 
+        oldDual=dual;dual=approach(dual,dualRequested,1F/3);
         oldFree = free;
         free = approach(free, freeHand, 1F/3);
         oldGrip = grip;
@@ -101,7 +105,7 @@ final class CombatPose {
     int clip() { return blocking ? BLOCK : (sinceSwing < attackForm.duration(cut) ? cut : IDLE); }
     static int duration(int clip) { return CombatForm.SHII_CHO.duration(clip); }
     float guard(float partial) { return smooth(oldGuard + partial * (guard - oldGuard)); }
-    float supportWeight(float partial) { return smooth(oldFree + partial * (free - oldFree)); }
+    float supportWeight(float partial) { return Math.max(dualWeight(partial),smooth(oldFree + partial * (free - oldFree))); }
     float grip(float partial) { return smooth(oldGrip + partial * (grip - oldGrip)); }
     float recoil(float partial) { return oldRecoil + smooth(partial)*(recoil-oldRecoil); }
     Stance stance(float partial) { return before.toward(stance, smooth(partial)); }
@@ -129,6 +133,8 @@ final class CombatPose {
             case NIMAN -> new JointStyle(.80F,.90F,.85F,.80F);
             case JUYO -> new JointStyle(.90F,1.18F,1.15F,1.40F);
             case VAAPAD -> new JointStyle(.95F,1.27F,1.05F,1.30F);
+            case JAR_KAI -> new JointStyle(.77F,1.19F,.94F,1.16F);
+            case STAFF -> new JointStyle(.94F,1.35F,1.19F,1.27F);
         };
         Arc a=arc(partial);
         float drive=Math.min(1,Math.max(0,a.reach()));
@@ -143,7 +149,7 @@ final class CombatPose {
         float weight=switch(clip()==IDLE||blocking?form:attackForm){
             case SHII_CHO -> .82F;case MAKASHI -> .69F;case SORESU -> .45F;
             case ATARU -> 1.18F;case SHIEN -> .86F;case DJEM_SO -> 1.04F;
-            case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;
+            case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;case JAR_KAI -> .92F;case STAFF -> 1.10F;
         };
         float lateral=(float)Math.tanh(a.side())*weight;
         float drive=Math.min(1,a.reach())*weight;
@@ -171,8 +177,29 @@ final class CombatPose {
         return frame(partial,age,0,0);
     }
     Frame frame(float partial, float age, float yaw, float pitch) {
-        return SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch,
+        Frame main=SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch,
                 oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift));
+        float mix=dualWeight(partial);
+        if(mix<=0)return main;
+        Frame second=offhandFrame(partial,age,yaw,pitch);
+        Angles other=main.support.toward(new Angles(second.main.pitch,-second.main.yaw,-second.main.roll),mix);
+        var root=main.shoulder.mul(-1);
+        var hand=new SaberRig.Point(1,SaberRig.MAIN,0).rotate(other).add(root);
+        var elbow=ArticulatedRig.solve(root,hand,5.8,5.8,new SaberRig.Point(1,.1,.35)).joint();
+        return new Frame(main.main,other,main.blade,main.grip,main.turn,main.lean,main.shoulder,main.itemOffset,
+                main.hand,main.axis,main.elbowMain,elbow);
+    }
+    Frame offhandFrame(float partial,float age,float yaw,float pitch){
+        Arc primary=arc(partial);
+        // An independent mirrored attack: odd cuts lead with the main blade,
+        // even cuts lead with the support blade; every third cut crosses.
+        float lead=cut%2==0?1F:.60F;
+        float g=guard(partial);
+        Arc a=new Arc(primary.side()*lead,-primary.lift()*.72F,primary.reach()*lead,
+                -primary.wrist()*.82F,primary.overhead()*.65F,0,primary.stroke());
+        Stance off=FormMotion.ready(CombatForm.JAR_KAI).toward(FormMotion.guard(CombatForm.JAR_KAI),g);
+        return SaberRig.solve(a,off,0,g,recoil(partial),age,-yaw,pitch,-deflect*.85F,reactionLift*.65F);
     }
 }
+
 

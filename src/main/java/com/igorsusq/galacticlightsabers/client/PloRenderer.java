@@ -20,7 +20,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
     @Override public ResourceLocation getTextureLocation(PloKoon entity) { return SKIN; }
 
     static final class Model extends PlayerModel<PloKoon> {
-        private CombatPose.Frame frame;
+        private CombatPose.Frame frame,second;
         private float weight;
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(PloKoon trainer, float walk, float amount, float age, float yaw, float pitch) {
@@ -30,6 +30,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             var state = ClientForgeEvents.trainerPose(trainer);
             float partial = Math.max(0, Math.min(1, age-trainer.tickCount));
             frame = state == null ? null : state.frame(partial, age, yaw, pitch);
+            second=state!=null&&state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,yaw,pitch):null;
             weight = ClientForgeEvents.trainerWeight(trainer, partial);
             if (frame == null || weight == 0) return;
             shoulders(rightArm, frame.shoulder(), weight);
@@ -55,18 +56,20 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
         }
         @Override public void translateToHand(HumanoidArm arm, PoseStack stack) {
             super.translateToHand(arm, stack);
-            if (arm == HumanoidArm.RIGHT && frame != null) {
+            CombatPose.Frame f=arm==HumanoidArm.RIGHT?frame:second;
+            int sign=arm==HumanoidArm.RIGHT?1:-1;
+            if (f != null) {
                 // Move to the same coordinate system used by playerAnimator for rightItem.
                 // Vanilla applies this basis and translation after translateToHand returns.
                 stack.mulPose(Axis.XP.rotationDegrees(-90));
                 stack.mulPose(Axis.YP.rotationDegrees(180));
-                stack.translate(1/16F,2/16F,-10/16F);
-                var offset=frame.itemOffset().mul(weight/16);
-                stack.translate(offset.x(),offset.y(),offset.z());
-                stack.mulPose(Axis.ZP.rotationDegrees(frame.blade().roll()*weight));
-                stack.mulPose(Axis.YP.rotationDegrees(frame.blade().yaw()*weight));
-                stack.mulPose(Axis.XP.rotationDegrees(frame.blade().pitch()*weight));
-                stack.translate(-1/16F,-2/16F,10/16F);
+                stack.translate(sign/16F,2/16F,-10/16F);
+                var offset=f.itemOffset().mul(weight/16);
+                stack.translate(sign*offset.x(),offset.y(),offset.z());
+                stack.mulPose(Axis.ZP.rotationDegrees(sign*f.blade().roll()*weight));
+                stack.mulPose(Axis.YP.rotationDegrees(sign*f.blade().yaw()*weight));
+                stack.mulPose(Axis.XP.rotationDegrees(f.blade().pitch()*weight));
+                stack.translate(-sign/16F,-2/16F,10/16F);
                 stack.mulPose(Axis.YP.rotationDegrees(-180));
                 stack.mulPose(Axis.XP.rotationDegrees(90));
             }
@@ -82,5 +85,6 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
+
 
 

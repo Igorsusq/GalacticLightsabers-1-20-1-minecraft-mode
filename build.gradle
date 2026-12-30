@@ -87,7 +87,7 @@ tasks.register('verifySaberAssets') {
         assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
         assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
         def textures = [] as Set
-        ['blue','green','purple','red'].each { color ->
+        ['blue','green','purple','red','red_double'].each { color ->
             def name = "${color}_lightsaber"
             def base = readJson("models/item/${name}.json")
             assert base.overrides.size() == 10
@@ -142,7 +142,7 @@ tasks.register('verifySaberAssets') {
                 clips.each { id -> assert new File(assets, "sounds/${pathOf(id)}.ogg").length() > 0 }
             }
         }
-        logger.lifecycle("Verified all four hilts, 40 blade frames, ${textures.size()} textures and both sound sets.")
+        logger.lifecycle("Verified all five hilts, 50 blade frames, ${textures.size()} textures and both sound sets.")
     }
 }
 tasks.named('check') { dependsOn 'verifySaberAssets' }
@@ -168,13 +168,15 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java',
             'checks/MenuSequenceTest.java',
             'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java',
+            'checks/SaberThrowTest.java',
             'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
     classpath = files()
     destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest','combat.SaberThrowTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
@@ -242,6 +244,7 @@ processResources {
         fileJson.text = groovy.json.JsonOutput.toJson(entries)
     }
 }
+
 
 
 

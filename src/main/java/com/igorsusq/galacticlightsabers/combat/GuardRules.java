@@ -15,6 +15,12 @@ final class GuardRules {
                 && (lastSuccess == null || tick < lastSuccess || tick - lastSuccess >= 20);
     }
 
+    static int cost(CombatForm form){return form==CombatForm.STAFF?20:form==CombatForm.JAR_KAI?22:25;}
+    static boolean canParry(CombatForm form,int heldTicks,long tick,Long lastSuccess){
+        int window=form==CombatForm.STAFF?5:form==CombatForm.JAR_KAI?5:4;
+        return heldTicks>=0&&heldTicks<window&&(lastSuccess==null||tick<lastSuccess||tick-lastSuccess>=20);
+    }
+
     static double pushStrength(double distance, double alignment) {
         if (distance<=0 || distance>8 || alignment<Math.cos(Math.toRadians(35))) return 0;
         return 1.65-.1*distance;
@@ -36,5 +42,6 @@ final class GuardRules {
         return energy>0?0:damage*.8F;
     }
 }
+
 
 

@@ -36,7 +36,7 @@ public final class BladeLights {
                     && ComplementaryHeldLight.ownsLocalLight()) continue;
             for (var hand : InteractionHand.values()) {
                 var stack = player.getItemInHand(hand);
-                if (!(stack.getItem() instanceof LightsaberItem saber)) continue;
+                if (!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack)) continue;
                 float length = LightsaberItem.getBladeProgress(stack, level.getGameTime(), 0);
                 if (length <= 0) continue;
                 var origin = player.getEyePosition();
@@ -84,8 +84,18 @@ public final class BladeLights {
                         pos = BlockPos.containing(origin);
                     if (level.getBlockState(pos).getLightBlock(level, pos) >= 15) continue;
                     add(next, pos.asLong(), length);
+                    if(saber.isStaff()){
+                        Vec3 rear=origin.add(side).add(0,-.28,0).subtract(look.scale(.30+sample*.17*length));
+                        BlockPos rearPos=BlockPos.containing(rear);
+                        if(level.hasChunkAt(rearPos)&&level.getBlockState(rearPos).getLightBlock(level,rearPos)<15)
+                            add(next,rearPos.asLong(),length);
+                    }
                 }
             }
+        }
+        if(level!=null)for(var e:level.entitiesForRendering())if(e instanceof com.igorsusq.galacticlightsabers.entity.ThrownSaber flight){
+            BlockPos pos=flight.blockPosition();
+            if(level.hasChunkAt(pos)&&level.getBlockState(pos).getLightBlock(level,pos)<15)add(next,pos.asLong(),1);
         }
         BladeHeat.lights(level,next);
         publish(engine, next, level != null && level.getGameTime() % 10 == 0);
@@ -111,4 +121,5 @@ public final class BladeLights {
         }
     }
 }
+
 

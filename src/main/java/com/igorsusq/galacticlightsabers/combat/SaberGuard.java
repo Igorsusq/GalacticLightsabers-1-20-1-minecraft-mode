@@ -37,7 +37,7 @@ public final class SaberGuard {
     private static boolean armed(LivingEntity entity) {
         return (entity instanceof Player || entity instanceof PloKoon) && entity.isAlive() && !entity.isSpectator()
                 && entity.getMainHandItem().getItem() instanceof LightsaberItem
-                && LightsaberItem.isActive(entity.getMainHandItem());
+                && LightsaberItem.heldActive(entity.getMainHandItem());
     }
     public static boolean raised(LivingEntity entity) {
         return armed(entity) && entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.MAIN_HAND
@@ -62,7 +62,10 @@ public final class SaberGuard {
         if(e instanceof PloKoon trainer)trainer.syncStamina(value);
         if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
     }
-    private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-25));}
+    private static CombatForm style(LivingEntity e){
+        return LightsaberItem.effective(e,e instanceof PloKoon npc?npc.combatForm():CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
+    }
+    private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-GuardRules.cost(style(e))));}
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
         if(e.level().isClientSide || !ENERGY.containsKey(e))return;
@@ -77,12 +80,22 @@ public final class SaberGuard {
     }
     static boolean lightningImpact(LivingEntity defender) {
         long tick=defender.level().getGameTime();
-        boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
+        boolean perfect=GuardRules.canParry(style(defender),defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
                 && (defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()));
         if(perfect)LAST_PARRY.put(defender,tick);
         spend(defender);
         feedback(defender,perfect,true);
         return perfect;
+    }
+    public static float thrownImpact(LivingEntity defender,LivingEntity caster,float damage,net.minecraft.world.phys.Vec3 position){
+        if(!raised(defender)||!GuardRules.inFront(defender.getYRot(),position.x-defender.getX(),position.z-defender.getZ()))return damage;
+        float remainder=residual(defender,damage);
+        if(lightningImpact(defender)){
+            if(defender instanceof ServerPlayer p)SaberStrikes.parry(p);
+            if(defender instanceof PloKoon npc)npc.parry();
+            return 0;
+        }
+        return remainder;
     }
     static float residual(LivingEntity defender,float amount){return GuardRules.reducedDamage(amount,energy(defender));}
     private static LivingEntity threat(LivingEntity defender, DamageSource source) {
@@ -108,7 +121,7 @@ public final class SaberGuard {
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
         if (raised(defender)) {
-            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
+            if (!GuardRules.canParry(style(defender),defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
             spend(defender);
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
@@ -232,4 +245,5 @@ public final class SaberGuard {
         }
     }
 }
+
 

@@ -11,13 +11,22 @@ import java.util.WeakHashMap;
 
 /** Third-person fallback for installations without PlayerAnimator. */
 public final class SaberVanillaPose {
-    private record Held(CombatPose.Frame frame,int sign){}
+    private record Held(CombatPose.Frame frame,CombatPose.Frame second,int sign){}
     private static final WeakHashMap<PlayerModel<?>,Held> FRAMES=new WeakHashMap<>();
     private SaberVanillaPose(){}
     public static void setup(PlayerModel<?> model,LivingEntity entity,float age,float yaw,float pitch){
         FRAMES.remove(model);
         ArticulatedModel.clear(model);
         if(!(entity instanceof AbstractClientPlayer player))return;
+        if(ForceClient.saberThrow(player)){
+            if(!ClientModEvents.animationsEnabled){
+                int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
+                float[] a=ForceHandPose.saberThrow(sign,ForceClient.saberThrowAge(player),pitch);
+                (sign==1?model.rightArm:model.leftArm).setRotation(a[0],a[1],a[2]);
+                model.rightSleeve.copyFrom(model.rightArm);model.leftSleeve.copyFrom(model.leftArm);
+            }
+            return;
+        }
         if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         var state=ClientForgeEvents.pose(player);
         if(state==null){
@@ -37,7 +46,7 @@ public final class SaberVanillaPose {
         float supportWeight=ForceClient.telekinetic(player)?0:state.supportWeight(partial);
         ArticulatedModel.configure(model,frame,state.feet(partial),state.joints(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
         if(ClientModEvents.animationsEnabled)return;
-        FRAMES.put(model,new Held(frame,sign));
+        FRAMES.put(model,new Held(frame,state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,sign*yaw,pitch):null,sign));
         ModelPart main=sign==1?model.rightArm:model.leftArm;
         ModelPart support=sign==1?model.leftArm:model.rightArm;
         apply(main,frame.shoulder(),frame.main(),sign,1);
@@ -69,9 +78,11 @@ public final class SaberVanillaPose {
     }
     public static void item(PlayerModel<?> model,HumanoidArm arm,PoseStack pose){
         Held h=FRAMES.get(model);
-        if(h==null||arm!=(h.sign==1?HumanoidArm.RIGHT:HumanoidArm.LEFT))return;
-        int sign=h.sign;
-        var f=h.frame;
+        if(h==null)return;
+        boolean main=arm==(h.sign==1?HumanoidArm.RIGHT:HumanoidArm.LEFT);
+        if(!main&&h.second==null)return;
+        int sign=main?h.sign:-h.sign;
+        var f=main?h.frame:h.second;
         pose.mulPose(Axis.XP.rotationDegrees(-90));
         pose.mulPose(Axis.YP.rotationDegrees(180));
         pose.translate(sign/16F,2/16F,-10/16F);
@@ -85,4 +96,5 @@ public final class SaberVanillaPose {
         pose.mulPose(Axis.XP.rotationDegrees(90));
     }
 }
+
 

@@ -50,7 +50,7 @@ public final class BladeHeat {
         if(level!=world){world=level;marks.clear();}
     }
     private static BlockHitResult clip(ClientLevel level,Entity owner,Vec3 a,Vec3 b){
-        return level.clip(new ClipContext(a,b,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,owner));
+        return level.clip(new ClipContext(a,b,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,owner));
     }
     private static Vec3 normal(Direction d){return Vec3.atLowerCornerOf(d.getNormal());}
     private static boolean deposit(ClientLevel l,BlockHitResult hit,double now){
@@ -58,10 +58,10 @@ public final class BladeHeat {
         BlockPos pos=hit.getBlockPos().immutable();
         if(!l.hasChunkAt(pos))return false;
         BlockState state=l.getBlockState(pos);
-        if(state.isAir()||state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock||state.getCollisionShape(l,pos).isEmpty())return false;
+        if(state.isAir()||state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock||state.getShape(l,pos).isEmpty())return false;
         Vec3 at=hit.getLocation(),n=normal(hit.getDirection());
         AABB matched=null;
-        for(AABB local:state.getCollisionShape(l,pos).toAabbs()){
+        for(AABB local:state.getShape(l,pos).toAabbs()){
             AABB box=local.move(pos.getX(),pos.getY(),pos.getZ());
             if(!box.inflate(.025).contains(at))continue;
             double face=hit.getDirection().getAxis().choose(n.x>0?box.maxX:box.minX,n.y>0?box.maxY:box.minY,n.z>0?box.maxZ:box.minZ);
@@ -78,9 +78,9 @@ public final class BladeHeat {
         // Align each core to its own grid cell, leaving the contact face unchanged.
         Vec3 grid=new Vec3(pos.getX()+key.x*CELL,pos.getY()+key.y*CELL,pos.getZ()+key.z*CELL);
         Direction.Axis axis=hit.getDirection().getAxis();
-        Vec3 center=new Vec3(axis==Direction.Axis.X?at.x:Math.max(matched.minX,Math.min(matched.maxX,grid.x)),
-                axis==Direction.Axis.Y?at.y:Math.max(matched.minY,Math.min(matched.maxY,grid.y)),
-                axis==Direction.Axis.Z?at.z:Math.max(matched.minZ,Math.min(matched.maxZ,grid.z)));
+        Vec3 center=new Vec3(axis==Direction.Axis.X?(n.x>0?matched.maxX:matched.minX):Math.max(matched.minX+.0005,Math.min(matched.maxX-.0005,grid.x)),
+                axis==Direction.Axis.Y?(n.y>0?matched.maxY:matched.minY):Math.max(matched.minY+.0005,Math.min(matched.maxY-.0005,grid.y)),
+                axis==Direction.Axis.Z?(n.z>0?matched.maxZ:matched.minZ):Math.max(matched.minZ+.0005,Math.min(matched.maxZ-.0005,grid.z)));
         marks.put(key,new Mark(center,state,matched,now));
         return true;
     }
@@ -105,31 +105,22 @@ public final class BladeHeat {
             var hit=clip(l,owner,a,b.add(b.subtract(a).normalize().scale(.035)));
             if(deposit(l,hit,now))recent=hit;
         }
+        // A sweep must not heat the exit face of an opaque block. Each
+        // sampled movement is clipped to the first face visible from its
+        // interpolated hilt; never probe outward from inside the solid.
         if(continuous)for(int i=0;i<=along;i++){
             double u=i/(double)along;
             Vec3 a=oldRoot.lerp(oldTip,u),b=root.lerp(tip,u);
             if(a.distanceToSqr(b)<.00001)continue;
             var hit=clip(l,owner,a,b);
-            if(deposit(l,hit,now))recent=hit;
-        }
-        // A blade travelling tangentially across a wall may start and end inside
-        // the same shape. Probe outwards to its nearest face, without marking liquid.
-        for(int i=0;i<=along;i++){
-            Vec3 sample=root.lerp(tip,i/(double)along);BlockPos pos=BlockPos.containing(sample);
-            if(!l.hasChunkAt(pos))continue;
-            BlockState s=l.getBlockState(pos);
-            if(s.isAir()||s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)continue;
-            for(AABB local:s.getCollisionShape(l,pos).toAabbs()){
-                AABB box=local.move(pos.getX(),pos.getY(),pos.getZ());
-                if(!box.contains(sample))continue;
-                double[] gaps={sample.x-box.minX,box.maxX-sample.x,sample.y-box.minY,box.maxY-sample.y,sample.z-box.minZ,box.maxZ-sample.z};
-                Direction[] dirs={Direction.WEST,Direction.EAST,Direction.DOWN,Direction.UP,Direction.NORTH,Direction.SOUTH};
-                int nearest=0;for(int k=1;k<6;k++)if(gaps[k]<gaps[nearest])nearest=k;
-                if(gaps[nearest]>.12)continue;
-                Vec3 outside=sample.add(normal(dirs[nearest]).scale(gaps[nearest]+.025));
-                var hit=clip(l,owner,outside,sample);
-                if(deposit(l,hit,now))recent=hit;
-            }
+            if(hit.getType()!=HitResult.Type.BLOCK||hit.isInside())continue;
+            double f=Math.max(0,Math.min(1,a.distanceTo(hit.getLocation())/a.distanceTo(b)));
+            Vec3 hilt=oldRoot.lerp(root,f);
+            Vec3 inside=hit.getLocation().subtract(normal(hit.getDirection()).scale(.008));
+            var first=clip(l,owner,hilt,inside);
+            if(first.getType()==HitResult.Type.BLOCK&&!first.isInside()
+                    &&first.getBlockPos().equals(hit.getBlockPos())&&first.getDirection()==hit.getDirection()
+                    &&deposit(l,first,now))recent=first;
         }
         if(recent!=null&&now-trace.spark>=2.1){
             trace.spark=now;
@@ -200,9 +191,15 @@ public final class BladeHeat {
             if(!world.hasChunkAt(k.block)||world.getBlockState(k.block)!=m.state||m.point.distanceToSqr(cam)>48*48)continue;
             var glow=HeatMath.at(now-m.born);if(glow.alpha()==0)continue;
             Vec3 n=normal(k.face);
-            if(cam.subtract(m.point).dot(n)<0)continue;
-            quad(out,pose,m,cam,n,glow.radius()*2.0,glow.rgb(),glow.alpha()/4,.003,true);
-            quad(out,pose,m,cam,n,glow.radius(),glow.rgb(),glow.alpha(),.004,false);
+            if(cam.subtract(m.point).dot(n)<=.001)continue;
+            // Do not rely solely on a shader pack's translucent depth buffer.
+            // Ray test against visible block outlines (including thin snow).
+            Vec3 visible=m.point.add(n.scale(.009));
+            var viewer=mc.getCameraEntity();
+            if(viewer==null||clip(world,viewer,cam,visible).getType()!=HitResult.Type.MISS)continue;
+            // Stable face-local depth: avoids z-fighting when viewed obliquely.
+            quad(out,pose,m,cam,n,glow.radius()*2.0,glow.rgb(),glow.alpha()/4,.009,true);
+            quad(out,pose,m,cam,n,glow.radius(),glow.rgb(),glow.alpha(),.010,false);
         }
         buffers.endBatch(HEAT);
     }
@@ -221,4 +218,5 @@ public final class BladeHeat {
         }
     }
 }
+
 

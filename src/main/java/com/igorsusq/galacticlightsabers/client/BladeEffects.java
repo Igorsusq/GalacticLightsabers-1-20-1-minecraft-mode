@@ -36,7 +36,9 @@ public final class BladeEffects {
         final BladeHeat.Trace heat=new BladeHeat.Trace();
         void reset(){samples.clear();heat.reset();}
     }
-    private static final Map<ItemStack,Track> history=new WeakHashMap<>();
+    private static final Map<ItemStack,Track> history=new WeakHashMap<>(),rearHistory=new WeakHashMap<>();
+    private static boolean flying;
+    static void flying(boolean enabled){flying=enabled;}
     private static final Map<Integer,WorldBlade> blades=new HashMap<>();
     private static final Deque<Burst> bursts=new ArrayDeque<>();
     private static java.lang.ref.WeakReference<Object> world=new java.lang.ref.WeakReference<>(null);
@@ -45,7 +47,7 @@ public final class BladeEffects {
     private static double clock(Minecraft mc){
         if(world.get()!=mc.level){
             world=new java.lang.ref.WeakReference<>(mc.level);
-            history.clear();blades.clear();bursts.clear();worldView=null;viewWorld=null;
+            history.clear();rearHistory.clear();blades.clear();bursts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
     }
@@ -90,23 +92,30 @@ public final class BladeEffects {
     }
     public static void draw(ItemStack stack,LightsaberItem saber,ItemDisplayContext view,Matrix4f pose,
                             MultiBufferSource buffers,LivingEntity owner,boolean left){
+        drawEnd(stack,saber,view,pose,buffers,owner,left,false);
+        if(saber.isStaff())drawEnd(stack,saber,view,pose,buffers,owner,left,true);
+    }
+    private static void drawEnd(ItemStack stack,LightsaberItem saber,ItemDisplayContext view,Matrix4f pose,
+                            MultiBufferSource buffers,LivingEntity owner,boolean left,boolean rear){
         var mc=Minecraft.getInstance();
         if(mc.level==null)return;
         double now=clock(mc);
         float length=LightsaberItem.getBladeProgress(stack,mc.level.getGameTime(),mc.getFrameTime());
         boolean first=view.firstPerson();
         if(first&&owner==null)owner=mc.player;
-        boolean main=owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
+        boolean main=!rear&&owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
         if(length<.05f){
-            history.remove(stack);
+            (rear?rearHistory:history).remove(stack);
             if(main)blades.remove(owner.getId());
             return;
         }
         int rgb=switch(saber.getColor()){
             case BLUE->0x269cff; case GREEN->0x38ff76; case RED->0xff263b; case PURPLE->0xc34aff;
         };
-        Vec3 a=vec(pose.transformPosition(new Vector3f(0,-.5f,0)));
-        Vec3 b=vec(pose.transformPosition(new Vector3f(0,-.5f+1.98f*length,0)));
+        float start=saber.isStaff()?(rear?-.4125F:.4125F):-.5F;
+        float extended=saber.isStaff()?1.075F:1.98F;
+        Vec3 a=vec(pose.transformPosition(new Vector3f(0,start,0)));
+        Vec3 b=vec(pose.transformPosition(new Vector3f(0,start+(rear?-1:1)*extended*length,0)));
         if(a.lengthSqr()>64*64)return;
         Vec3 axis=b.subtract(a), side=axis.cross(a).normalize();
         if(side.lengthSqr()<.01)side=new Vec3(1,0,0);
@@ -120,7 +129,7 @@ public final class BladeEffects {
         Vec3 worldTip=viewWorld==null?null:transform(viewWorld,b).add(camera);
         boolean worldSpace=!first&&worldRoot!=null;
         Sample current=new Sample(worldSpace?worldRoot:a,worldSpace?worldTip:b,now,view);
-        var track=history.computeIfAbsent(stack,k->new Track());
+        var track=(rear?rearHistory:history).computeIfAbsent(stack,k->new Track());
         var samples=track.samples;
         Sample last=samples.peekFirst();
         if(last!=null&&(last.view!=view||!BladeFxMath.fresh(now-last.time,last.root.distanceToSqr(current.root))))track.reset();
@@ -137,7 +146,7 @@ public final class BladeEffects {
         if(LightsaberItem.isActive(stack)&&(physical||dropped)){
             BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now);
         }else track.heat.reset();
-        if(length<.98f||view==ItemDisplayContext.GROUND){samples.clear();return;}
+        if(length<.98f||view==ItemDisplayContext.GROUND&&!flying){samples.clear();return;}
         while(!samples.isEmpty()&&now-samples.getLast().time>TRAIL_LIFE)samples.removeLast();
         Vec3 root=a,tip=b;
         double time=now;
@@ -242,3 +251,4 @@ public final class BladeEffects {
         buffers.endBatch(GLOW);
     }
 }
+

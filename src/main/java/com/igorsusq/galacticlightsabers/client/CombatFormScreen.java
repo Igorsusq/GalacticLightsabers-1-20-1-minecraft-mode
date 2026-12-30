@@ -11,14 +11,14 @@ import org.lwjgl.glfw.GLFW;
 /** Radial combat-form selector, styled after the supplied navy/gold reference. */
 public final class CombatFormScreen extends Screen {
     private static final CombatForm[] SECTORS = {CombatForm.SHII_CHO, CombatForm.MAKASHI,
-            CombatForm.SORESU, CombatForm.ATARU, CombatForm.SHIEN, CombatForm.NIMAN, CombatForm.JUYO};
+            CombatForm.SORESU, CombatForm.ATARU, CombatForm.SHIEN, CombatForm.NIMAN, CombatForm.JUYO, CombatForm.JAR_KAI};
     private static final int GOLD=0xFFE2C17A, BLUE=0xFF253B50, MUTED=0xFFB5C0C9;
     private int selected;
     private CombatForm form;
     public CombatFormScreen(CombatForm current) {
         super(Component.literal("Боевые формы"));
-        form=current;
-        for(int i=0;i<7;i++) if (i==4 ? current==CombatForm.SHIEN||current==CombatForm.DJEM_SO
+        form=current==CombatForm.STAFF?CombatForm.SHII_CHO:current;
+        for(int i=0;i<FormMenuLayout.SECTORS;i++) if (i==4 ? current==CombatForm.SHIEN||current==CombatForm.DJEM_SO
                 : i==6 ? current==CombatForm.JUYO||current==CombatForm.VAAPAD : SECTORS[i]==current) selected=i;
     }
     @Override public boolean isPauseScreen(){return false;}
@@ -29,10 +29,10 @@ public final class CombatFormScreen extends Screen {
         circle(g,cx,cy,r,0xFF536B7D,2); circle(g,cx,cy,r-5,BLUE,1);
         circle(g,cx,cy,inner,GOLD,2);
         g.drawCenteredString(font,"ФОРМЫ БОЯ",cx,Math.max(8,cy-r-22),GOLD);
-        for(int i=0;i<7;i++){
+        for(int i=0;i<FormMenuLayout.SECTORS;i++){
             double a=Math.toRadians(FormMenuLayout.angle(i));
-            line(g,cx+(int)(Math.cos(a)*inner),cy+(int)(Math.sin(a)*inner),cx+(int)(Math.cos(a)*r),cy+(int)(Math.sin(a)*r),i==selected||i==(selected+1)%7?GOLD:0xFF506273);
-            double m=Math.toRadians(FormMenuLayout.angle(i)+180.0/7);
+            line(g,cx+(int)(Math.cos(a)*inner),cy+(int)(Math.sin(a)*inner),cx+(int)(Math.cos(a)*r),cy+(int)(Math.sin(a)*r),i==selected||i==(selected+1)%FormMenuLayout.SECTORS?GOLD:0xFF506273);
+            double m=Math.toRadians(FormMenuLayout.angle(i)+180.0/FormMenuLayout.SECTORS);
             int x=cx+(int)(Math.cos(m)*r*.72), y=cy+(int)(Math.sin(m)*r*.72);
             int col=i==selected?GOLD:MUTED;
             g.drawCenteredString(font,SECTORS[i].roman(),x,y-15,col);
@@ -53,7 +53,7 @@ public final class CombatFormScreen extends Screen {
         if(FormMenuLayout.hit(mx-cx,my-cy,r)==FormMenuLayout.CONFIRM)g.renderTooltip(font,Component.literal(form.description()),mx,my);
     }
     private String sectorTitle(int i){return i==4?"Шиен / Джем Со":i==6?"Джуйо / Ваапад":SECTORS[i].title();}
-    private String sectorHint(int i){return switch(i){case 0->"широкие атаки";case 1->"дуэль";case 2->"защита";case 3->"акробатика";case 4->"контратака";case 5->"баланс";default->"агрессия";};}
+    private String sectorHint(int i){return switch(i){case 0->"широкие атаки";case 1->"дуэль";case 2->"защита";case 3->"акробатика";case 4->"контратака";case 5->"баланс";case 6->"агрессия";default->"два меча";};}
     static void circle(GuiGraphics g,int x,int y,int r,int c,int t){for(int d=0;d<360;d++){double a=Math.toRadians(d);g.fill(x+(int)(Math.cos(a)*r),y+(int)(Math.sin(a)*r),x+(int)(Math.cos(a)*r)+t,y+(int)(Math.sin(a)*r)+t,c);}}
     static void line(GuiGraphics g,int x1,int y1,int x2,int y2,int c){int n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));for(int i=0;i<=n;i++){float t=n==0?0:(float)i/n;int x=Mth.floor(Mth.lerp(t,x1,x2)),y=Mth.floor(Mth.lerp(t,y1,y2));g.fill(x,y,x+2,y+2,c);}}
     @Override public boolean mouseClicked(double x,double y,int button){
@@ -69,7 +69,8 @@ public final class CombatFormScreen extends Screen {
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){ModNetwork.sendCombatForm(form.ordinal());onClose();return true;}
-        if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT){selected=Math.floorMod(selected+(key==GLFW.GLFW_KEY_RIGHT?1:-1),7);form=SECTORS[selected];return true;}
+        if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT){selected=Math.floorMod(selected+(key==GLFW.GLFW_KEY_RIGHT?1:-1),FormMenuLayout.SECTORS);form=SECTORS[selected];return true;}
         return super.keyPressed(key,scan,mods);
     }
 }
+

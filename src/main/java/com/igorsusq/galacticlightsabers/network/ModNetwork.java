@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="18";
+    private static final String PROTOCOL="19";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -162,11 +162,14 @@ public final class ModNetwork {
             ServerPlayer player=c.get().getSender();
             if(player==null||!player.isAlive()||player.isSpectator())return;
             ItemStack stack=player.getMainHandItem();
-            if(!(stack.getItem() instanceof LightsaberItem saber))return;
+            if(!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack))return;
             boolean active=!LightsaberItem.isActive(stack);
             if (!active) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
             if(!active&&com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player))player.stopUsingItem();
             LightsaberItem.setActive(stack,active,player.level().getGameTime());
+            ItemStack off=player.getOffhandItem();
+            if(off.getItem() instanceof LightsaberItem&&!LightsaberItem.staff(stack)&&!LightsaberItem.staff(off))
+                LightsaberItem.setActive(off,active,player.level().getGameTime());
             player.level().playSound(null,player.blockPosition(),active?saber.sounds().ignite().get():saber.sounds().retract().get(),
                     net.minecraft.sounds.SoundSource.PLAYERS,.8F,1F);
             player.getInventory().setChanged();
@@ -179,7 +182,7 @@ public final class ModNetwork {
         static SetCombatFormPacket decode(FriendlyByteBuf b){return new SetCombatFormPacket(b.readVarInt());}
         static void handle(SetCombatFormPacket p,Supplier<NetworkEvent.Context> c){
             ServerPlayer player=c.get().getSender();
-            if(player==null||!player.isAlive()||player.isSpectator()||p.id<0||p.id>=CombatForm.values().length)return;
+            if(player==null||!player.isAlive()||player.isSpectator()||p.id<0||p.id>=CombatForm.values().length||CombatForm.safe(p.id)==CombatForm.STAFF)return;
             player.getPersistentData().putString(CombatForm.TAG,CombatForm.safe(p.id).name());
             CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->player),
                     new SyncCombatFormPacket(player.getId(),p.id));
@@ -199,4 +202,5 @@ public final class ModNetwork {
     }
     private ModNetwork(){}
 }
+
 

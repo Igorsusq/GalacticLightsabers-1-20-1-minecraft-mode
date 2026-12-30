@@ -23,6 +23,7 @@ public class ClientModEvents {
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer::new);
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
+        e.registerEntityRenderer(ModEntities.THROWN_SABER.get(),ThrownSaberRenderer::new);
     }
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
     static final KeyMapping ABILITIES=new KeyMapping("key.galacticlightsabers.abilities",GLFW.GLFW_KEY_J,"key.categories.galacticlightsabers");
@@ -40,7 +41,7 @@ public class ClientModEvents {
             animationsEnabled=net.minecraftforge.fml.ModList.get().isLoaded("playeranimator");
             if(animationsEnabled)SaberAnimations.register();
             registerBladeProperty(ModItems.BLUE_LIGHTSABER.get());registerBladeProperty(ModItems.GREEN_LIGHTSABER.get());
-            registerBladeProperty(ModItems.RED_LIGHTSABER.get());registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
+            registerBladeProperty(ModItems.RED_LIGHTSABER.get());registerBladeProperty(ModItems.RED_DOUBLE_LIGHTSABER.get());registerBladeProperty(ModItems.PURPLE_LIGHTSABER.get());
         });
     }
     private static void registerBladeProperty(Item item){
@@ -51,3 +52,4 @@ public class ClientModEvents {
                 });
     }
 }
+

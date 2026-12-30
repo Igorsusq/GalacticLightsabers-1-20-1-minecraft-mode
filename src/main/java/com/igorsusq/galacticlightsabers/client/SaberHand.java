@@ -28,7 +28,8 @@ import org.joml.Vector3f;
 public final class SaberHand implements IClientItemExtensions {
     private record View(float x,float y,float z,float yaw,float elevation,float wrist,float grip){}
     private static View view(CombatPose state,LocalPlayer player,int side,float partial,float equip){
-        var frame=state.frame(partial,player.tickCount+partial);
+        boolean second=side!=(player.getMainArm()==HumanoidArm.RIGHT?1:-1);
+        var frame=second?state.offhandFrame(partial,player.tickCount+partial,0,0):state.frame(partial,player.tickCount+partial);
         var hand=frame.hand();
         var axis=frame.axis();
         double focus=state.arc(partial).focus(), guard=state.guard(partial);
@@ -56,14 +57,13 @@ public final class SaberHand implements IClientItemExtensions {
     }
 
     private static boolean eligible(LocalPlayer player,HumanoidArm arm,ItemStack stack){
-        return arm==player.getMainArm()&&stack.getItem() instanceof LightsaberItem
-                && LightsaberItem.isActive(stack)&&stack.getItem()==player.getMainHandItem().getItem();
+        return LightsaberItem.heldActive(stack)&&(arm==player.getMainArm()||LightsaberItem.dual(player));
     }
 
     @Override public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm,
             ItemStack stack, float partial, float equip, float swing){
         CombatPose state=ClientForgeEvents.pose(player);
-        if(state==null||!eligible(player,arm,stack))return false;
+        if(state==null||!eligible(player,arm,stack)||arm!=player.getMainArm()&&state.dualWeight(partial)<.01F)return false;
         int side=arm==HumanoidArm.RIGHT?1:-1;
         transform(pose,view(state,player,side,partial,equip),side);
         return true;
@@ -72,12 +72,24 @@ public final class SaberHand implements IClientItemExtensions {
     @SubscribeEvent public static void renderHand(RenderHandEvent event){
         var mc=Minecraft.getInstance();
         var player=mc.player;
-        if(player==null||event.getHand()!=InteractionHand.MAIN_HAND||player.isScoping())return;
-        HumanoidArm arm=player.getMainArm();
+        if(player==null||player.isScoping())return;
+        boolean main=event.getHand()==InteractionHand.MAIN_HAND;
+        HumanoidArm arm=main?player.getMainArm():player.getMainArm().getOpposite();
         ItemStack stack=event.getItemStack();
         var state=ClientForgeEvents.pose(player);
+        if(main&&ForceClient.saberThrow(player)){
+            if(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer){
+                event.setCanceled(true);
+                int side=arm==HumanoidArm.RIGHT?1:-1;
+                float age=ForceClient.saberThrowAge(player)+event.getPartialTick();
+                float wind=1-CombatPose.smooth(age/4F),catchPose=CombatPose.smooth((age-14)/7F);
+                if(!player.isInvisible())drawArm(event,renderer,player,side,
+                        new Vector3f(side*(.33F+.12F*wind),-.33F+.18F*wind+.10F*catchPose,-.73F+.32F*wind),side*(18*wind-10*catchPose));
+            }
+            return;
+        }
         // Keep the existing Force casting presentation and avoid duplicate casting hands.
-        if(state==null||!eligible(player,arm,stack)||ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
+        if(state==null||!eligible(player,arm,stack)||!main&&state.dualWeight(event.getPartialTick())<.01F||ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         if(!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;
         event.setCanceled(true);
         var pose=event.getPoseStack();
@@ -86,11 +98,11 @@ public final class SaberHand implements IClientItemExtensions {
         Vector3f primary=new Vector3f(v.x,v.y,v.z);
         if(!player.isInvisible()){
             drawArm(event,renderer,player,side,primary,v.wrist);
-            if(player.getOffhandItem().isEmpty()&&ForceClient.telekinetic(player)){
+            if(main&&player.getOffhandItem().isEmpty()&&ForceClient.telekinetic(player)){
                 float release=ForceClient.throwPulse(player);
                 Vector3f lift=new Vector3f(-side*.31F,-.19F+.18F*(1-release),-.63F-.12F*release);
                 drawArm(event,renderer,player,-side,lift,-side*12);
-            }else if(player.getOffhandItem().isEmpty()&&v.grip>.05F){
+            }else if(main&&player.getOffhandItem().isEmpty()&&v.grip>.05F){
                 Vector3f axis=new Vector3f(0,1,0).rotateX(v.elevation-(float)Math.PI/2).rotateY(v.yaw);
                 Vector3f support=new Vector3f(primary).sub(axis.mul(.6F*5/16));
                 // Interpolate the free wrist toward the lower grip when raising the second hand.
@@ -142,3 +154,4 @@ public final class SaberHand implements IClientItemExtensions {
         }
     }
 }
+

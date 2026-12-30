@@ -141,3 +141,11 @@ K открывает выбор стороны. ЛКМ по половине к�
 ## 0.2.9-preview — Force lightning presentation
 
 Faster procedural multi-scale arcs, travelling thickness pulses, intermittent branching, shared exposure budget for all visual streams, restrained block light sampled along both hands' beams, and a blue surface wash on exposed solid block faces. Mono loop and ignition crack synthesized from the reference clip's noise-band statistics, without its dialogue or music. Vanilla light is scalar; the blue wash is a visual approximation rather than a replacement RGB lighting engine. ForcePower, damage, target selection, splash, cooldown and the network protocol are unchanged. Verify with and without shaders in-game.
+
+
+## 0.2.17-preview
+
+- T: Jar’Kai requires two separate active single-bladed sabers; R toggles both.
+- Red double-bladed saber: creative tab or `/give @s galacticlightsabers:red_double_lightsaber`; automatically uses its staff moveset.
+- K selects a Force alignment; J selects Saber Throw; G throws, a second press recalls. Both Jedi and Sith can use it with an active main-hand saber.
+- Thermal decals are attached to the first contacted block outline and camera-occluded; face offset is stable.

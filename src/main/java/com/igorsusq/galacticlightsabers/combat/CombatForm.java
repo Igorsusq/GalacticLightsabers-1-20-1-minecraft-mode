@@ -10,7 +10,9 @@ public enum CombatForm {
     DJEM_SO("V", "Джем Со", "Мощные удары и силовые контратаки.", 12, 6, 21, 8, .50F, 2, false),
     NIMAN("VI", "Ниман", "Сбалансированные переходы между атакой и защитой.", 9, 4, 16, 8, .58F, 2, false),
     JUYO("VII", "Джуйо", "Агрессивные быстрые связки.", 7, 3, 12, 5, .24F, 3, false),
-    VAAPAD("VII", "Ваапад", "Контролируемая агрессия и непрерывные связки.", 8, 3, 13, 6, .38F, 3, false);
+    VAAPAD("VII", "Ваапад", "Контролируемая агрессия и непрерывные связки.", 8, 3, 13, 6, .38F, 3, false),
+    JAR_KAI("✦", "Джар’Кай", "Два отдельных клинка, чередующиеся атаки, перекрёстная защита.", 7, 3, 13, 8, .66F, 3, true),
+    STAFF("✦", "Саберстафф", "Двусторонний меч: круговые атаки, отбивы и широкая защита.", 9, 4, 15, 9, .69F, 2, false);
 
     public static final int CUTS = 12;
     /** Pick the opposite line after a parry. */
@@ -38,6 +40,11 @@ public enum CombatForm {
     public float guardChance() { return guardChance; }
     public int burst() { return burst; }
     public boolean oneHanded() { return oneHanded; }
+    public static CombatForm effective(CombatForm selected,boolean dual,boolean staff) {
+        if(staff)return STAFF;
+        if(selected==STAFF)return SHII_CHO;
+        return selected==JAR_KAI&&!dual?MAKASHI:selected;
+    }
     public static CombatForm safe(int id) {
         CombatForm[] all = values();
         return id >= 0 && id < all.length ? all[id] : SHII_CHO;
@@ -47,3 +54,4 @@ public enum CombatForm {
     }
     public static CombatForm fromName(String name) { return safe(safeId(name)); }
 }
+

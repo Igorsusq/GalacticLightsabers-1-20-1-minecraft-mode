@@ -39,7 +39,7 @@ public final class ForcePower {
         var c=active.get(p);return c!=null&&c.mass==mass&&allowed(p)&&ability(p)==ForceSelection.TELEKINESIS;
     }
     private static boolean allowed(ServerPlayer p){
-        return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty()
+        return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty() && !SaberThrow.active(p)
                 && ForceSelection.available(side(p),ability(p));
     }
     public static void input(ServerPlayer p,int action){
@@ -60,7 +60,7 @@ public final class ForcePower {
         if(!p.isAlive() || p.isSpectator())return;
         if(action==ForceSelection.JEDI || action==ForceSelection.SITH){
             int oldAbility=ability(p);
-            if(side(p)!=action)stop(p);
+            if(side(p)!=action){stop(p);SaberThrow.cancel(p);}
             p.getPersistentData().putInt(SIDE,action);
             p.getPersistentData().putInt(ABILITY,ForceSelection.resolve(action,oldAbility));
             sync(p);
@@ -69,11 +69,16 @@ public final class ForcePower {
         int requested=ForceSelection.fromCommand(action);
         if(requested!=ForceSelection.NONE){
             if(ForceSelection.available(side(p),requested)){
-                if(ability(p)!=requested)stop(p);
+                if(ability(p)!=requested){stop(p);SaberThrow.cancel(p);}
                 p.getPersistentData().putInt(ABILITY,requested);
             }
             // Rejected requests sync the existing authoritative selection.
             sync(p);
+            return;
+        }
+        if(action==3&&ability(p)==ForceSelection.SABER_THROW&&ForceSelection.available(side(p),ability(p))){
+            if(SaberThrow.active(p))SaberThrow.recall(p);
+            else if(!casting(p)&&p.level().getGameTime()>=p.getPersistentData().getLong(READY))SaberThrow.launch(p);
             return;
         }
         if(action==3 && allowed(p) && !casting(p) && !SaberStrikes.busy(p)
@@ -233,4 +238,5 @@ public final class ForcePower {
         ModNetwork.arcs(p,arcs,age,0);
     }
 }
+
 

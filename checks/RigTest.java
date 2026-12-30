@@ -42,7 +42,7 @@ public class RigTest {
             assert style.elbow()>0 && style.wrist()>0 && style.knee()>0 && style.followThrough()>0;
             assert styles.add(style):form;
         }
-        assert styles.size()==9;
+        assert styles.size()==CombatForm.values().length;
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {
@@ -86,4 +86,5 @@ public class RigTest {
         assert back< -1.95;
     }
 }
+
 

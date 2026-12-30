@@ -21,8 +21,13 @@ public final class ModEntities {
             () -> EntityType.Builder.<TelekineticMass>of(TelekineticMass::new,MobCategory.MISC).sized(2.16F,2.16F)
                     .clientTrackingRange(10).updateInterval(1).build(GalacticLightsabers.MOD_ID+":telekinetic_mass"));
 
+    public static final RegistryObject<EntityType<com.igorsusq.galacticlightsabers.entity.ThrownSaber>> THROWN_SABER=TYPES.register("thrown_saber",
+            ()->EntityType.Builder.<com.igorsusq.galacticlightsabers.entity.ThrownSaber>of(com.igorsusq.galacticlightsabers.entity.ThrownSaber::new,MobCategory.MISC)
+                    .sized(.35F,.35F).clientTrackingRange(10).updateInterval(1).noSave().build(GalacticLightsabers.MOD_ID+":thrown_saber"));
+
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(PLO_KOON.get(), PloKoon.attributes().build());
     }
     private ModEntities() {}
 }
+

@@ -21,7 +21,9 @@ import java.util.UUID;
 public final class SaberStrikes {
     private static final class State {
         final StrikeClock clock = new StrikeClock();
-        int slot, target;
+        int slot, target, cut;
+        CombatForm form;
+        ItemStack offhand;
         UUID uuid;
         ItemStack weapon;
         LivingEntity resolving;
@@ -35,7 +37,7 @@ public final class SaberStrikes {
     private static boolean armed(ServerPlayer p) {
         return !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
                 && p.getMainHandItem().getItem() instanceof LightsaberItem
-                && LightsaberItem.isActive(p.getMainHandItem());
+                && LightsaberItem.heldActive(p.getMainHandItem())&&!SaberThrow.active(p);
     }
 
     private static boolean eligible(ServerPlayer p, LivingEntity target) {
@@ -67,9 +69,10 @@ public final class SaberStrikes {
         State s=states.computeIfAbsent(p, ignored->new State());
         long now=p.level().getGameTime();
         if (s.clock.busy(now)) return;
-        CombatForm form=CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG));
+        CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
         int cut=s.clock.begin(now,form);
         s.weapon=p.getMainHandItem();
+        s.form=form;s.cut=cut;s.offhand=form==CombatForm.JAR_KAI?p.getOffhandItem():ItemStack.EMPTY;
         s.slot=p.getInventory().selected;
         var aimed = CombatTargeting.pick(p,p.isCreative()?5:3.5,.42,t->eligible(p,t));
         LivingEntity victim = aimed != null && aimed.getEntity() instanceof LivingEntity living ? living : null;
@@ -97,7 +100,7 @@ public final class SaberStrikes {
         State s=states.get(p);
         if (s==null || s.weapon==null) return;
         long now=p.level().getGameTime();
-        if (!armed(p) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon) {
+        if (!armed(p) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
             s.clock.cancel();
             s.weapon=null;
             return;
@@ -121,9 +124,22 @@ public final class SaberStrikes {
         try {
             if(added)speed.addTransientModifier(CONTACT_CHARGE);
             p.attack(victim);
+            // Alternating off-hand cuts retain one authoritative hit per attack.
+            // Cross/staff sweeps can clip one additional nearby hostile at reduced strength.
+            if(s.form==CombatForm.STAFF||s.form==CombatForm.JAR_KAI&&s.cut%3==0){
+                LivingEntity first=victim;
+                var others=p.level().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(2.4),t->t!=first&&eligible(p,t)
+                        &&!p.isAlliedTo(t)&&t.distanceToSqr(p)<=7.0&&GuardRules.inFront(p.getYRot(),t.getX()-p.getX(),t.getZ()-p.getZ()));
+                others.sort(java.util.Comparator.comparingDouble(t->t.distanceToSqr(p)));
+                if(!others.isEmpty()){
+                    var secondary=others.get(0);
+                    secondary.hurt(p.damageSources().playerAttack(p),s.form==CombatForm.STAFF?5F:4F);
+                }
+            }
         } finally {
             if(added)speed.removeModifier(CONTACT_CHARGE);
             s.resolving=null;
         }
     }
 }
+

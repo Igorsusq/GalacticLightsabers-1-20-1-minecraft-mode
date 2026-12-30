@@ -19,6 +19,13 @@ final class ForceHandPose {
         return new float[]{(float)Math.toRadians(-72+pitch*.45-44*lift-22*swing),
                 side*(-.30F+.16F*release),side*(.21F+.05F*(float)Math.sin(age*.22)*lift)};
     }
+    static float[] saberThrow(int side,float age,float pitch){
+        float wind=1-CombatPose.smooth(age/3F);
+        float release=CombatPose.smooth(age/5F);
+        float catchPose=CombatPose.smooth((age-14)/6F);
+        return new float[]{(float)Math.toRadians(-80+pitch*.45+48*wind-22*release+24*catchPose),
+                side*(-.28F+.46F*wind),side*(.20F-.12F*catchPose)};
+    }
     static Vec3 world(Player p,float partial,int side,float power,boolean push){
         float body=Mth.rotLerp(partial,p.yBodyRotO,p.yBodyRot);
         float head=Mth.rotLerp(partial,p.yHeadRotO,p.yHeadRot);
@@ -42,3 +49,4 @@ final class ForceHandPose {
                 .add(up.scale(-.23+.035*power));
     }
 }
+
