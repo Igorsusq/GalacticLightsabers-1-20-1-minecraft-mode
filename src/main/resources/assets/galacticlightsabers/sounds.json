@@ -80,19 +80,7 @@
   "menu_theme": {
     "sounds": [
       {
-        "name": "minecraft:music/game/creative1",
-        "stream": true
-      },
-      {
-        "name": "minecraft:music/game/creative2",
-        "stream": true
-      },
-      {
-        "name": "minecraft:music/game/creative3",
-        "stream": true
-      },
-      {
-        "name": "minecraft:music/game/creative4",
+        "name": "galacticlightsabers:menu_theme",
         "stream": true
       }
     ]
