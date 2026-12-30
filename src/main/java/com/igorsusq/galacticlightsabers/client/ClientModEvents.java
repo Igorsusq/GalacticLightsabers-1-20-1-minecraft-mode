@@ -22,6 +22,7 @@ public class ClientModEvents {
     static boolean animationsEnabled;
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer::new);
+        e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
     }
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
     static final KeyMapping ABILITIES=new KeyMapping("key.galacticlightsabers.abilities",GLFW.GLFW_KEY_J,"key.categories.galacticlightsabers");

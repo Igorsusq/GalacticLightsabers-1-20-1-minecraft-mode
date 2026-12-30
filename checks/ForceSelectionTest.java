@@ -3,7 +3,7 @@ package com.igorsusq.galacticlightsabers.combat;
 public class ForceSelectionTest {
     public static void main(String[] args){
         for(int s=-5;s<=5;s++)for(int a=-5;a<=5;a++){
-            boolean valid=(s==1||s==2)&&(a==1||s==2&&a==2);
+            boolean valid=(s==1||s==2)&&(a==1||a==3||s==2&&a==2);
             assert ForceSelection.available(s,a)==valid;
             int resolved=ForceSelection.resolve(s,a);
             assert resolved==0?(s!=1&&s!=2):ForceSelection.available(s,resolved);
@@ -14,7 +14,11 @@ public class ForceSelectionTest {
         assert ForceSelection.resolve(2,1)==1; // Sith can retain push
         assert ForceSelection.fromCommand(ForceSelection.command(1))==1;
         assert ForceSelection.fromCommand(ForceSelection.command(2))==2;
+        assert ForceSelection.fromCommand(ForceSelection.command(3))==3;
+        assert ForceSelection.resolve(1,3)==3;
+        assert ForceSelection.resolve(2,3)==3;
         assert ForceSelection.fromCommand(3)==0;
+        assert ForceSelection.fromCommand(ForceSelection.CANCEL)==0;
         System.out.println("Force selection: both sides, Sith-only lightning, legacy migration and invalid requests OK");
     }
 }

@@ -40,5 +40,8 @@
   "gui.galacticlightsabers.abilities.locked": "Sith only",
   "gui.galacticlightsabers.abilities.equipped": "Equipped",
   "gui.galacticlightsabers.abilities.selected": "Selected",
-  "gui.galacticlightsabers.abilities.available": "Available"
+  "gui.galacticlightsabers.abilities.available": "Available",
+  "gui.galacticlightsabers.abilities.telekinesis": "Telekinesis",
+  "gui.galacticlightsabers.telekinesis.no_target": "Aim at an accessible solid surface",
+  "entity.galacticlightsabers.telekinetic_mass": "Force debris mass"
 }

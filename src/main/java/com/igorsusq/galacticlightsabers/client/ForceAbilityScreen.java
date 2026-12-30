@@ -15,11 +15,11 @@ final class ForceAbilityScreen extends Screen {
     ForceAbilityScreen(){super(tr("title"));}
     private static Component tr(String key){return Component.translatable("gui.galacticlightsabers.abilities."+key);}
     @Override public boolean isPauseScreen(){return false;}
-    private int panelW(){return Math.min(350,width-20);}
+    private int panelW(){return Math.min(470,width-20);}
     private int panelH(){return Math.min(188,height-20);}
     private int left(){return (width-panelW())/2;}
     private int top(){return (height-panelH())/2;}
-    private int cardW(){return (panelW()-34)/2;}
+    private int cardW(){return (panelW()-44)/3;}
     private int cardX(int id){return left()+12+(id-1)*(cardW()+10);}
     private int cardY(){return top()+43;}
     private int cardH(){return panelH()-83;}
@@ -45,7 +45,7 @@ final class ForceAbilityScreen extends Screen {
         int side=ForceClient.side;
         int accent=side==ForceSelection.SITH?0xffff8188:side==ForceSelection.JEDI?0xff88e4ff:MUTED;
         g.drawCenteredString(font,tr(side==ForceSelection.SITH?"sith":side==ForceSelection.JEDI?"jedi":"none"),width/2,y+26,accent);
-        for(int id=1;id<=2;id++)drawCard(g,id,mx,my);
+        for(int id=1;id<=3;id++)drawCard(g,id,mx,my);
         int bx=width/2-62,by=y+h-31;
         boolean hover=inside(mx,my,bx,by,124,18);
         g.fill(bx,by,bx+124,by+18,hover?0xff31495b:0xff253b50);
@@ -58,7 +58,7 @@ final class ForceAbilityScreen extends Screen {
         int x=cardX(id),y=cardY(),w=cardW(),h=cardH(),cx=x+w/2;
         boolean unlocked=available(id),selected=unlocked&&choice==id;
         boolean hover=unlocked&&inside(mx,my,x,y,w,h);
-        int accent=id==ForceSelection.PUSH?0xff88e4ff:0xff9aa9ff;
+        int accent=id==ForceSelection.PUSH?0xff88e4ff:id==ForceSelection.TELEKINESIS?0xffdfc18d:0xff9aa9ff;
         g.fill(x,y,x+w,y+h,!unlocked?0xff171e29:selected?0xff194368:hover?0xff253b50:0xff182b3b);
         g.renderOutline(x,y,w,h,selected||hover?GOLD:STEEL);
         int cy=y+Math.max(14,h/4);
@@ -72,12 +72,18 @@ final class ForceAbilityScreen extends Screen {
                     CombatFormScreen.line(g,lastX,lastY,nx,ny,color);lastX=nx;lastY=ny;
                 }
             }
+        }else if(id==ForceSelection.TELEKINESIS){
+            for(int[] block:new int[][]{{-15,-2,11},{-5,-14,12},{5,-3,13},{-3,7,10}}){
+                int bx=cx+block[0],by=cy+block[1],size=block[2];
+                g.fill(bx,by,bx+size,by+size,unlocked?0xff514a41:0xff262e35);
+                g.renderOutline(bx,by,size,size,color);
+            }
         }else{
             int[][] points={{-8,-18},{-14,0},{0,-4},{-5,16},{15,-9},{3,-5},{9,-18}};
             for(int i=1;i<points.length;i++)CombatFormScreen.line(g,cx+points[i-1][0],cy+points[i-1][1],
                     cx+points[i][0],cy+points[i][1],color);
         }
-        g.drawCenteredString(font,tr(id==ForceSelection.PUSH?"push":"lightning"),cx,y+h-35,unlocked?0xffe7edf3:MUTED);
+        g.drawCenteredString(font,tr(id==ForceSelection.PUSH?"push":id==ForceSelection.TELEKINESIS?"telekinesis":"lightning"),cx,y+h-35,unlocked?0xffe7edf3:MUTED);
         g.drawCenteredString(font,tr(!unlocked?(ForceClient.side==ForceSelection.NONE?"choose_side":"locked"):
                 id==ForceClient.ability?"equipped":selected?"selected":"available"),cx,y+h-18,unlocked?(selected?GOLD:accent):MUTED);
     }
@@ -89,7 +95,7 @@ final class ForceAbilityScreen extends Screen {
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0)return super.mouseClicked(x,y,button);
-        for(int id=1;id<=2;id++)if(inside(x,y,cardX(id),cardY(),cardW(),cardH())){
+        for(int id=1;id<=3;id++)if(inside(x,y,cardX(id),cardY(),cardW(),cardH())){
             if(available(id))choice=id;
             return true;
         }
@@ -99,8 +105,11 @@ final class ForceAbilityScreen extends Screen {
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER){accept();return true;}
         if(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT){
-            int candidate=key==GLFW.GLFW_KEY_LEFT?ForceSelection.PUSH:ForceSelection.LIGHTNING;
-            if(available(candidate))choice=candidate;
+            int direction=key==GLFW.GLFW_KEY_LEFT?-1:1;
+            for(int i=1;i<=3;i++){
+                int candidate=Math.floorMod(choice-1+direction*i,3)+1;
+                if(available(candidate)){choice=candidate;break;}
+            }
             return true;
         }
         return super.keyPressed(key,scan,mods);

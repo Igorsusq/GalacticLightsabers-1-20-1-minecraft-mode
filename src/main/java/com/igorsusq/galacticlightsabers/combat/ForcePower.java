@@ -6,6 +6,7 @@ import com.igorsusq.galacticlightsabers.registry.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import com.igorsusq.galacticlightsabers.entity.PloKoon;
+import com.igorsusq.galacticlightsabers.entity.TelekineticMass;
 import net.minecraft.sounds.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -20,7 +21,7 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID)
 public final class ForcePower {
     private static final String SIDE="GLForceSide", ABILITY="GLForceAbility", READY="GLForceReady";
-    private record Cast(long start,int ability){}
+    private record Cast(long start,int ability,TelekineticMass mass){}
     private static final WeakHashMap<ServerPlayer,Cast> active=new WeakHashMap<>();
     private static int side(ServerPlayer p){return ForceSelection.side(p.getPersistentData().getInt(SIDE));}
     private static int ability(ServerPlayer p){
@@ -34,6 +35,9 @@ public final class ForcePower {
         ModNetwork.side(p,selectedSide,selectedAbility);
     }
     public static boolean casting(ServerPlayer p){return active.containsKey(p);}
+    public static boolean holding(ServerPlayer p,TelekineticMass mass){
+        var c=active.get(p);return c!=null&&c.mass==mass&&allowed(p)&&ability(p)==ForceSelection.TELEKINESIS;
+    }
     private static boolean allowed(ServerPlayer p){
         return p.isAlive() && !p.isSpectator() && !p.isUsingItem() && p.getOffhandItem().isEmpty()
                 && ForceSelection.available(side(p),ability(p));
@@ -42,6 +46,15 @@ public final class ForcePower {
         if(action==0){
             var cast=active.get(p);
             if(cast!=null&&cast.ability==ForceSelection.LIGHTNING)stop(p);
+            if(cast!=null&&cast.ability==ForceSelection.TELEKINESIS){
+                if(cast.mass!=null&&holding(p,cast.mass))cast.mass.launch(p);
+                stop(p);
+            }
+            return;
+        }
+        if(action==ForceSelection.CANCEL){
+            Cast cast=active.get(p);
+            if(cast!=null&&cast.ability==ForceSelection.TELEKINESIS)stop(p);
             return;
         }
         if(!p.isAlive() || p.isSpectator())return;
@@ -65,11 +78,17 @@ public final class ForcePower {
         }
         if(action==3 && allowed(p) && !casting(p) && !SaberStrikes.busy(p)
                 && p.level().getGameTime()>=p.getPersistentData().getLong(READY)){
-            active.put(p,new Cast(p.level().getGameTime(),ability(p)));
+            int selected=ability(p);
+            TelekineticMass mass=selected==ForceSelection.TELEKINESIS?Telekinesis.begin(p):null;
+            if(selected==ForceSelection.TELEKINESIS&&mass==null)return;
+            active.put(p,new Cast(p.level().getGameTime(),selected,mass));
+            if(mass!=null)ModNetwork.arc(p,mass.position(),0,2);
         }
     }
     private static void stop(ServerPlayer p){
-        if(active.remove(p)==null)return;
+        Cast cast=active.remove(p);
+        if(cast==null)return;
+        if(cast.mass!=null&&cast.mass.held())cast.mass.cancel();
         p.getPersistentData().putLong(READY,p.level().getGameTime()+80);
         ModNetwork.arc(p,p.position(),-1,0);
     }
@@ -174,6 +193,11 @@ public final class ForcePower {
         Cast cast=active.get(p);
         int age=(int)(p.level().getGameTime()-cast.start);
         if(!allowed(p)||ability(p)!=cast.ability||age>=244){stop(p);return;}
+        if(cast.ability==ForceSelection.TELEKINESIS){
+            if(cast.mass==null||cast.mass.isRemoved()||age>=TelekinesisRules.MAX_HOLD){stop(p);return;}
+            if(age%2==0)ModNetwork.arc(p,cast.mass.position(),age,2);
+            return;
+        }
         if(cast.ability==ForceSelection.PUSH){
             if(age>=8){stop(p);return;}
             if(age%2==0)ModNetwork.arc(p,p.position(),age,1);

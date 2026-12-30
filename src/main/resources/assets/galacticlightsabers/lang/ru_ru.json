@@ -40,5 +40,8 @@
   "gui.galacticlightsabers.abilities.locked": "Только ситхи",
   "gui.galacticlightsabers.abilities.equipped": "Активно",
   "gui.galacticlightsabers.abilities.selected": "Выбрано",
-  "gui.galacticlightsabers.abilities.available": "Доступно"
+  "gui.galacticlightsabers.abilities.available": "Доступно",
+  "gui.galacticlightsabers.abilities.telekinesis": "Телекинез",
+  "gui.galacticlightsabers.telekinesis.no_target": "Наведи взгляд на доступную поверхность",
+  "entity.galacticlightsabers.telekinetic_mass": "Глыба Силы"
 }

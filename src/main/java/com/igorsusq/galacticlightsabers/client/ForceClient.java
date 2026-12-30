@@ -50,11 +50,11 @@ public final class ForceClient {
     private static boolean down;
     private static long ready;
     private record Track(int id,Vec3 end,Vec3 previousEnd,long reflectedUntil){}
-    private record Beam(java.util.List<Track> tracks,long time,int age,boolean push){}
+    private record Beam(java.util.List<Track> tracks,long time,int age,int mode){}
     private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
     static boolean active(Player p){return beams.containsKey(p);}
-    static boolean lightning(Player p){return active(p)&&!pushing(p);}
-    static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.push;}
+    static boolean lightning(Player p){var b=beams.get(p);return b!=null&&b.mode==0;}
+    static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.mode!=0;}
     static float charge(Player p){
         var b=beams.get(p);
         return b==null?0:Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
@@ -77,8 +77,8 @@ public final class ForceClient {
                 tracks.add(new Track(target.id(),end,old==null?end:old.end,
                         target.reflected()?now+5:old==null?0:old.reflectedUntil));
             }
-            beams.put(p,new Beam(java.util.List.copyOf(tracks),now,ticks,mode==1));
-            if(mode!=1 && (prev==null || prev.push)){
+            beams.put(p,new Beam(java.util.List.copyOf(tracks),now,ticks,mode));
+            if(mode==0 && (prev==null || prev.mode!=0)){
                 mc.getSoundManager().play(new ArcSound(p));
                 mc.level.playLocalSound(p.getX(),p.getEyeY(),p.getZ(),
                         net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation(
@@ -97,7 +97,7 @@ public final class ForceClient {
         boolean held=mc.screen==null && (ClientModEvents.CAST.isDown() || ability==ForceSelection.PUSH && tapped);
         if(held!=down){
             down=held;
-            if(!held)ModNetwork.force(0);
+            if(!held)ModNetwork.force(ability==ForceSelection.TELEKINESIS&&mc.screen!=null?ForceSelection.CANCEL:0);
             else if(!ForceSelection.available(side,ability))mc.player.displayClientMessage(Component.literal("Сначала выбери сторону Силы"),true);
             else if(!mc.player.getOffhandItem().isEmpty())mc.player.displayClientMessage(Component.literal("Освободи вторую руку"),true);
             else ModNetwork.force(3);
@@ -105,13 +105,13 @@ public final class ForceClient {
         if(mc.screen==null && side!=0 && time%4==0){
             Beam b=beams.get(mc.player);
             if(b!=null || ready>time)mc.player.displayClientMessage(Component.literal(b!=null?
-                    b.push?"§bТолчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
+                    b.mode==2?"§bТелекинез  •  отпусти для броска":b.mode==1?"§bТолчок Силы":"§bМолнии Силы   "+Math.min(100,(244-b.age)*100/240)+"%":"§7Восстановление   "+((ready-time+19)/20)+" с"),true);
         }
     }
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
         ForceLightField.begin(level);
         beams.forEach((p,b)->{
-            if(b.push||p.level()!=level)return;
+            if(b.mode!=0||p.level()!=level)return;
             var mc=Minecraft.getInstance();
             if(mc.player==null||p.distanceToSqr(mc.player)>4096)return;
             int dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
@@ -149,7 +149,7 @@ public final class ForceClient {
         var out=pass==0?consumer:null;
         var core=pass==1?consumer:null;
         beams.forEach((p,b)->{
-            if(b.push || p.level()!=mc.level || cam.distanceToSqr(p.position())>4096)return;
+            if(b.mode!=0 || p.level()!=mc.level || cam.distanceToSqr(p.position())>4096)return;
             float pt=event.getPartialTick();
             boolean first=p==mc.player&&mc.options.getCameraType().isFirstPerson();
             double dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
