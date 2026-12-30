@@ -108,7 +108,7 @@ public final class SaberGuard {
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
         if (raised(defender)) {
-            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !GuardRules.success(energy(defender),defender.getRandom().nextFloat())) return;
+            if (!GuardRules.canParry(defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
             spend(defender);
             LAST_PARRY.put(defender, tick);
             event.setCanceled(true);
