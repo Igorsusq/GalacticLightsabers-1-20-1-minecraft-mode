@@ -130,7 +130,10 @@ tasks.register('verifySaberAssets') {
             assert [spec, normal].every { it.width == image.width && it.height == image.height }
             assert (spec.getRGB(0,0) >>> 24) in 1..254 : "Missing labPBR emission: $id"
         }
+        def menuTrack = new File(assets, 'sounds/menu_theme.ogg')
+        assert menuTrack.isFile() && menuTrack.length() > 0 : "Missing main-menu theme audio"
         def sounds = readJson("sounds.json")
+        assert sounds.menu_theme?.sounds?.any { (it instanceof String ? it : it.name) == 'galacticlightsabers:menu_theme' } : "Missing menu_theme sound event"
         ['jedi','sith'].each { family ->
             ['hum','ignite','retract','swing','hit','turn'].each { action ->
                 def clips = sounds["${action}_${family}"].sounds
