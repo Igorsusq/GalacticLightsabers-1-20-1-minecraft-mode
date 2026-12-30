@@ -121,3 +121,12 @@ K открывает выбор стороны. ЛКМ по половине к�
 - Совместимость с Oculus 1.8.0 и Complementary Reimagined r5.9.3. Опционально используйте приватную копию пользовательского шейдерпака с суффиксом Galactic-RGB, которая добавляет отдельные RGB-источники независимо от ACT. Обычный свет локального меча убирается после подтверждения обоих хуков; в latest.log ищите [GL light].
 - Серверный радиус помощи при наведении: молнии .55 блока до 12 блоков, меч .42 до 3.5 блока в выживании. Проверяется реальная поверхность цели и препятствия. Молнии получили плавные разветвления и интерполяцию.
 - Звук каждого взмаха запускается в момент клиентской анимации, без старого ограничения для игроков и Пло Куна. Взмах, постоянный гул и звук поворота увеличены на 15%. Для сетевой игры обновите обе стороны до 0.2.5.
+
+
+### 0.2.6-preview — Force lightning mesh
+- Two procedural six-sided emissive cores, preserved translucent halo, companion filaments and tapered secondary branches.
+- Shared arm-angle and hand-origin calculation, interpolated yaw and pitch, mirrored camera basis.
+- New looping mono sound from the supplied lightning SFX, alongside the retained legacy sound.
+- Local caster uses the existing Complementary RGB handheld shader hook (blue); without RGB support, existing neutral client block light remains available. Remote players retain neutral light. Reuse the Galactic-RGB Complementary r5.9.3 patch from 0.2.5.
+- Unchanged targeting, damage, cooldown, and menu implementation. User-supplied additional menu audio can be added as before by local packaging.
+- Runtime verification: test first/third person at different yaw and pitch, RGB with Oculus, start/stop sound, reflected arcs and FPS. CI checks compilation; not a GPU/gameplay test.

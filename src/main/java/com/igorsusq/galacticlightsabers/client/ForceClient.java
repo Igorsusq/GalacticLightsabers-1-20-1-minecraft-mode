@@ -47,6 +47,7 @@ public final class ForceClient {
     private record Beam(Vec3 end,Vec3 previousEnd,long time,int age,boolean push,long reflectedUntil){}
     private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
     static boolean active(Player p){return beams.containsKey(p);}
+    static boolean lightning(Player p){return active(p)&&!pushing(p);}
     static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.push;}
     static float charge(Player p){
         var b=beams.get(p);
@@ -63,7 +64,7 @@ public final class ForceClient {
             Beam prev=beams.get(p);
             Vec3 end=new Vec3(x,y,z);
             beams.put(p,new Beam(end,prev==null?end:prev.end,now,ticks,mode==1,mode==2?now+5:prev==null?0:prev.reflectedUntil));
-            if(mode!=1 && ticks>=4 && (prev==null || prev.age<4))mc.getSoundManager().play(new ArcSound(p));
+            if(mode!=1 && (prev==null || prev.push))mc.getSoundManager().play(new ArcSound(p));
         }
     }
     static void tick(Minecraft mc){
@@ -90,7 +91,8 @@ public final class ForceClient {
     static void lights(ClientLevel level,Long2IntOpenHashMap next){
         beams.forEach((p,b)->{
             if(b.push)return;
-            Vec3 from=p.getEyePosition();
+            if(p==Minecraft.getInstance().player && ComplementaryHeldLight.ownsForceLight())return;
+            Vec3 from=ForceHandPose.world(p,1,1,charge(p),false);
             for(int i=0;i<=(b.age<4?0:3);i++){
                 BlockPos pos=BlockPos.containing(from.lerp(b.end,i*.32));
                 if(level.hasChunkAt(pos)&&!level.isOutsideBuildHeight(pos)&&level.getBlockState(pos).getLightBlock(level,pos)<15)
@@ -103,27 +105,33 @@ public final class ForceClient {
         var mc=Minecraft.getInstance();
         var cam=event.getCamera().getPosition();
         var buffers=mc.renderBuffers().bufferSource();
-        var out=buffers.getBuffer(LightningModel.TYPE);
+        for(int pass=0;pass<2;pass++){
+        var type=pass==0?LightningModel.TYPE:LightningModel.CORE;
+        var consumer=buffers.getBuffer(type);
+        var out=pass==0?consumer:null;
+        var core=pass==1?consumer:null;
         beams.forEach((p,b)->{
             if(b.push || p.level()!=mc.level || cam.distanceToSqr(p.position())>4096)return;
             float pt=event.getPartialTick();
             boolean first=p==mc.player&&mc.options.getCameraType().isFirstPerson();
-            Vec3 look=p.getViewVector(pt), right=new Vec3(look.z,0,-look.x).normalize();
             double dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
-            Vec3 from=p.getEyePosition(pt).subtract(cam).add(look.scale(first?.55:.62))
-                    .add(right.scale(dir*(first?.23:.32))).add(0,first?-.19:-.34,0);
+            float power=charge(p);
+            Vec3 from=(first?ForceHandPose.camera(p,pt,(int)dir,power):ForceHandPose.world(p,pt,(int)dir,power,false)).subtract(cam);
             double blend=Math.max(0,Math.min(1,(mc.level.getGameTime()-b.time+pt)/2.0));
-            Vec3 end=b.previousEnd.lerp(b.end,blend).subtract(cam);
+            Vec3 goal=b.previousEnd.lerp(b.end,blend);
+            // Keep the visual endpoint responsive to the local view while the server ray catches up.
+            Vec3 end=goal.subtract(cam);
             double flicker=(mc.level.getGameTime()+pt)*.7;
-            LightningModel.draw(event.getPoseStack(),out,from,end,p.getId()*31L,flicker,b.age<4);
-            Vec3 other=from.add(right.scale(-2*dir*(first?.23:.32)));
-            LightningModel.draw(event.getPoseStack(),out,other,end,p.getId()*71L+79,flicker,b.age<4);
+            LightningModel.draw(event.getPoseStack(),out,core,from,end,p.getId()*31L,flicker,b.age<4);
+            Vec3 other=(first?ForceHandPose.camera(p,pt,(int)-dir,power):ForceHandPose.world(p,pt,(int)-dir,power,false)).subtract(cam);
+            LightningModel.draw(event.getPoseStack(),out,core,other,end,p.getId()*71L+79,flicker,b.age<4);
             if(b.reflectedUntil>mc.level.getGameTime()){
                 Vec3 back=p.getEyePosition(pt).subtract(cam).add(0,-.42,0);
-                if(first)back=from.add(right.scale(-dir*.26)).add(0,-.09,0);
-                LightningModel.draw(event.getPoseStack(),out,end,back,p.getId()*43L,flicker,false);
+                if(first)back=from.lerp(other,.5).add(0,-.09,0);
+                LightningModel.draw(event.getPoseStack(),out,core,end,back,p.getId()*43L,flicker,false);
             }
         });
-        buffers.endBatch(LightningModel.TYPE);
+        buffers.endBatch(type);
+        }
     }
 }

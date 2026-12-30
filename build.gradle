@@ -202,23 +202,29 @@ processResources.doLast {
         double core=Math.exp(-d*d*38.0)
         double glow=Math.pow(Math.max(0.0,1.0-d),2.6)
         int alpha=(int)Math.min(255,255*(0.78*core+0.65*glow))
-        int red=(int)(125+130*core)
-        int green=(int)(62+193*core)
+        int red=(int)(35+220*core)
+        int green=(int)(105+150*core)
         int blue=255
         ((long)alpha<<24)|((long)red<<16)|((long)green<<8)|blue
     }
+    paint('effect/force_core',32){ x,y -> 0xffc7eaffL }
+    paint('effect/force_core_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_core_n',32){ x,y -> 0xff8080ffL }
     paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
     paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
 }
 
 processResources {
     inputs.file('force-arc.b64')
+    inputs.file('force-lightning-loop.b64')
     doLast {
         def assets = new File(destinationDir,'assets/galacticlightsabers')
         new File(assets,'sounds/force_arc.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-arc.b64').text)
+        new File(assets,'sounds/force_lightning_loop.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-lightning-loop.b64').text)
         def fileJson = new File(assets,'sounds.json')
         def entries = new groovy.json.JsonSlurper().parse(fileJson)
         entries['force_arc']=[sounds:['galacticlightsabers:force_arc']]
+        entries['force_lightning_loop']=[sounds:['galacticlightsabers:force_lightning_loop']]
         fileJson.text = groovy.json.JsonOutput.toJson(entries)
     }
 }

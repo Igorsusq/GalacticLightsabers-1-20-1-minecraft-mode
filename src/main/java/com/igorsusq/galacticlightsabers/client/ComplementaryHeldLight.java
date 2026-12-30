@@ -49,6 +49,14 @@ public final class ComplementaryHeldLight {
         return mc.player.getItemInHand(hand);
     }
 
+    private static boolean forceHand(InteractionHand hand){
+        var mc=Minecraft.getInstance();
+        return mc.player!=null && mc.level!=null && complementary() && ForceClient.lightning(mc.player)
+                && hand==InteractionHand.OFF_HAND && mc.player.getOffhandItem().isEmpty();
+    }
+    public static boolean ownsForceLight(){
+        return forceHand(InteractionHand.OFF_HAND) && idSeen && lightSeen;
+    }
     public static boolean ownsLocalLight() {
         return complementary() && idSeen && lightSeen;
     }
@@ -60,6 +68,7 @@ public final class ComplementaryHeldLight {
     }
 
     public static Integer material(InteractionHand hand) {
+        if(forceHand(hand)){idSeen=true;return patched?44992:44077;}
         ItemStack stack = stack(hand);
         if (!(stack.getItem() instanceof LightsaberItem saber)) return null;
         if (progress(stack) <= 0.015F) return -1;
@@ -78,6 +87,7 @@ public final class ComplementaryHeldLight {
     }
 
     public static Integer brightness(InteractionHand hand) {
+        if(forceHand(hand)){lightSeen=true;return Math.round(14*ForceClient.charge(Minecraft.getInstance().player));}
         ItemStack stack = stack(hand);
         if (!(stack.getItem() instanceof LightsaberItem)) return null;
         if (!lightSeen) LOG.info("[GL light] Oculus held-light brightness hook active");

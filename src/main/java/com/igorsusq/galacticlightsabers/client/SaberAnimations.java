@@ -59,10 +59,12 @@ final class SaberAnimations {
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
             float power=oldCast+partial*(cast-oldCast);
             if(power>0 && (name.equals(left?"rightArm":"leftArm") || (!pushing && name.equals(left?"leftArm":"rightArm")))){
-                float sign=name.equals("rightArm")?-1:1;
-                float pulse=pushing?0:(float)Math.sin((age+partial)*1.8+sign);
+                int side=name.equals("rightArm")?1:-1;
                 if(type==TransformType.ROTATION){
-                    var extended=new Vec3f((float)Math.toRadians(-92+pitchNow+2*pulse+(pushing?45*(1-power):0)),sign*(pushing?.32F-.24F*power:.08F),sign*(-.12F+.06F*pulse));
+                    var angles=ForceHandPose.anglesForHeading(side,power,pushing,age+partial,
+                            pitchBefore+partial*(pitchNow-pitchBefore),
+                            (left?-1:1)*(yawBefore+partial*net.minecraft.util.Mth.wrapDegrees(yawNow-yawBefore)));
+                    var extended=new Vec3f(angles[0],angles[1],angles[2]);
                     return base.scale(1-power).add(extended.scale(power));
                 }
                 if(type==TransformType.POSITION)return base;
