@@ -139,5 +139,11 @@
         "stream": true
       }
     ]
+  },
+  "force_push": {
+    "subtitle": "subtitles.galacticlightsabers.force_push",
+    "sounds": [
+      "galacticlightsabers:force_push"
+    ]
   }
 }

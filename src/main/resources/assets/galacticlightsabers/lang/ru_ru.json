@@ -25,5 +25,6 @@
   "gui.galacticlightsabers.music.previous": "Предыдущая композиция",
   "gui.galacticlightsabers.music.stop": "Остановить музыку",
   "gui.galacticlightsabers.music.play": "Включить музыку",
-  "gui.galacticlightsabers.music.next": "Следующая композиция"
+  "gui.galacticlightsabers.music.next": "Следующая композиция",
+  "subtitles.galacticlightsabers.force_push": "Толчок Силы"
 }

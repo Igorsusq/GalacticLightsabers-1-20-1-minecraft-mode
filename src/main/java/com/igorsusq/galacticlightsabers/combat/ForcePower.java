@@ -2,6 +2,7 @@ package com.igorsusq.galacticlightsabers.combat;
 
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
+import com.igorsusq.galacticlightsabers.registry.ModSounds;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import com.igorsusq.galacticlightsabers.entity.PloKoon;
@@ -65,7 +66,7 @@ public final class ForcePower {
     private static void pushEffect(LivingEntity p,ServerLevel level){
         var look=p.getLookAngle();
         var origin=p.getEyePosition();
-        level.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1F,.65F);
+        level.playSound(null,origin.x,origin.y-.25,origin.z,ModSounds.FORCE_PUSH.get(),SoundSource.PLAYERS,1F,1F);
         ModNetwork.pushWave(p,origin.add(0,-.25,0),look);
     }
 

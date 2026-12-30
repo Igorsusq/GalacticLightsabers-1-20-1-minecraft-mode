@@ -25,5 +25,6 @@
   "gui.galacticlightsabers.music.previous": "Previous track",
   "gui.galacticlightsabers.music.stop": "Stop music",
   "gui.galacticlightsabers.music.play": "Play music",
-  "gui.galacticlightsabers.music.next": "Next track"
+  "gui.galacticlightsabers.music.next": "Next track",
+  "subtitles.galacticlightsabers.force_push": "Force push"
 }
