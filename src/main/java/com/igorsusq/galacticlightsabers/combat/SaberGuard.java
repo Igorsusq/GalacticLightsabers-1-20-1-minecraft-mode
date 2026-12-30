@@ -78,7 +78,7 @@ public final class SaberGuard {
     static boolean lightningImpact(LivingEntity defender) {
         long tick=defender.level().getGameTime();
         boolean perfect=GuardRules.canParry(defender.getTicksUsingItem(),tick,LAST_PARRY.get(defender))
-                && GuardRules.success(energy(defender),defender.getRandom().nextFloat());
+                && (defender instanceof PloKoon ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()));
         if(perfect)LAST_PARRY.put(defender,tick);
         spend(defender);
         feedback(defender,perfect,true);
@@ -183,7 +183,7 @@ public final class SaberGuard {
                 || arrow.getOwner()==defender) return;
         var v = arrow.getDeltaMovement();
         if (v.lengthSqr()<.01 || !GuardRules.inFront(defender.getYRot(), -v.x, -v.z)) return;
-        if(energy(defender)==0 && !GuardRules.success(0,defender.getRandom().nextFloat()))return;
+        if(energy(defender)==0 && !(defender instanceof PloKoon ? GuardRules.npcSuccess(0,defender.getRandom().nextFloat()) : GuardRules.success(0,defender.getRandom().nextFloat())))return;
         // A fresh flight resets vanilla's leftOwner and piercing state. This avoids
         // skipping a full tick of collisions, hitting the defender or cloning pickups.
         if (!(arrow.getType().create(level) instanceof AbstractArrow reflected)) return;
