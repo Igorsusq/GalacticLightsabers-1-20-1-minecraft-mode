@@ -35,9 +35,9 @@ public class RigTest {
             int left=0,right=0;
             for(int cut=1;cut<=CombatForm.CUTS;cut++) {
                 float contact=(float)form.impact(cut)/form.duration(cut);
-                for(int step=0;step<=60;step++) {
+                for(int variant=0;variant<3;variant++) for(int step=0;step<=60;step++) {
                     float t=step/60F;
-                    Arc arc=FormMotion.attack(form,cut,t,contact);
+                    Arc arc=FormMotion.attack(form,cut,t,contact,variant);
                     for(int h=0;h<=1;h++){
                         Frame frame=solve(arc,FormMotion.ready(form),h,0,0,t,0,0);
                         grips(frame,1); grips(frame,-1); count+=2;
@@ -60,8 +60,10 @@ public class RigTest {
                 }
             }
             assert left>0 && right>0 : form;
-            for(int r=0;r<=1;r++) {
-                Frame f=solve(Arc.REST,FormMotion.guard(form),1,1,r,0,0,0);
+            for(boolean parry:new boolean[]{false,true})for(int line=0;line<4;line++){
+                float r=parry?1F:.55F;
+                var reaction=FormMotion.reaction(form,parry,line);
+                Frame f=solve(Arc.REST,FormMotion.guard(form),form.oneHanded()?0:1,1,r,0,0,0,reaction.side()*r,reaction.lift()*r);
                 grips(f,1); grips(f,-1); count+=2;
             }
         }

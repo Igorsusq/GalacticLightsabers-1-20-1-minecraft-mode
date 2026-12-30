@@ -2,7 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 version = mod_version
@@ -27,6 +27,7 @@ minecraft {
 }
 
 repositories {
+    mavenCentral()
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url 'https://maven.kosmx.dev/' }
 }
@@ -151,6 +152,12 @@ tasks.named('check') { dependsOn 'verifySaberAssets' }
 def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     source = files(
             'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java',
+            'checks/ForceConeTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/BladeFxMath.java',
+            'checks/BladeFxTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/LightningStyle.java',
+            'checks/LightningStyleTest.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
             'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
@@ -166,7 +173,7 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
-['client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
+['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest',
  'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
@@ -197,28 +204,40 @@ processResources.doLast {
         def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade)) }
         0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
     }
-    paint('effect/force_arc',32){ x,y ->
-        double d=Math.abs(2*x-31)/31.0
-        double core=Math.exp(-d*d*38.0)
-        double glow=Math.pow(Math.max(0.0,1.0-d),2.6)
-        int alpha=(int)Math.min(255,255*(0.78*core+0.65*glow))
-        int red=(int)(125+130*core)
-        int green=(int)(62+193*core)
-        int blue=255
-        ((long)alpha<<24)|((long)red<<16)|((long)green<<8)|blue
+    paint('effect/blade_bloom',64){ x,y ->
+        double u=(x-31.5)/31.5, v=(y-31.5)/31.5
+        double d=u*u+v*v
+        long alpha=(long)(255*Math.max(0.0,Math.exp(-4.5*d)-0.011))
+        (alpha<<24)|0xffffffL
     }
+    paint('effect/force_arc',64){ x,y ->
+        double d=Math.abs(2*x-63)/63.0
+        double core=Math.exp(-d*d*70.0)
+        double glow=Math.pow(Math.max(0.0,1.0-d),3.7)
+        int alpha=(int)Math.min(255,255*(0.62*core+0.38*glow))
+        ((long)alpha<<24)|0xffffffL
+    }
+    paint('effect/force_core',32){ x,y ->
+        int a=220+(int)(25*Math.sin((x+y)*0.27)*Math.sin((x+y)*0.27))
+        ((long)a<<24)|0xffffffL
+    }
+    paint('effect/force_core_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_core_n',32){ x,y -> 0xff8080ffL }
     paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
     paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
 }
 
 processResources {
     inputs.file('force-arc.b64')
+    inputs.file('force-lightning-loop.b64')
     doLast {
         def assets = new File(destinationDir,'assets/galacticlightsabers')
         new File(assets,'sounds/force_arc.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-arc.b64').text)
+        new File(assets,'sounds/force_lightning_loop.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-lightning-loop.b64').text)
         def fileJson = new File(assets,'sounds.json')
         def entries = new groovy.json.JsonSlurper().parse(fileJson)
         entries['force_arc']=[sounds:['galacticlightsabers:force_arc']]
+        entries['force_lightning_loop']=[sounds:['galacticlightsabers:force_lightning_loop']]
         fileJson.text = groovy.json.JsonOutput.toJson(entries)
     }
 }

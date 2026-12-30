@@ -20,6 +20,12 @@ final class GuardRules {
         return 1.65-.1*distance;
     }
 
+    // Extra horizontal impulse: about 1.5–2 blocks on normal terrain.
+    // Keep the original cone, distance falloff and zero-strength rejection.
+    static double boostPush(double base) {
+        return base>0 ? base+.30 : 0;
+    }
+
     static int recover(int energy,boolean raised){
         return raised?energy:Math.min(100,energy+4);
     }
@@ -30,4 +36,5 @@ final class GuardRules {
         return energy>0?0:damage*.8F;
     }
 }
+
 

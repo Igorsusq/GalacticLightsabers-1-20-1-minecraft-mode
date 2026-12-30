@@ -16,10 +16,44 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="11";
+    private static final String PROTOCOL="18";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
+    private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
+    private static void sendContact(net.minecraft.world.entity.LivingEntity defender,
+            net.minecraft.world.entity.LivingEntity attacker,net.minecraft.world.phys.Vec3 point,int kind){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->defender),
+                new Contact(point.x,point.y,point.z,kind,attacker.getId(),defender.getId()));
+    }
+    public static void contact(net.minecraft.world.entity.LivingEntity defender,net.minecraft.world.entity.LivingEntity attacker,boolean strong){
+        var point=defender.getEyePosition().lerp(attacker.getEyePosition(),strong?.5:.36).add(0,-.33,0);
+        sendContact(defender,attacker,point,strong?1:0);
+    }
+    public static void hit(net.minecraft.world.entity.LivingEntity defender,net.minecraft.world.entity.LivingEntity attacker){
+        var box=defender.getBoundingBox();
+        var point=box.clip(attacker.getEyePosition(),box.getCenter()).orElse(box.getCenter());
+        sendContact(defender,attacker,point,2);
+    }
+    private record PushWave(double x,double y,double z,double dx,double dy,double dz){}
+    public static void pushWave(net.minecraft.world.entity.LivingEntity caster,
+            net.minecraft.world.phys.Vec3 origin,net.minecraft.world.phys.Vec3 direction){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->caster),
+                new PushWave(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(PushWave.class,11,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z)
+                        .writeDouble(p.dx).writeDouble(p.dy).writeDouble(p.dz))
+                .decoder(b->new PushWave(b.readDouble(),b.readDouble(),b.readDouble(),
+                        b.readDouble(),b.readDouble(),b.readDouble()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.ForcePushWave.spawn(
+                        p.x,p.y,p.z,p.dx,p.dy,p.dz)).add();
+        CHANNEL.messageBuilder(Contact.class,10,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->{b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeByte(p.kind);b.writeVarInt(p.attacker);b.writeVarInt(p.defender);})
+                .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.BladeEffects.contact(p.x,p.y,p.z,p.kind,p.attacker,p.defender);
+                }).add();
         CHANNEL.messageBuilder(ToggleLightsaberPacket.class,0,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ToggleLightsaberPacket::encode).decoder(ToggleLightsaberPacket::decode)
                 .consumerMainThread(ToggleLightsaberPacket::handle).add();
@@ -51,30 +85,46 @@ public final class ModNetwork {
                     if(player!=null) com.igorsusq.galacticlightsabers.combat.ForcePower.input(player,p.action);
                 }).add();
         CHANNEL.messageBuilder(Arc.class,7,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeInt(p.id).writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeInt(p.ticks).writeByte(p.mode))
-                .decoder(b->new Arc(b.readInt(),b.readDouble(),b.readDouble(),b.readDouble(),b.readInt(),b.readByte()))
+                .encoder(Arc::encode).decoder(Arc::decode)
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.ForceClient.arc(p.id,p.x,p.y,p.z,p.ticks,p.mode);
+                    com.igorsusq.galacticlightsabers.client.ForceClient.arcs(p.id,p.targets,p.ticks,p.mode);
                 }).add();
         CHANNEL.messageBuilder(Energy.class,9,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Energy(b.readUnsignedByte()))
                 .consumerMainThread((p,c)->{com.igorsusq.galacticlightsabers.client.ForceClient.energy=p.value;}).add();
         CHANNEL.messageBuilder(Side.class,8,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeByte(p.value)).decoder(b->new Side(b.readByte()))
+                .encoder((p,b)->b.writeByte(p.value).writeByte(p.ability)).decoder(b->new Side(b.readByte(),b.readByte()))
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.ForceClient.side=p.value;
+                    com.igorsusq.galacticlightsabers.client.ForceClient.selection(p.value,p.ability);
                 }).add();
     }
     public static void force(int action){CHANNEL.sendToServer(new Command(action));}
     private record Command(int action) {}
-    private record Arc(int id,double x,double y,double z,int ticks,int mode) {}
-    public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),v.x,v.y,v.z,ticks,mode));
+    public record ArcTarget(int id,net.minecraft.world.phys.Vec3 end,boolean reflected){}
+    private record Arc(int id,java.util.List<ArcTarget> targets,int ticks,int mode){
+        static void encode(Arc p,FriendlyByteBuf b){
+            b.writeInt(p.id).writeInt(p.ticks).writeByte(p.mode);
+            b.writeVarInt(p.targets.size());
+            for(var t:p.targets)b.writeInt(t.id).writeDouble(t.end.x).writeDouble(t.end.y).writeDouble(t.end.z).writeBoolean(t.reflected);
+        }
+        static Arc decode(FriendlyByteBuf b){
+            int id=b.readInt(),ticks=b.readInt(),mode=b.readByte(),count=b.readVarInt();
+            if(count<0||count>6)throw new IllegalArgumentException("Invalid Force arc count");
+            var list=new java.util.ArrayList<ArcTarget>(count);
+            for(int i=0;i<count;i++)list.add(new ArcTarget(b.readInt(),new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),b.readBoolean()));
+            return new Arc(id,java.util.List.copyOf(list),ticks,mode);
+        }
     }
-    public static void side(ServerPlayer p,int side){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side));}
+    public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
+        arcs(p,java.util.List.of(new ArcTarget(-1,v,mode==2)),ticks,mode);
+    }
+    public static void arcs(ServerPlayer p,java.util.List<ArcTarget> targets,int ticks,int mode){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),java.util.List.copyOf(targets),ticks,mode));
+    }
+    public static void side(ServerPlayer p,int side,int ability){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side,ability));}
     private record Energy(int value){}
     public static void energy(ServerPlayer p,int value){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Energy(value));}
-    private record Side(int value) {}
+    private record Side(int value,int ability) {}
     private record Request(int target) {}
     private record Strike(int entity,int form,int cut) {}
     public static void requestStrike(int id){ CHANNEL.sendToServer(new Request(id)); }
@@ -149,3 +199,4 @@ public final class ModNetwork {
     }
     private ModNetwork(){}
 }
+

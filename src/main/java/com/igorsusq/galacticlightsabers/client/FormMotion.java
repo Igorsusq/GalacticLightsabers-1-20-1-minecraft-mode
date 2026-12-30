@@ -13,33 +13,72 @@ final class FormMotion {
 
     static Stance ready(CombatForm f) {
         return switch (f) {
-            case SHII_CHO -> pose(0,0,0,0,0,0,0);
-            case MAKASHI -> pose(-18,8,7,-24,8,-12,14);
-            case SORESU -> pose(-7,-12,0,12,0,30,-5);
-            case ATARU -> pose(9,20,0,-12,6,-34,18);
-            case SHIEN -> pose(-9,18,0,8,-12,-25,10);
-            case DJEM_SO -> pose(-29,0,0,-27,0,7,0);
-            case NIMAN -> pose(10,-6,0,20,0,-9,-3);
-            case JUYO -> pose(3,28,0,-20,-9,-18,22);
-            case VAAPAD -> pose(-15,-18,0,0,14,24,-15);
+            case SHII_CHO -> pose(0,0,3,0,0,0,0);
+            case MAKASHI -> pose(-9,33,15,20,20,-28,24);
+            case SORESU -> pose(-25,-22,-9,-18,-9,36,-13);
+            case ATARU -> pose(22,33,12,-9,19,-38,25);
+            case SHIEN -> pose(-12,34,8,2,-5,-35,19);
+            case DJEM_SO -> pose(-37,1,-7,-37,0,10,3);
+            case NIMAN -> pose(24,-11,-5,28,-6,-10,-8);
+            case JUYO -> pose(13,42,18,-16,20,-31,30);
+            case VAAPAD -> pose(-18,-31,-16,6,-18,32,-24);
         };
     }
 
     static Stance guard(CombatForm f) {
         return switch(f) {
-            case SHII_CHO -> pose(-3,-8,0,0,0,8,0);
-            case MAKASHI -> pose(-22,5,5,-12,-12,-17,10);
-            case SORESU -> pose(-10,-5,0,8,0,14,0);
-            case ATARU -> pose(-12,10,0,-8,8,18,7);
-            case SHIEN -> pose(-4,15,0,-8,-18,35,12);
-            case DJEM_SO -> pose(-20,0,0,-18,0,20,0);
-            case NIMAN -> pose(4,-9,0,18,8,-6,-5);
-            case JUYO -> pose(6,19,0,-18,-8,4,14);
-            case VAAPAD -> pose(-10,-22,0,-6,15,30,-13);
+            case SHII_CHO -> pose(-17,-8,4,-3,0,12,0);
+            case MAKASHI -> pose(-24,17,14,9,15,-26,18);
+            case SORESU -> pose(-33,-17,-8,-17,-7,42,-8);
+            case ATARU -> pose(-6,23,10,-16,12,-15,14);
+            case SHIEN -> pose(-12,29,8,-14,-13,-33,17);
+            case DJEM_SO -> pose(-38,0,-8,-30,0,22,0);
+            case NIMAN -> pose(5,-16,-4,18,8,-10,-9);
+            case JUYO -> pose(-2,33,17,-20,17,-18,22);
+            case VAAPAD -> pose(-18,-29,-16,-8,-12,32,-19);
         };
     }
 
+    record Reaction(float side,float lift){}
+    /** Distinct visual responses: compact cover, wrist redirection or broad sweeping deflection. */
+    static Reaction reaction(CombatForm form,boolean parry,int line) {
+        float sign=(line%2==0?1:-1),height=(line%4<2?1:-1);
+        float lateral,vertical;
+        switch(form){
+            case SHII_CHO -> {lateral=parry?.92F:.70F;vertical=parry?.64F:.40F;}
+            case MAKASHI -> {lateral=parry?.68F:.45F;vertical=parry?.36F:.20F;}
+            case SORESU -> {lateral=parry?.60F:.34F;vertical=parry?.42F:.25F;}
+            case ATARU -> {lateral=parry?1F:.75F;vertical=parry?.82F:.48F;}
+            case SHIEN -> {lateral=parry?1F:.66F;vertical=parry?.44F:.36F;}
+            case DJEM_SO -> {lateral=parry?.80F:.59F;vertical=parry?.88F:.60F;}
+            case NIMAN -> {lateral=parry?.78F:.52F;vertical=parry?.53F:.34F;}
+            case JUYO -> {lateral=parry?1F:.82F;vertical=parry?.74F:.53F;}
+            case VAAPAD -> {lateral=parry?.96F:.71F;vertical=parry?.69F:.46F;sign=-sign;}
+            default -> throw new IllegalStateException();
+        }
+        // A parry cuts across the blow. A block yields inward and settles back into cover.
+        return new Reaction(sign*lateral,height*vertical);
+    }
+
+    /** Form-specific acceleration toward contact, smooth follow-through into recovery.
+     * The server contact and both endpoints are fixed. */
+    static float tempo(CombatForm form,float t,float contact){
+        float drive=switch(form){
+            case SHII_CHO -> .32F;case MAKASHI -> .43F;case SORESU -> .16F;
+            case ATARU -> .54F;case SHIEN -> .37F;case DJEM_SO -> .53F;
+            case NIMAN -> .20F;case JUYO -> .60F;case VAAPAD -> .49F;
+        };
+        if(t<=contact){
+            float q=Math.max(0,Math.min(1,t/contact));
+            return contact*(q-drive*q*(1-q));
+        }
+        float q=Math.max(0,Math.min(1,(t-contact)/(1-contact)));
+        return contact+(1-contact)*(q+drive*q*(1-q));
+    }
     static Arc attack(CombatForm form, int cut, float t, float contact) {
+        return timedAttack(form,cut,tempo(form,t,contact),contact);
+    }
+    private static Arc timedAttack(CombatForm form,int cut,float t,float contact){
         // Centre each cut on its server tick without slowing the sweep through the target.
         float span = Math.min(.18F, contact*.52F);
         float focus = envelope(t, contact-span, contact, contact+span);
@@ -49,6 +88,22 @@ final class FormMotion {
         Arc mid = path(form,cut,contact,contact,span);
         return new Arc(a.side()-mid.side()*focus, a.lift()-mid.lift()*focus, a.reach(),
                 a.wrist()-mid.wrist()*focus, a.overhead()-mid.overhead()*focus, focus, stroke);
+    }
+
+    /** Three visual attack lines per server cut; the contact tick never moves. */
+    static Arc attack(CombatForm form,int cut,float t,float contact,int variant) {
+        t=tempo(form,t,contact);
+        Arc base=timedAttack(form,cut,t,contact);
+        if(variant%3==0)return base;
+        float direction=cut%2==0?-1:1;
+        float weight=form==CombatForm.MAKASHI||form==CombatForm.SORESU?.62F:1F;
+        float pre=envelope(t,0,contact*.48F,contact);
+        float post=envelope(t,contact,contact+(1-contact)*.56F,1);
+        float side=(variant%3==1?1:-1)*direction*weight;
+        Arc extra=variant%3==1
+                ?new Arc(.62F*side*(pre-post),.72F*weight*pre-.50F*weight*post,0,.54F*side*(pre-post),.45F*pre,0,0)
+                :new Arc(-.53F*side*pre+.76F*side*post,-.57F*weight*pre+.55F*weight*post,0,-.7F*side*pre+.39F*side*post,-.38F*pre,0,0);
+        return base.plus(extra,1);
     }
 
     private static Arc path(CombatForm form, int cut, float t, float contact, float span) {

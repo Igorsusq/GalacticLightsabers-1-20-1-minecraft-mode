@@ -5,6 +5,8 @@ import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -25,6 +27,9 @@ public final class SaberStrikes {
         LivingEntity resolving;
     }
     private static final WeakHashMap<ServerPlayer,State> states = new WeakHashMap<>();
+    private static final AttributeModifier CONTACT_CHARGE = new AttributeModifier(
+            UUID.fromString("6d332a90-f1cd-4184-9f62-169bc6d93696"), "GalacticLightsabers contact charge",
+            1000.0, AttributeModifier.Operation.ADDITION);
 
     static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
@@ -107,6 +112,18 @@ public final class SaberStrikes {
         }
         if (victim==null) return;
         s.resolving=victim;
-        try { p.attack(victim); } finally { s.resolving=null; }
+        // The form clock already enforces windup and recovery. Do not apply a second
+        // vanilla cooldown multiplier (which can reduce a ten-damage saber to two).
+        // Scope the full-charge speed modifier to this single vanilla attack so
+        // armor, enchantments, PvP rules and guard events still work normally.
+        var speed=p.getAttribute(Attributes.ATTACK_SPEED);
+        boolean added=speed!=null && !speed.hasModifier(CONTACT_CHARGE);
+        try {
+            if(added)speed.addTransientModifier(CONTACT_CHARGE);
+            p.attack(victim);
+        } finally {
+            if(added)speed.removeModifier(CONTACT_CHARGE);
+            s.resolving=null;
+        }
     }
 }

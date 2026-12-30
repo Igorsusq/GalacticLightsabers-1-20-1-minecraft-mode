@@ -19,6 +19,20 @@ public class GuardTest {
         assert GuardRules.pushStrength(4,.80)==0;
         assert GuardRules.pushStrength(4,.83)>0;
         assert GuardRules.pushStrength(4,-1)==0;
+        assert GuardRules.boostPush(0)==0;
+        assert GuardRules.boostPush(GuardRules.pushStrength(8.01,1))==0;
+        assert GuardRules.boostPush(GuardRules.pushStrength(4,.80))==0;
+        for(int d=1;d<=8;d++) {
+            double base=GuardRules.pushStrength(d,1);
+            assert Math.abs(GuardRules.boostPush(base)-base-.30)<1e-9;
+        }
+        // Six air ticks and a grounded tail approximate typical extra movement.
+        // Real movement depends on resistance, terrain and collision.
+        double extra=.30, distance=0;
+        for(int tick=0;tick<6;tick++){distance+=extra;extra*=.91;}
+        distance+=extra/(1-.546);
+        assert distance>=1.5 && distance<=2;
+        assert Math.abs(GuardRules.boostPush(.95)-1.25)<1e-9;
         assert GuardRules.reducedDamage(10,25)==0;
         assert GuardRules.reducedDamage(10,0)==8;
         assert GuardRules.success(1,.90F);
@@ -27,4 +41,5 @@ public class GuardTest {
         System.out.println("Guard sector, 4-tick window, 20-tick cooldown and blocked damage OK");
     }
 }
+
 
