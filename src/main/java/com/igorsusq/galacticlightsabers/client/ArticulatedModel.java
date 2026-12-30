@@ -21,7 +21,7 @@ public final class ArticulatedModel {
         for(ModelPart p:new ModelPart[]{m.rightArm,m.leftArm,m.rightSleeve,m.leftSleeve,
                 m.rightLeg,m.leftLeg,m.rightPants,m.leftPants}) LIMBS.remove(p);
     }
-    static void configure(PlayerModel<?> m,CombatPose.Frame f,CombatPose.Footwork feet,
+    static void configure(PlayerModel<?> m,CombatPose.Frame f,CombatPose.Footwork feet,CombatPose.JointStyle style,
                           int sign,boolean slim,float weight,float support,float plant){
         clear(m);
         if(weight<=.001f)return;
@@ -31,10 +31,10 @@ public final class ArticulatedModel {
         float mx=(float)(main.x()+.5)*sign,mz=(float)main.z();
         float sx=(float)(other.x()-.5)*sign,sz=(float)other.z();
         float armW=slim?3:4;
-        arm(m,sign==1,armW,mx*weight,mz*weight,f.blade().roll()*.012f*sign*weight);
-        if(support>.001f)arm(m,sign!=1,armW,sx*weight*support,sz*weight*support,-f.blade().roll()*.008f*sign*weight*support);
-        float mainKnee=(.75f+Math.abs(feet.main().pitch())*.070f)*plant;
-        float otherKnee=(.65f+Math.abs(feet.support().pitch())*.070f)*plant;
+        arm(m,sign==1,armW,mx*weight*style.elbow(),mz*weight*style.elbow(),(f.blade().roll()*.012f*style.wrist()+f.turn()*.005f*style.followThrough())*sign*weight);
+        if(support>.001f)arm(m,sign!=1,armW,sx*weight*support*style.elbow(),sz*weight*support*style.elbow(),-f.blade().roll()*.008f*style.wrist()*sign*weight*support);
+        float mainKnee=(.75f+Math.abs(feet.main().pitch())*.070f)*plant*style.knee();
+        float otherKnee=(.65f+Math.abs(feet.support().pitch())*.070f)*plant*style.knee();
         leg(m,sign==1,mainKnee,feet.main().roll()*.018f*sign*plant);
         leg(m,sign!=1,otherKnee,feet.support().roll()*.018f*sign*plant);
     }
@@ -62,7 +62,7 @@ public final class ArticulatedModel {
         try{
             part.translateAndRotate(stack);
             var pose=stack.last();
-            float[] rings=l.arm?new float[]{0,6,9,12}:new float[]{0,6,12};
+            float[] rings=l.arm?new float[]{0,3,6,7.5f,9,10.5f,12}:new float[]{0,3,6,9,12};
             float[][][] p=new float[rings.length][][];
             for(int i=0;i<rings.length;i++)p[i]=ring(l,rings[i]);
             float w=l.width, u=l.u, v=l.v, d=4;
@@ -86,11 +86,24 @@ public final class ArticulatedModel {
     }
     private static float[][] ring(Limb l,float t){
         float bend=t<=6?t/6:(12-t)/6;
-        float x=l.bendX*bend+(l.arm&&t==9?l.wrist:0),z=l.bendZ*bend;
+        float wristWeight=l.arm?Math.max(0,(t-9)/3):0;
+        float x=l.bendX*bend,z=l.bendZ*bend;
         float y=l.y+t+(t==0?-l.inflate:t==12?l.inflate:0);
-        float left=l.x-l.inflate+x,right=l.x+l.width+l.inflate+x;
-        float front=-2-l.inflate+z,back=2+l.inflate+z;
-        return new float[][]{{left,y,front},{right,y,front},{right,y,back},{left,y,back}};
+        float half=l.width*.5f+l.inflate, depth=2+l.inflate;
+        float center=l.x+l.width*.5f+x;
+        // The middle rings follow the upper/lower bone direction. The outer
+        // ends preserve the vanilla attachment positions. Wrist twist is
+        // centred on the hand, not on the shoulder or the held item.
+        float slope=t==0||t==6||t==12?0:t<6?1f/6:-1f/6;
+        float angle=l.wrist*wristWeight;
+        float c=(float)Math.cos(angle),s=(float)Math.sin(angle);
+        float[][] corners={{-half,-depth},{half,-depth},{half,depth},{-half,depth}};
+        float[][] result=new float[4][3];
+        for(int i=0;i<4;i++){
+            float dx=c*corners[i][0]+s*corners[i][1],dz=-s*corners[i][0]+c*corners[i][1];
+            result[i]=new float[]{center+dx,y-slope*(l.bendX*dx+l.bendZ*dz),z+dz};
+        }
+        return result;
     }
     private static void quad(VertexConsumer out,PoseStack.Pose pose,float[] p0,float[] p1,float[] p2,float[] p3,
                              float u0,float v0,float u1,float v1,int light,int overlay,float r,float g,float b,float a){

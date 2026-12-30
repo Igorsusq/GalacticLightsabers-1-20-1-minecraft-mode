@@ -34,6 +34,15 @@ public class RigTest {
         assert tip.z()<primary.z() && primary.z()<-3 : f;
     }
     public static void main(String[] args) {
+        var styles=new java.util.HashSet<JointStyle>();
+        for(var form:CombatForm.values()){
+            var state=new CombatPose();
+            state.setForm(form);
+            var style=state.joints(0);
+            assert style.elbow()>0 && style.wrist()>0 && style.knee()>0 && style.followThrough()>0;
+            assert styles.add(style):form;
+        }
+        assert styles.size()==9;
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {

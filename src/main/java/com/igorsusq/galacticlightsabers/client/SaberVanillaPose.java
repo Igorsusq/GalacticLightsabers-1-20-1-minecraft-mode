@@ -35,7 +35,7 @@ public final class SaberVanillaPose {
         var frame=state.frame(partial,age,sign*yaw,pitch);
         float plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
         float supportWeight=ForceClient.telekinetic(player)?0:state.supportWeight(partial);
-        ArticulatedModel.configure(model,frame,state.feet(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
+        ArticulatedModel.configure(model,frame,state.feet(partial),state.joints(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
         if(ClientModEvents.animationsEnabled)return;
         FRAMES.put(model,new Held(frame,sign));
         ModelPart main=sign==1?model.rightArm:model.leftArm;

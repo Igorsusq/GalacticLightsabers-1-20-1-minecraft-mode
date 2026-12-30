@@ -45,7 +45,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             }
             var feet=state.feet(partial);
             float plant=weight*(1-Math.min(1,amount*1.6F));
-            ArticulatedModel.configure(this,frame,feet,1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
             blend(rightLeg,feet.main(),plant);
             blend(leftLeg,feet.support(),plant);
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);
