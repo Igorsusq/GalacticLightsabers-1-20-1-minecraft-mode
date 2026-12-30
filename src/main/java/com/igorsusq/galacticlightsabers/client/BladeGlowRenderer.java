@@ -57,12 +57,13 @@ final class BladeGlowRenderer {
                 Vec3 blade = look.scale(2.05 * length);
                 float[] rgb = color(saber.getColor());
 
-                // Several soft billboards make the aura follow the full blade, not only its tip.
-                for (int i = 0; i < 4; i++) {
-                    float t = 0.20F + i * 0.20F;
+                // Tight radial sprites are sampled along the blade. Large camera-facing
+                // squares overlap into a detached orb, so keep the halo narrow and continuous.
+                for (int i = 0; i <= 8; i++) {
+                    float t = 0.08F + i * 0.105F;
                     Vec3 point = start.add(blade.scale(t)).subtract(cameraPos);
-                    drawGlow(pose, out, camera, point, 0.58F, rgb, 0.22F * length);
-                    drawGlow(pose, out, camera, point, 0.31F, rgb, 0.25F * length);
+                    drawGlow(pose, out, camera, point, 0.16F, rgb, 0.10F * length);
+                    drawGlow(pose, out, camera, point, 0.075F, rgb, 0.16F * length);
                 }
             }
         }
