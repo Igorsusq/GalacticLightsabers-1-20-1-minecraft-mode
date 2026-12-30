@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value=ModelPart.class,remap=false)
 abstract class ArticulatedPartMixin {
     @Inject(method={"render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V",
-            "m_104301_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"},
+            "m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"},
             at=@At("HEAD"),cancellable=true,require=0,remap=false)
     private void galacticlightsabers$articulated(PoseStack pose,VertexConsumer out,int light,int overlay,
                                                 float r,float g,float b,float a,CallbackInfo ci){
