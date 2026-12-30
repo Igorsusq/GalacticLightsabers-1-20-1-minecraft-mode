@@ -1,4 +1,4 @@
-# Galactic Lightsabers 0.2.5-preview
+# Galactic Lightsabers 0.2.8-preview
 
 Тестовая версия для Minecraft Java 1.20.1, Forge 47.2.0, Java 17.
 Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит a39c3d1.
@@ -6,7 +6,7 @@
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй galacticlightsabers-0.2.5-preview.jar в mods.
+2. Скопируй galacticlightsabers-0.2.8-preview.jar в mods.
 3. Для стойки, блока и двенадцати ударов от третьего лица добавь туда же [playerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar). Без библиотеки от третьего лица используются стандартные движения игрока. Анимации от первого лица работают через Forge независимо от библиотеки.
 4. Запусти игру через профиль Forge. В сетевой игре установи одинаковую версию Galactic Lightsabers на клиент и сервер.
 
@@ -130,3 +130,10 @@ K открывает выбор стороны. ЛКМ по половине к�
 - Local caster uses the existing Complementary RGB handheld shader hook (blue); without RGB support, existing neutral client block light remains available. Remote players retain neutral light. Reuse the Galactic-RGB Complementary r5.9.3 patch from 0.2.5.
 - Force lightning now independently targets up to six visible entities in a 40° full cone (±20° from aim), at most 12 blocks away. Each target receives the existing 3 damage per pulse (every 10 ticks), subject to guard and team/PvP checks. No damage chains outside the cone or through blocks. The cooldown and menu implementation are unchanged. Update both client and server (network protocol 12). Separate Force power levels are reserved for a future update. User-supplied additional menu audio can be added as before by local packaging.
 - Runtime verification: test first/third person at different yaw and pitch, RGB with Oculus, start/stop sound, reflected arcs and FPS. CI checks compilation; not a GPU/gameplay test.
+
+## 0.2.8-preview — blade effects
+
+- Directional, color-matched blade trails with an illuminated outer rim and a smooth age-based fade. Samples are capped and reset on retraction, viewpoint changes and discontinuous movement.
+- Server-confirmed melee hits, blocks and clashes have separate warm spark bursts. A blade clash uses a short white/gold flash and, where recent rendered blade geometry agrees with the server, places it at the nearest point of the two blades.
+- The tip can graze solid block collision shapes, including floors, and produce small outward sparks. This is purely visual, with a cooldown and no block or damage changes. First- and third-person held blades use the actual render pose.
+- Network protocol 14 requires matching 0.2.8-preview client and server versions. Geometry/timing tests are included in both Gradle and CI. Visually check all colors, fast swings, PvP/Plo Koon, first/third person and block contact in-game; shader packs may affect emissive effects.

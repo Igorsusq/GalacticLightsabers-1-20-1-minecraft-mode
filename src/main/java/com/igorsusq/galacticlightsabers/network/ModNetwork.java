@@ -16,20 +16,30 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="13";
+    private static final String PROTOCOL="14";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
-    private record Contact(double x,double y,double z,boolean strong){}
+    private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
+    private static void sendContact(net.minecraft.world.entity.LivingEntity defender,
+            net.minecraft.world.entity.LivingEntity attacker,net.minecraft.world.phys.Vec3 point,int kind){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->defender),
+                new Contact(point.x,point.y,point.z,kind,attacker.getId(),defender.getId()));
+    }
     public static void contact(net.minecraft.world.entity.LivingEntity defender,net.minecraft.world.entity.LivingEntity attacker,boolean strong){
         var point=defender.getEyePosition().lerp(attacker.getEyePosition(),strong?.5:.36).add(0,-.33,0);
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->defender),new Contact(point.x,point.y,point.z,strong));
+        sendContact(defender,attacker,point,strong?1:0);
+    }
+    public static void hit(net.minecraft.world.entity.LivingEntity defender,net.minecraft.world.entity.LivingEntity attacker){
+        var box=defender.getBoundingBox();
+        var point=box.clip(attacker.getEyePosition(),box.getCenter()).orElse(box.getCenter());
+        sendContact(defender,attacker,point,2);
     }
     public static void register(){
         CHANNEL.messageBuilder(Contact.class,10,NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeBoolean(p.strong))
-                .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readBoolean()))
+                .encoder((p,b)->{b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeByte(p.kind);b.writeVarInt(p.attacker);b.writeVarInt(p.defender);})
+                .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt()))
                 .consumerMainThread((p,c)->{
-                    com.igorsusq.galacticlightsabers.client.BladeEffects.contact(p.x,p.y,p.z,p.strong);
+                    com.igorsusq.galacticlightsabers.client.BladeEffects.contact(p.x,p.y,p.z,p.kind,p.attacker,p.defender);
                 }).add();
         CHANNEL.messageBuilder(ToggleLightsaberPacket.class,0,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ToggleLightsaberPacket::encode).decoder(ToggleLightsaberPacket::decode)

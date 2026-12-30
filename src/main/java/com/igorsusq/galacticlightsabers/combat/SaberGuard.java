@@ -174,6 +174,20 @@ public final class SaberGuard {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void saberHit(LivingDamageEvent event) {
+        LivingEntity defender=event.getEntity();
+        DamageSource source=event.getSource();
+        if(defender.level().isClientSide||event.getAmount()<=0
+                ||!(source.getDirectEntity() instanceof LivingEntity attacker)
+                ||attacker==defender||attacker!=source.getEntity()||!armed(attacker)
+                ||!(source.is(DamageTypes.PLAYER_ATTACK)||source.is(DamageTypes.MOB_ATTACK)
+                ||source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)))return;
+        // A guarded strike already emitted its blade contact, including partial blocks.
+        if(raised(defender)&&threat(defender,source)!=null)return;
+        com.igorsusq.galacticlightsabers.network.ModNetwork.hit(defender,attacker);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void reflect(ProjectileImpactEvent event) {
         if (event.getImpactResult()!=ProjectileImpactEvent.ImpactResult.DEFAULT
                 || !(event.getProjectile() instanceof AbstractArrow arrow)
