@@ -16,10 +16,12 @@ public final class SaberVanillaPose {
     private SaberVanillaPose(){}
     public static void setup(PlayerModel<?> model,LivingEntity entity,float age,float yaw,float pitch){
         FRAMES.remove(model);
-        if(ClientModEvents.animationsEnabled||!(entity instanceof AbstractClientPlayer player))return;
+        ArticulatedModel.clear(model);
+        if(!(entity instanceof AbstractClientPlayer player))return;
         if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         var state=ClientForgeEvents.pose(player);
         if(state==null){
+            if(ClientModEvents.animationsEnabled)return;
             if(ForceClient.telekinetic(player)){
                 int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
                 ModelPart support=sign==1?model.leftArm:model.rightArm;
@@ -31,6 +33,10 @@ public final class SaberVanillaPose {
         float partial=Math.max(0,Math.min(1,age-player.tickCount));
         int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
         var frame=state.frame(partial,age,sign*yaw,pitch);
+        float plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
+        float supportWeight=ForceClient.telekinetic(player)?0:state.supportWeight(partial);
+        ArticulatedModel.configure(model,frame,state.feet(partial),state.joints(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
+        if(ClientModEvents.animationsEnabled)return;
         FRAMES.put(model,new Held(frame,sign));
         ModelPart main=sign==1?model.rightArm:model.leftArm;
         ModelPart support=sign==1?model.leftArm:model.rightArm;
@@ -39,7 +45,6 @@ public final class SaberVanillaPose {
         model.body.yRot=rad(sign*frame.turn());
         model.body.xRot=rad(frame.lean());
         var feet=state.feet(partial);
-        float plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
         legs(sign==1?model.rightLeg:model.leftLeg,feet.main(),sign,plant);
         legs(sign==1?model.leftLeg:model.rightLeg,feet.support(),sign,plant);
         if(ForceClient.telekinetic(player)){
@@ -80,3 +85,4 @@ public final class SaberVanillaPose {
         pose.mulPose(Axis.XP.rotationDegrees(90));
     }
 }
+

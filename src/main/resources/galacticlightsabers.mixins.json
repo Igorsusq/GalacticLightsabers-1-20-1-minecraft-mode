@@ -7,9 +7,11 @@
     "BladeLightMixin",
     "BladeRenderMixin",
     "SaberPlayerModelMixin",
+    "ArticulatedPartMixin",
     "OculusHeldLightMixin"
   ],
   "injectors": {
     "defaultRequire": 0
   }
 }
+

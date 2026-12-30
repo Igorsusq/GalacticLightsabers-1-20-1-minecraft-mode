@@ -75,7 +75,13 @@ public final class BladeHeat {
         if(old!=null&&now-old.born<HeatMath.LIFE&&old.state==state)return true;
         if(old!=null)marks.remove(key);
         if(marks.size()>=MAX_POINTS){var it=marks.keySet().iterator();it.next();it.remove();}
-        marks.put(key,new Mark(at,state,matched,now));
+        // Align each core to its own grid cell, leaving the contact face unchanged.
+        Vec3 grid=new Vec3(pos.getX()+key.x*CELL,pos.getY()+key.y*CELL,pos.getZ()+key.z*CELL);
+        Direction.Axis axis=hit.getDirection().getAxis();
+        Vec3 center=new Vec3(axis==Direction.Axis.X?at.x:Math.max(matched.minX,Math.min(matched.maxX,grid.x)),
+                axis==Direction.Axis.Y?at.y:Math.max(matched.minY,Math.min(matched.maxY,grid.y)),
+                axis==Direction.Axis.Z?at.z:Math.max(matched.minZ,Math.min(matched.maxZ,grid.z)));
+        marks.put(key,new Mark(center,state,matched,now));
         return true;
     }
     static void sweep(Minecraft mc,Entity owner,Trace trace,Vec3 root,Vec3 tip,double now){
@@ -195,12 +201,12 @@ public final class BladeHeat {
             var glow=HeatMath.at(now-m.born);if(glow.alpha()==0)continue;
             Vec3 n=normal(k.face);
             if(cam.subtract(m.point).dot(n)<0)continue;
-            quad(out,pose,m,cam,n,glow.radius()*2.0,glow.rgb(),glow.alpha()/4,.003);
-            quad(out,pose,m,cam,n,glow.radius(),glow.rgb(),glow.alpha(),.004);
+            quad(out,pose,m,cam,n,glow.radius()*2.0,glow.rgb(),glow.alpha()/4,.003,true);
+            quad(out,pose,m,cam,n,glow.radius(),glow.rgb(),glow.alpha(),.004,false);
         }
         buffers.endBatch(HEAT);
     }
-    private static void quad(VertexConsumer out,PoseStack.Pose pose,Mark m,Vec3 cam,Vec3 n,double radius,int rgb,int alpha,double depth){
+    private static void quad(VertexConsumer out,PoseStack.Pose pose,Mark m,Vec3 cam,Vec3 n,double radius,int rgb,int alpha,double depth,boolean halo){
         Vec3 u=n.cross(new Vec3(0,1,0)).normalize();
         if(u.lengthSqr()<.01)u=new Vec3(1,0,0);
         Vec3 v=n.cross(u).normalize();
@@ -210,8 +216,9 @@ public final class BladeHeat {
             AABB b=m.bounds;
             p=new Vec3(Math.max(b.minX,Math.min(b.maxX,p.x)),Math.max(b.minY,Math.min(b.maxY,p.y)),Math.max(b.minZ,Math.min(b.maxZ,p.z))).add(n.scale(depth)).subtract(cam);
             out.vertex(pose.pose(),(float)p.x,(float)p.y,(float)p.z).color(rgb>>16&255,rgb>>8&255,rgb&255,alpha)
-                    .uv((float)(x+1)*.5f,(float)(y+1)*.5f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xf000f0)
+                    .uv(halo?(float)(x+1)*.5f:.5f,halo?(float)(y+1)*.5f:.5f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(0xf000f0)
                     .normal(pose.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
         }
     }
 }
+

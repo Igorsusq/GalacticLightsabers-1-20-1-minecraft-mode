@@ -17,6 +17,11 @@ public class RigTest {
                 .rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
     }
     private static void grips(Frame f,int hand) {
+        assert abs(f.elbowMain().sub(f.shoulder()).length()-5.8)<.001;
+        assert abs(f.elbowMain().sub(f.hand()).length()-5.8)<.001;
+        Point supportHand=new Point(1,SECOND,0).rotate(f.support()).sub(f.shoulder());
+        assert abs(f.elbowSupport().add(f.shoulder()).length()-5.8)<.001;
+        assert abs(f.elbowSupport().sub(supportHand).length()-5.8)<.001;
         Point primary = new Point(-hand,9,0).rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
         assert primary.sub(item(f,hand,-5.3)).length()<.001 : f;
         assert primary.sub(mirror(f.hand(),hand)).length()<.001;
@@ -29,6 +34,15 @@ public class RigTest {
         assert tip.z()<primary.z() && primary.z()<-3 : f;
     }
     public static void main(String[] args) {
+        var styles=new java.util.HashSet<JointStyle>();
+        for(var form:CombatForm.values()){
+            var state=new CombatPose();
+            state.setForm(form);
+            var style=state.joints(0);
+            assert style.elbow()>0 && style.wrist()>0 && style.knee()>0 && style.followThrough()>0;
+            assert styles.add(style):form;
+        }
+        assert styles.size()==9;
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {
@@ -72,3 +86,4 @@ public class RigTest {
         assert back< -1.95;
     }
 }
+

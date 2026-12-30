@@ -117,6 +117,25 @@ final class CombatPose {
                 .plus(carry, 1-smooth(t/.20F));
     }
 
+    record JointStyle(float elbow,float wrist,float knee,float followThrough){}
+    JointStyle joints(float partial){
+        JointStyle base=switch(clip()==IDLE||blocking?form:attackForm){
+            case SHII_CHO -> new JointStyle(.84F,.85F,.95F,.85F);
+            case MAKASHI -> new JointStyle(.66F,1.30F,.65F,.70F);
+            case SORESU -> new JointStyle(1.05F,.65F,1.10F,.60F);
+            case ATARU -> new JointStyle(.85F,1.0F,1.35F,1.35F);
+            case SHIEN -> new JointStyle(.92F,1.12F,.90F,1.05F);
+            case DJEM_SO -> new JointStyle(1.12F,.80F,1.25F,1.10F);
+            case NIMAN -> new JointStyle(.80F,.90F,.85F,.80F);
+            case JUYO -> new JointStyle(.90F,1.18F,1.15F,1.40F);
+            case VAAPAD -> new JointStyle(.95F,1.27F,1.05F,1.30F);
+        };
+        Arc a=arc(partial);
+        float drive=Math.min(1,Math.max(0,a.reach()));
+        return new JointStyle(base.elbow*(1-.16F*drive+.12F*guard(partial)),
+                base.wrist,base.knee*(1+.18F*drive),base.followThrough);
+    }
+
     record Footwork(Angles main,Angles support){}
     Footwork feet(float partial){
         Arc a=arc(partial);
@@ -146,7 +165,8 @@ final class CombatPose {
         }
     }
     record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean,
-                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis) {}
+                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis,
+                 SaberRig.Point elbowMain, SaberRig.Point elbowSupport) {}
     Frame frame(float partial, float age) {
         return frame(partial,age,0,0);
     }
@@ -155,3 +175,4 @@ final class CombatPose {
                 oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift));
     }
 }
+

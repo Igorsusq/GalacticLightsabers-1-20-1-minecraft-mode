@@ -24,6 +24,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
         private float weight;
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(PloKoon trainer, float walk, float amount, float age, float yaw, float pitch) {
+            ArticulatedModel.clear(this);
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             var state = ClientForgeEvents.trainerPose(trainer);
@@ -44,6 +45,7 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
             }
             var feet=state.feet(partial);
             float plant=weight*(1-Math.min(1,amount*1.6F));
+            ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
             blend(rightLeg,feet.main(),plant);
             blend(leftLeg,feet.support(),plant);
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);
@@ -80,4 +82,5 @@ final class PloRenderer extends HumanoidMobRenderer<PloKoon, PloRenderer.Model> 
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
+
 
