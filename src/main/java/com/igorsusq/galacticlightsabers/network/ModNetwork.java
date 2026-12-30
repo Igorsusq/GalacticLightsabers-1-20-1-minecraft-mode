@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="14";
+    private static final String PROTOCOL="15";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -34,7 +34,20 @@ public final class ModNetwork {
         var point=box.clip(attacker.getEyePosition(),box.getCenter()).orElse(box.getCenter());
         sendContact(defender,attacker,point,2);
     }
+    private record PushWave(double x,double y,double z,double dx,double dy,double dz){}
+    public static void pushWave(net.minecraft.world.entity.LivingEntity caster,
+            net.minecraft.world.phys.Vec3 origin,net.minecraft.world.phys.Vec3 direction){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->caster),
+                new PushWave(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(PushWave.class,11,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z)
+                        .writeDouble(p.dx).writeDouble(p.dy).writeDouble(p.dz))
+                .decoder(b->new PushWave(b.readDouble(),b.readDouble(),b.readDouble(),
+                        b.readDouble(),b.readDouble(),b.readDouble()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.ForcePushWave.spawn(
+                        p.x,p.y,p.z,p.dx,p.dy,p.dz)).add();
         CHANNEL.messageBuilder(Contact.class,10,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->{b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeByte(p.kind);b.writeVarInt(p.attacker);b.writeVarInt(p.defender);})
                 .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt()))
@@ -186,3 +199,4 @@ public final class ModNetwork {
     }
     private ModNetwork(){}
 }
+

@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import com.igorsusq.galacticlightsabers.entity.PloKoon;
 import net.minecraft.sounds.*;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -67,11 +66,7 @@ public final class ForcePower {
         var look=p.getLookAngle();
         var origin=p.getEyePosition();
         level.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1F,.65F);
-        for(int i=-5;i<=5;i++){
-            Vec3 v=look.yRot(i*.115F);
-            Vec3 at=origin.add(v.scale(.8)).add(0,-.25,0);
-            level.sendParticles(ParticleTypes.CLOUD,at.x,at.y,at.z,0,v.x,v.y,v.z,.45);
-        }
+        ModNetwork.pushWave(p,origin.add(0,-.25,0),look);
     }
 
     /** Training push affects only the current student. No direct damage. */
@@ -83,7 +78,7 @@ public final class ForcePower {
         pushEffect(p,target.serverLevel());
         if(power<=0)return;
         Vec3 away=target.position().subtract(p.position());
-        target.knockback(Math.min(.95,power),-away.x,-away.z);
+        target.knockback(GuardRules.boostPush(Math.min(.95,power)),-away.x,-away.z);
         target.hurtMarked=true;
     }
 
@@ -134,7 +129,7 @@ public final class ForcePower {
             double power=GuardRules.pushStrength(offset.length(),offset.normalize().dot(look));
             if(power<=0 || !hostile(p,t))continue;
             Vec3 away=t.position().subtract(p.position());
-            t.knockback(power,-away.x,-away.z);
+            t.knockback(GuardRules.boostPush(power),-away.x,-away.z);
             t.hurtMarked=true;
         }
     }
@@ -177,3 +172,4 @@ public final class ForcePower {
         ModNetwork.arcs(p,arcs,age,0);
     }
 }
+
