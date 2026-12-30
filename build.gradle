@@ -199,6 +199,12 @@ processResources.doLast {
         def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade)) }
         0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
     }
+    paint('effect/blade_bloom',64){ x,y ->
+        double u=(x-31.5)/31.5, v=(y-31.5)/31.5
+        double d=u*u+v*v
+        long alpha=(long)(255*Math.max(0.0,Math.exp(-4.5*d)-0.011))
+        (alpha<<24)|0xffffffL
+    }
     paint('effect/force_arc',32){ x,y ->
         double d=Math.abs(2*x-31)/31.0
         double core=Math.exp(-d*d*38.0)

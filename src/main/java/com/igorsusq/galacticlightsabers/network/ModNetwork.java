@@ -16,10 +16,21 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="12";
+    private static final String PROTOCOL="13";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
+    private record Contact(double x,double y,double z,boolean strong){}
+    public static void contact(net.minecraft.world.entity.LivingEntity defender,net.minecraft.world.entity.LivingEntity attacker,boolean strong){
+        var point=defender.getEyePosition().lerp(attacker.getEyePosition(),strong?.5:.36).add(0,-.33,0);
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->defender),new Contact(point.x,point.y,point.z,strong));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(Contact.class,10,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeBoolean(p.strong))
+                .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readBoolean()))
+                .consumerMainThread((p,c)->{
+                    com.igorsusq.galacticlightsabers.client.BladeEffects.contact(p.x,p.y,p.z,p.strong);
+                }).add();
         CHANNEL.messageBuilder(ToggleLightsaberPacket.class,0,NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ToggleLightsaberPacket::encode).decoder(ToggleLightsaberPacket::decode)
                 .consumerMainThread(ToggleLightsaberPacket::handle).add();
@@ -69,7 +80,8 @@ public final class ModNetwork {
     public record ArcTarget(int id,net.minecraft.world.phys.Vec3 end,boolean reflected){}
     private record Arc(int id,java.util.List<ArcTarget> targets,int ticks,int mode){
         static void encode(Arc p,FriendlyByteBuf b){
-            b.writeInt(p.id).writeInt(p.ticks).writeByte(p.mode).writeVarInt(p.targets.size());
+            b.writeInt(p.id).writeInt(p.ticks).writeByte(p.mode);
+            b.writeVarInt(p.targets.size());
             for(var t:p.targets)b.writeInt(t.id).writeDouble(t.end.x).writeDouble(t.end.y).writeDouble(t.end.z).writeBoolean(t.reflected);
         }
         static Arc decode(FriendlyByteBuf b){
