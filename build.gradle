@@ -2,7 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'net.minecraftforge.gradle' version '6.0.54'
 }
 
 version = mod_version
@@ -27,20 +27,25 @@ minecraft {
 }
 
 repositories {
+    mavenCentral()
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url 'https://maven.kosmx.dev/' }
+    maven { url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+    // CurseMaven hosts the exact Forge 1.20.1 Epic Fight release used by this addon.
+    maven { url 'https://cursemaven.com' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation fg.deobf("curse.maven:epic-fight-mod-405076:10509594")
     implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_animator_version}")
+    implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:${geckolib_version}")
 }
-
 
 processResources {
     def replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.21)',
-            forge_version: forge_version, forge_version_range: '[47,)',
+            forge_version: forge_version, forge_version_range: '[47.4.4,)',
             loader_version_range: '[47,)', mod_id: mod_id, mod_name: mod_name,
             mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description
     ]
@@ -83,18 +88,67 @@ tasks.register('verifySaberAssets') {
         }
         def skin = javax.imageio.ImageIO.read(new File(assets, 'textures/entity/plo_koon.png'))
         assert skin.width == 64 && skin.height == 64
+        def ploGeometry = readJson('geo/plo_koon.geo.json')['minecraft:geometry'][0]
+        def ploBones = ploGeometry.bones.collect { it.name } as Set
+        assert ploBones.size() == ploGeometry.bones.size() && ploBones.size() >= 16
+        assert ploGeometry.bones.every { !it.parent || ploBones.contains(it.parent) }
+        assert ['right_hand_item','left_hand_item','right_belt','left_belt','head'].every { ploBones.contains(it) }
+        def ploAnimations = readJson('animations/plo_koon.animation.json').animations
+        def expectedClips = ['idle','walk','ready','ready_walk','guard','push'] + (1..12).collect { "cut_${it}" }
+        assert expectedClips.every { ploAnimations.containsKey("animation.plo_koon.${it}".toString()) }
+        ploAnimations.each { name, animation ->
+            assert animation.animation_length > 0 && ploBones.containsAll(animation.bones.keySet())
+            animation.bones.each { bone, tracks -> tracks.each { channel, keys ->
+                assert keys.keySet().every { t -> t.toDouble() >= 0 && t.toDouble() <= animation.animation_length.toDouble() }
+            } }
+        }
+        def maulSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_maul.png'))
+        assert maulSkin.width==64 && maulSkin.height==64
+        def sidiousSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_sidious.png'))
+        assert sidiousSkin.width==64 && sidiousSkin.height==64
+        assert readJson('models/item/darth_maul_spawn_egg.json').parent=='minecraft:item/template_spawn_egg'
         assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
         assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
+        ['sand','dark','grey'].each { name ->
+            def cloak = "${name}_cloak"
+            assert readJson("models/item/${cloak}.json").textures.layer0==mod_id+":item/${cloak}"
+            assert javax.imageio.ImageIO.read(new File(assets,"textures/item/${cloak}.png"))!=null
+            assert new File(processResources.destinationDir,"data/${mod_id}/recipes/${cloak}.json").isFile()
+        }
         def textures = [] as Set
-        ['blue','green','purple','red'].each { color ->
+        ['blue','green','purple','red','red_double'].each { color ->
             def name = "${color}_lightsaber"
             def base = readJson("models/item/${name}.json")
-            assert base.overrides.size() == 10
+            assert base.overrides.size() == (color=='red_double'?120:10)
             assert base.elements && !base.parent
+            if(color=='red_double'){
+                def sourceFrames=(1..10).collect { readJson("models/item/red_double_lightsaber_${it}.json") }
+                def hiltSize=base.elements.size()
+                (0..10).each { front ->
+                    (0..10).each { rear ->
+                        def chosen=base.overrides.reverse().find { override ->
+                            override.predicate[mod_id+':blade']<=front/10.0d &&
+                                    override.predicate[mod_id+':rear_blade']<=rear/10.0d
+                        }
+                        if(front==0&&rear==0){
+                            assert chosen==null
+                        }else{
+                            assert chosen.model==mod_id+":item/red_double_lightsaber_f${front}_r${rear}"
+                            def combined=readJson("models/${pathOf(chosen.model)}.json")
+                            def expected=base.elements +
+                                    (front>0?sourceFrames[front-1].elements.drop(hiltSize).take(2):[]) +
+                                    (rear>0?sourceFrames[rear-1].elements.drop(hiltSize+2):[])
+                            assert combined.elements==expected : "Wrong blade geometry: ${chosen.model}"
+                            assert combined.display==base.display
+                        }
+                    }
+                }
+            }
             def prev = 0
             def height = 0
             def models = [base]
-            base.overrides.each { entry ->
+            def checkFrames=color=='red_double'?(1..10).collect { [predicate:[(mod_id+':blade'):it/10.0-.01], model:mod_id+":item/red_double_lightsaber_${it}"] }:base.overrides
+            checkFrames.each { entry ->
                 def step = entry.predicate[mod_id + ':blade']
                 assert step > prev && step <= 1
                 prev = step
@@ -130,7 +184,10 @@ tasks.register('verifySaberAssets') {
             assert [spec, normal].every { it.width == image.width && it.height == image.height }
             assert (spec.getRGB(0,0) >>> 24) in 1..254 : "Missing labPBR emission: $id"
         }
+        def menuTrack = new File(assets, 'sounds/menu_theme.ogg')
+        assert menuTrack.isFile() && menuTrack.length() > 0 : "Missing main-menu theme audio"
         def sounds = readJson("sounds.json")
+        assert sounds.menu_theme?.sounds?.any { (it instanceof String ? it : it.name) == 'galacticlightsabers:menu_theme' } : "Missing menu_theme sound event"
         ['jedi','sith'].each { family ->
             ['hum','ignite','retract','swing','hit','turn'].each { action ->
                 def clips = sounds["${action}_${family}"].sounds
@@ -138,7 +195,208 @@ tasks.register('verifySaberAssets') {
                 clips.each { id -> assert new File(assets, "sounds/${pathOf(id)}.ogg").length() > 0 }
             }
         }
-        logger.lifecycle("Verified all four hilts, 40 blade frames, ${textures.size()} textures and both sound sets.")
+        logger.lifecycle("Verified all five hilts, 50 blade frames, ${textures.size()} textures and both sound sets.")
     }
 }
 tasks.named('check') { dependsOn 'verifySaberAssets' }
+
+// Pure Java checks are independent of Minecraft's runtime and use Java 17.
+def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
+    source = files(
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java',
+            'checks/ForceConeTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/BladeFxMath.java',
+            'checks/BladeFxTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/LightningStyle.java',
+            'checks/LightningStyleTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/ArticulatedRig.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java',
+            'checks/MenuSequenceTest.java',
+            'checks/ComboTest.java', 'checks/RigTest.java', 'checks/FormsTest.java', 'checks/GuardTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java',
+            'checks/SaberThrowTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/FactionRules.java', 'checks/FactionTest.java',
+            'checks/TrainingTest.java', 'checks/TrainingFormsTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/DuelChoreography.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/TechniqueRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/DualBladeRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/ClothMotion.java',
+            'checks/DuelChoreographyTest.java', 'checks/ClothMotionTest.java', 'checks/TechniqueRulesTest.java')
+    classpath = files()
+    destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
+    javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
+    options.encoding = 'UTF-8'
+}
+['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest','combat.SaberThrowTest','combat.FactionTest',
+ 'entity.TrainingTest', 'entity.TrainingFormsTest', 'combat.DuelChoreographyTest', 'client.ClothMotionTest', 'combat.TechniqueRulesTest'].each { testName ->
+    def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
+        dependsOn combatChecks
+        classpath = files(combatChecks.flatMap { it.destinationDirectory })
+        mainClass.set("com.igorsusq.galacticlightsabers.${testName}")
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) })
+        enableAssertions = true
+    }
+    tasks.named('check') { dependsOn run }
+}
+
+// Generate original pixel textures during resource processing, including labPBR companions.
+processResources.doLast {
+    def root = new File(destinationDir, "assets/galacticlightsabers/textures")
+    def paint = { String name, int size, Closure pixel ->
+        def output = new File(root, name+'.png')
+        output.parentFile.mkdirs()
+        def image = new java.awt.image.BufferedImage(size,size,2)
+        for (int y=0;y<size;y++) for (int x=0;x<size;x++)
+            image.setRGB(x,y,((Number)pixel(x,y)).intValue())
+        javax.imageio.ImageIO.write(image,'png',output)
+    }
+    [sand:0x9b8060,dark:0x343039,grey:0x6d7782].each { name, color ->
+        paint("item/${name}_cloak",32){ x,y ->
+            double half= y<9 ? 4.5+(y-4)*0.45 : 7+(y-9)*0.34
+            if(y<4||y>28||Math.abs(x-15.5)>half||(y<8&&Math.abs(x-15.5)<2.5))return 0L
+            int stripe=(x%5==0?-17:0)+(y%3==0?6:0)+(Math.abs(x-15.5)>half-1?-26:0)
+            if(y>=8&&y<=10&&Math.abs(x-15.5)<2.5)return 0xffc7aa72L
+            def channel={shift->Math.max(0,Math.min(255,((color>>shift)&255)+stripe))}
+            return 0xff000000L|(channel(16)<<16)|(channel(8)<<8)|channel(0)
+        }
+    }
+    def palette=[0x141823,0x353942,0x7d8691,0xc0c7ca,0x861421,0xff3240,0x080c13,0x50443e]
+    paint('item/eclipse_hilt',64){ x,y ->
+        int band=y.intdiv(8)
+        int shade=(x%8==0?14:x%8==7?-7:0)+(y%8==0?5:0)
+        int color=palette[band]
+        def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade))}
+        0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
+    }
+    paint('effect/blade_bloom',64){ x,y ->
+        double u=(x-31.5)/31.5, v=(y-31.5)/31.5
+        double d=u*u+v*v
+        long alpha=(long)(255*Math.max(0.0,Math.exp(-4.5*d)-0.011))
+        (alpha<<24)|0xffffffL
+    }
+    paint('effect/force_arc',64){ x,y ->
+        double d=Math.abs(2*x-63)/63.0
+        double core=Math.exp(-d*d*70.0)
+        double glow=Math.pow(Math.max(0.0,1.0-d),3.7)
+        int alpha=(int)Math.min(255,255*(0.62*core+0.38*glow))
+        ((long)alpha<<24)|0xffffffL
+    }
+    paint('effect/force_core',32){ x,y ->
+        int a=220+(int)(25*Math.sin((x+y)*0.27)*Math.sin((x+y)*0.27))
+        ((long)a<<24)|0xffffffL
+    }
+    paint('effect/force_core_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_core_n',32){ x,y -> 0xff8080ffL }
+    paint('effect/force_arc_s',32){ x,y -> 0xfe000000L }
+    paint('effect/force_arc_n',32){ x,y -> 0xff8080ffL }
+}
+
+processResources {
+    inputs.file('force-arc.b64')
+    inputs.file('force-lightning-loop.b64')
+    doLast {
+        def assets = new File(destinationDir,'assets/galacticlightsabers')
+        new File(assets,'sounds/force_arc.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-arc.b64').text)
+        new File(assets,'sounds/force_lightning_loop.ogg').bytes = java.util.Base64.getMimeDecoder().decode(project.file('force-lightning-loop.b64').text)
+        def fileJson = new File(assets,'sounds.json')
+        def entries = new groovy.json.JsonSlurper().parse(fileJson)
+        entries['force_arc']=[sounds:['galacticlightsabers:force_arc']]
+        entries['force_lightning_loop']=[sounds:['galacticlightsabers:force_lightning_loop']]
+        fileJson.text = groovy.json.JsonOutput.toJson(entries)
+    }
+}
+
+// Generate every independent front/rear blade combination for the staff.
+processResources.doLast {
+    def directory = new File(destinationDir,'assets/galacticlightsabers/models/item')
+    def reader = new groovy.json.JsonSlurper()
+    def baseFile = new File(directory,'red_double_lightsaber.json')
+    def base = reader.parse(baseFile)
+    def hilt = base.elements
+    def frames = (1..10).collect { reader.parse(new File(directory,"red_double_lightsaber_${it}.json")) }
+    def overrides = []
+    (0..10).each { front ->
+        (0..10).each { rear ->
+            if(front != 0 || rear != 0) {
+                def model = [gui_light:base.gui_light, textures:frames.last().textures,
+                    elements:hilt + (front>0 ? frames[front-1].elements.drop(hilt.size()).take(2) : [])
+                        + (rear>0 ? frames[rear-1].elements.drop(hilt.size()+2) : []),
+                    display:base.display]
+                def name="red_double_lightsaber_f${front}_r${rear}"
+                new File(directory,name+'.json').text=groovy.json.JsonOutput.toJson(model)
+                overrides << [predicate:['galacticlightsabers:blade':Math.max(0.0d,front/10.0d-.01d),
+                    'galacticlightsabers:rear_blade':Math.max(0.0d,rear/10.0d-.01d)],model:"galacticlightsabers:item/$name"]
+            }
+        }
+    }
+    base.overrides=overrides
+    baseFile.text=groovy.json.JsonOutput.toJson(base)
+}
+
+
+// Verify the Epic Fight item-capability datapack shipped with every saber.
+tasks.register('verifyEpicFightCapabilities') {
+    dependsOn 'processResources'
+    doLast {
+        def root = new File(processResources.destinationDir, 'data/galacticlightsabers/capabilities/weapons')
+        def expected = [
+                blue_lightsaber: 'galacticlightsabers:saber',
+                green_lightsaber: 'galacticlightsabers:saber',
+                purple_lightsaber: 'galacticlightsabers:saber',
+                red_lightsaber: 'galacticlightsabers:saber',
+                red_double_lightsaber: 'galacticlightsabers:staff'
+        ]
+        expected.each { name, weaponType ->
+            def file = new File(root, name + '.json')
+            assert file.isFile() : "Missing Epic Fight capability: ${file}"
+            def data = new groovy.json.JsonSlurper().parse(file)
+            assert data.type == weaponType : "Wrong Epic Fight weapon type for ${name}"
+            assert data.attributes?.common?.impact > 0 : "Missing Epic Fight impact for ${name}"
+            assert data.attributes.common.max_strikes > 0 : "Missing Epic Fight strike count for ${name}"
+            assert !data.containsKey('usable_in_offhand')
+        }
+        def formSource = file('src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java').text
+        def forms = (formSource =~ /(?m)^\s+([A-Z_]+)\("/).collect { it[1] }
+        def combos = [:]
+        def source = file('src/main/java/com/igorsusq/galacticlightsabers/combat/EpicSaberCombat.java').text
+        (source =~ /builder\.newStyleCombo\(GL_([A-Z_]+), ([A-Za-z0-9_., ]+)\)/).each { match, form, moves ->
+            def chain = moves.split(', ').toList()
+            assert chain.size() == 7 && chain[5].endsWith('DASH') && chain[6].contains('AIR')
+            assert !combos.containsKey(form)
+            combos[form] = chain.take(5)
+        }
+        assert forms.size() >= 12 && forms.toSet() == combos.keySet()
+        assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
+        def animationRoot = new File(processResources.destinationDir, 'assets/galacticlightsabers/animmodels/animations/saber')
+        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect','bind'].each { name ->
+            def clip = new groovy.json.JsonSlurper().parse(new File(animationRoot,name+'.json'))
+            assert clip.animation.size()==20
+            clip.animation.each { joint ->
+                assert joint.time.size()==5 && joint.transform.size()==5
+                assert joint.transform.every { it.size()==16 && it.every { v -> v instanceof Number } }
+            }
+        }
+        def assets = new File(processResources.destinationDir, 'assets/galacticlightsabers')
+        def cloneSkin = javax.imageio.ImageIO.read(new File(assets,'textures/entity/clone_trooper.png'))
+        assert cloneSkin.width==64 && cloneSkin.height==64
+        def blasterModel = new groovy.json.JsonSlurper().parse(new File(assets,'models/item/blaster.json'))
+        assert blasterModel.elements.size()>=12 && !blasterModel.parent
+        blasterModel.elements.each { el ->
+            assert el.from.size()==3 && el.to.size()==3
+            assert (0..2).every { i -> el.from[i]>=0 && el.to[i]<=16 && el.from[i]<el.to[i] }
+            assert el.faces.size()==6
+        }
+        logger.lifecycle("Verified clone skin and blaster geometry.")
+        logger.lifecycle("Verified 8 authored saber animation tracks.")
+        logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
+        logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
+    }
+}
+tasks.named('check') { dependsOn 'verifyEpicFightCapabilities' }

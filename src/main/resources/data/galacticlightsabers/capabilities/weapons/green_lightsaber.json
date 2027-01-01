@@ -1,0 +1,10 @@
+{
+  "type": "galacticlightsabers:saber",
+  "attributes": {
+    "common": {
+      "impact": 1.15,
+      "armor_negation": 4,
+      "max_strikes": 1
+    }
+  }
+}

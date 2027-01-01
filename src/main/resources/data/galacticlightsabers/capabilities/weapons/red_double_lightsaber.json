@@ -1,0 +1,10 @@
+{
+  "type": "galacticlightsabers:staff",
+  "attributes": {
+    "common": {
+      "impact": 1.65,
+      "armor_negation": 8,
+      "max_strikes": 2
+    }
+  }
+}

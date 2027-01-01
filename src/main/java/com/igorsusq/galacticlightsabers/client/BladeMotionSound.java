@@ -31,7 +31,7 @@ final class BladeMotionSound extends AbstractTickableSoundInstance {
         if (player != null && mc.level != null && player.isAlive() && !player.isSpectator()
                 && mc.screen == null && !mc.isPaused() && camera.isInitialized() && camera.getEntity() == player) {
             var stack = player.getMainHandItem();
-            if (stack.getItem() instanceof LightsaberItem saber && LightsaberItem.isActive(stack))
+            if (stack.getItem() instanceof LightsaberItem saber && LightsaberItem.heldActive(stack))
                 current = saber;
         }
         if (current == null || current != item || owner != player || view != mc.options.getCameraType()) {
@@ -65,7 +65,7 @@ final class BladeMotionSound extends AbstractTickableSoundInstance {
     }
 
     private void modulate(float speed) {
-        volume = 0.21F * speed;
+        volume = 0.2415F * speed;
         pitch = 0.87F + 0.34F * speed;
     }
 
@@ -74,3 +74,4 @@ final class BladeMotionSound extends AbstractTickableSoundInstance {
         if (this != playing || owner == null || owner.isRemoved()) stop();
     }
 }
+

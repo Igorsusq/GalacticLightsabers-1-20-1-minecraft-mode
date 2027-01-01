@@ -17,7 +17,7 @@ public class AnimCheck {
             boolean guard = false;
             for (int tick=0; tick<3000; tick++) {
                 if(rnd.nextInt(8)==0) guard=!guard;
-                pose.tick(guard, -1, tick%60<30, rnd.nextInt(6)==0 ? 1+rnd.nextInt(3) : 0);
+                pose.tick(guard, -1, tick%60<30, rnd.nextInt(6)==0 ? 1+rnd.nextInt(12) : 0);
                 layer.updatePose(left, pose, tick);
                 var start = pose.frame(0,tick);
                 if (prev!=null) {
@@ -45,3 +45,4 @@ public class AnimCheck {
         assert Math.abs(a.pitch()-b.pitch())<.001 && Math.abs(a.yaw()-b.yaw())<.001 && Math.abs(a.roll()-b.roll())<.001 : a+" "+b;
     }
 }
+

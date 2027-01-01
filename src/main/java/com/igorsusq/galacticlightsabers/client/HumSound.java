@@ -17,7 +17,7 @@ public class HumSound extends AbstractTickableSoundInstance {
         this.saber = saber;
         this.looping = true;
         this.delay = 0;
-        this.volume = 0.2975F; // 85% of the 0.1.5 idle volume.
+        this.volume = 0.342125F; // 15% above the 0.2.4 idle volume.
         follow();
     }
 
@@ -33,10 +33,14 @@ public class HumSound extends AbstractTickableSoundInstance {
     public void tick() {
         var stack = player.getMainHandItem();
         if (player.isRemoved() || !player.isAlive() || !(stack.getItem() instanceof LightsaberItem held)
-                || held.sounds() != saber.sounds() || !LightsaberItem.isActive(stack)) {
+                || held.sounds() != saber.sounds() || !LightsaberItem.heldActive(stack)) {
             stop();
             return;
         }
+        float progress=LightsaberItem.getBladeProgress(stack,player.level().getGameTime(),0)
+                +LightsaberItem.getRearProgress(stack,player.level().getGameTime(),0);
+        float target=.342125F*(1F+.22F*Math.max(0F,progress-1F));
+        volume+=(target-volume)*.25F;
         follow();
     }
 
@@ -46,3 +50,4 @@ public class HumSound extends AbstractTickableSoundInstance {
         z = player.getZ();
     }
 }
+

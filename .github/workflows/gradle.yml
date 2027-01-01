@@ -2,7 +2,7 @@ name: Build GalacticLightsabers
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "feature/**" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -15,22 +15,140 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  combat-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Compile isolated combat checks
+        run: |
+          mkdir -p build/combat-checks
+          javac --release 17 -encoding UTF-8 -d build/combat-checks \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/ForceConeRules.java \
+            checks/ForceConeTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/ForceSelection.java \
+            checks/ForceSelectionTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/TelekinesisRules.java \
+            checks/TelekinesisTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/FormMenuLayout.java \
+            checks/FormMenuTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/BladeFxMath.java \
+            checks/BladeFxTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/HeatMath.java \
+            checks/HeatTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/LightningStyle.java \
+            checks/LightningStyleTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/StrikeClock.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/GuardRules.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/CombatPose.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/SaberRig.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/ArticulatedRig.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/FormMotion.java \
+            src/main/java/com/igorsusq/galacticlightsabers/entity/TrainingPlan.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/MenuSequence.java \
+            checks/MenuSequenceTest.java \
+            checks/ComboTest.java \
+            checks/RigTest.java \
+            checks/FormsTest.java \
+            checks/GuardTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java \
+            checks/SaberThrowTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/FactionRules.java \
+            checks/FactionTest.java \
+            checks/TrainingTest.java \
+            checks/TrainingFormsTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/DuelChoreography.java \
+            src/main/java/com/igorsusq/galacticlightsabers/client/ClothMotion.java \
+            checks/DuelChoreographyTest.java \
+            checks/ClothMotionTest.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/TechniqueRules.java \
+            src/main/java/com/igorsusq/galacticlightsabers/combat/DualBladeRules.java \
+            checks/TechniqueRulesTest.java
+      - name: Run combat checks
+        run: |
+          for test in client.LightningStyleTest client.BladeFxTest client.HeatTest combat.ForceConeTest combat.ForceSelectionTest combat.TelekinesisTest client.FormMenuTest client.MenuSequenceTest client.ComboTest client.RigTest client.FormsTest combat.GuardTest combat.SaberThrowTest combat.FactionTest entity.TrainingTest entity.TrainingFormsTest combat.DuelChoreographyTest client.ClothMotionTest combat.TechniqueRulesTest; do
+            java -ea -cp build/combat-checks "com.igorsusq.galacticlightsabers.$test" || exit 1
+          done
+
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        id: java
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: 'gradle'
+
+      # Reuse the verified Forge 47.2.0 dependency cache from the successful
+      # 0.2.7 build when a change to build.gradle invalidates setup-java's key.
+      - name: Restore last successful Forge dependency cache
+        id: forge-cache
+        if: steps.java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches
+          key: setup-java-Linux-x64-gradle-6a3c9d9b9ab923d65120d2e18fccfb545d9f6ae98fa0af9ef9823963168b3fac
+          restore-keys: |
+            setup-java-Linux-x64-gradle-
 
       - name: Build mod and run checks
-        run: ./gradlew --no-daemon clean build
+        shell: bash
+        env:
+          JAVA_CACHE: ${{ steps.java.outputs.cache-hit }}
+          FORGE_CACHE: ${{ steps.forge-cache.outputs.cache-matched-key }}
+        run: |
+          set -o pipefail
+          dependency_failure() {
+            grep -Eqi 'Could not (resolve|find|GET|HEAD|download|get resource)|No cached version|No cached resource|not available for offline mode|Read timed out|Connection (reset|timed out)|UnknownHostException|SSLHandshakeException|status code (429|5[0-9][0-9])' "$1"
+          }
+
+          if [[ "$JAVA_CACHE" == "true" || -n "$FORGE_CACHE" ]]; then
+            echo "Trying the restored dependency cache offline."
+            if ./gradlew --offline --no-daemon --stacktrace --console=plain clean build 2>&1 | tee build-offline.log; then
+              exit 0
+            fi
+            if ! dependency_failure build-offline.log; then
+              echo "::error::Build failed for a non-dependency reason; not retrying."
+              exit 1
+            fi
+            echo "::warning::Cached dependencies incomplete; switching online."
+          fi
+
+          for attempt in 1 2 3; do
+            extra=()
+            if [[ "$attempt" != 1 ]]; then extra+=(--refresh-dependencies); fi
+            if ./gradlew "${extra[@]}" --no-daemon --stacktrace --console=plain clean build 2>&1 | tee "build-attempt-$attempt.log"; then
+              exit 0
+            fi
+            if ! dependency_failure "build-attempt-$attempt.log" || [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            echo "::warning::Dependency download failed; retry $((attempt+1))/3."
+            sleep $((attempt*15))
+          done
+
+      - name: Upload build diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GalacticLightsabers-build-logs
+          path: build-*.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Package source archive
         run: |
@@ -52,3 +170,5 @@ jobs:
           path: dist/GalacticLightsabers-source.zip
           if-no-files-found: error
           retention-days: 30
+
+
