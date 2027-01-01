@@ -52,6 +52,13 @@ public final class ForcePose {
             }
             h.rightLeg.setRotation(.14F+sway*.17F,0,.08F);
             h.leftLeg.setRotation(.1F-sway*.17F,0,-.08F);
+        }else if(s.kind==LIGHTNING){
+            float[] right=ForceHandPose.anglesForHeading(1,1,false,age,e.getXRot(),e.yHeadRot-e.yBodyRot);
+            float[] left=ForceHandPose.anglesForHeading(-1,1,false,age,e.getXRot(),e.yHeadRot-e.yBodyRot);
+            h.rightArm.setRotation(right[0],right[1],right[2]);
+            h.leftArm.setRotation(left[0],left[1],left[2]);
+            float pulse=(float)Math.sin(age*.42F);
+            h.body.setRotation(h.body.xRot+.035F*pulse,h.body.yRot,h.body.zRot);
         }else if(s.kind==PUSH){
             int side=e.getMainArm()==HumanoidArm.RIGHT?-1:1;
             var arm=side==1?h.rightArm:h.leftArm;

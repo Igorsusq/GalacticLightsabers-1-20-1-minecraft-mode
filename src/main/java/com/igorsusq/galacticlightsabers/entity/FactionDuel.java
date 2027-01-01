@@ -78,6 +78,7 @@ final class FactionDuel {
                 npc.signalCut(0);
             }
             self.stopUsingItem();
+            if(age==1||age%40==0)ModNetwork.pose(self,ForceSelection.LIGHTNING,now);
             if(age%2==0)ForcePower.npcLightning(self,target,age);
             if(distance<7.0){
                 Vec3 away=self.position().subtract(target.position()).multiply(1,0,1).normalize();
