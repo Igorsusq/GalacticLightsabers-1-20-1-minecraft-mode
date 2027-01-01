@@ -4,6 +4,13 @@ import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import com.igorsusq.galacticlightsabers.combat.ForceSelection;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.registry.ModItems;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.network.syncher.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
@@ -13,7 +20,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /** Darth Sidious: Force-first ranged Sith who falls back to Vaapad when forced into melee. */
-public final class DarthSidious extends PathfinderMob implements FactionCombatant {
+public final class DarthSidious extends PathfinderMob implements FactionCombatant, GeoEntity {
+    private static final RawAnimation GEO_IDLE=RawAnimation.begin().thenLoop("animation.sidious.idle");
+    private static final RawAnimation GEO_WALK=RawAnimation.begin().thenLoop("animation.sidious.walk");
+    private static final RawAnimation GEO_GUARD=RawAnimation.begin().thenLoop("animation.sidious.guard");
+    private static final RawAnimation GEO_ATTACK=RawAnimation.begin().thenPlay("animation.sidious.attack");
+    private static final RawAnimation GEO_PUSH=RawAnimation.begin().thenPlay("animation.sidious.push");
+    private final AnimatableInstanceCache geoCache=GeckoLibUtil.createInstanceCache(this);
     private static final EntityDataAccessor<Integer> STRIKE=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FORM=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STAMINA=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.INT);
@@ -24,6 +37,18 @@ public final class DarthSidious extends PathfinderMob implements FactionCombatan
     public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.max(0,Math.min(Integer.MAX_VALUE,level().getGameTime()-entityData.get(STRIKE_START)));}
     public boolean saberDrawn(){return entityData.get(DRAWN);}
     public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
+    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "gl_locomotion", 4, state ->
+                state.setAndContinue(state.isMoving()?GEO_WALK:GEO_IDLE)));
+        controllers.add(new AnimationController<>(this, "gl_combat", 1, state -> {
+            if (pushing()) return state.setAndContinue(GEO_PUSH);
+            if (isUsingItem()) return state.setAndContinue(GEO_GUARD);
+            if (strike()!=0) return state.setAndContinue(GEO_ATTACK);
+            return PlayState.STOP;
+        }));
+    }
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache(){return geoCache;}
+
     public DarthSidious(EntityType<? extends DarthSidious> type,Level level){
         super(type,level);setPersistenceRequired();setCustomNameVisible(true);
         var sword=new ItemStack(ModItems.RED_LIGHTSABER.get());
