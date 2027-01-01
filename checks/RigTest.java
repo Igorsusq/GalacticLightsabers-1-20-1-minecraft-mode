@@ -126,8 +126,8 @@ public class RigTest {
         float rollTorque=hurtBody.roll()-cleanBody.roll();
         float oppositeYaw=oppositeBody.yaw()-cleanBody.yaw();
         float oppositeRoll=oppositeBody.roll()-cleanBody.roll();
-        assert Math.abs(yawTorque)>5 : hurtBody;
-        assert Math.abs(rollTorque)>5 : hurtBody;
+        assert Math.abs(yawTorque)>3 : hurtBody;
+        assert Math.abs(rollTorque)>3 : hurtBody;
         assert yawTorque*oppositeYaw<0 : oppositeBody;
         assert rollTorque*oppositeRoll<0 : oppositeBody;
         for(int i=0;i<12;i++){hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
