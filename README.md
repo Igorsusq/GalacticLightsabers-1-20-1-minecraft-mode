@@ -193,3 +193,18 @@ Faster procedural multi-scale arcs, travelling thickness pulses, intermittent br
 Plo Koon, Darth Maul and Darth Sidious now implement GeckoLib's `GeoEntity` contract and own independent animation caches. Each NPC registers a locomotion controller (idle/walk) and a combat controller (guard/attack/Force push). Matching GeoModel and animation JSON assets are included under `assets/galacticlightsabers/geo/entity` and `animations/entity`.
 
 **Renderer migration is opt-in for Plo Koon.** The experimental `PloGeoRenderer` is available with JVM argument `-Dgalacticlightsabers.experimentalGeoPlo=true`; without it, the established `PloRenderer` remains the default. The opt-in renderer preserves the current skin and sword/belt attachment points, while the old renderer retains its procedural robe and articulated layers. Darth Maul and Darth Sidious have controller/animation groundwork, but still use the established renderer until their dedicated GeckoLib models are authored and tested.
+
+### Experimental GeckoLib renderers
+
+The legacy articulated renderers remain the default. To preview the GeckoLib NPC renderers, add this JVM argument to the Minecraft launcher:
+
+```text
+-Dgalacticlightsabers.experimentalGeoPlo=true
+-Dgalacticlightsabers.experimentalGeoSith=true
+```
+
+- `experimentalGeoPlo` enables the Plo Koon prototype.
+- `experimentalGeoSith` enables the GeckoLib renderers for Darth Maul and Darth Sidious.
+- Remove either argument to return that NPC to the established renderer.
+
+These are experimental visual previews. Verify held-saber alignment, belt holsters, model proportions, and multiplayer rendering in-game before treating them as production-ready. Install the same mod build and GeckoLib 4.8.6 on client and server.
