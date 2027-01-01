@@ -48,6 +48,7 @@ final class FactionDuel {
     void tick(PathfinderMob self,FactionCombatant npc,LivingEntity target){
         if(!FactionCombatant.enemy(self,target)){idle(self,npc);return;}
         boolean maul=npc.faction()==ForceSelection.SITH;
+        boolean sidious=npc instanceof DarthSidious;
         if(ForceEffects.restrained(self)){stagger();self.stopUsingItem();self.getNavigation().stop();npc.signalCut(0);npc.setPushing(false);return;}
         if(!engaged){engaged=true;nextAction=4;nextForce=30;self.setAggressive(true);}
         ++age;
@@ -57,11 +58,11 @@ final class FactionDuel {
         if(!(stack.getItem() instanceof LightsaberItem item))return;
         if(SaberThrow.active(self)){self.getNavigation().stop();return;}
         long now=self.level().getGameTime();
-        if(!LightsaberItem.frontActive(stack)){
+        double distance=self.distanceTo(target);
+        if(!LightsaberItem.frontActive(stack)&&(!sidious||distance<=4.0)){
             LightsaberItem.setActive(stack,true,now);
             self.level().playSound(null,self.blockPosition(),item.sounds().ignite().get(),SoundSource.PLAYERS,.8F,1F);
         }
-        double distance=self.distanceTo(target);
         // Maul opens the second emitter when entering melee or fighting a group.
         // Leave it on until the duel ends so transient target counts cannot flicker it.
         boolean rear=maul&&item.isStaff()&&(LightsaberItem.rearActive(stack)||count>1||distance<=6);
@@ -69,9 +70,25 @@ final class FactionDuel {
             LightsaberItem.setRearActive(stack,rear,now);
             self.level().playSound(null,self.blockPosition(),(rear?item.sounds().ignite():item.sounds().retract()).get(),SoundSource.PLAYERS,.7F,1F);
         }
+        boolean visible=self.hasLineOfSight(target);
+        if(sidious&&distance>4.0){
+            if(LightsaberItem.frontActive(stack)){
+                LightsaberItem.setActive(stack,false,now);
+                self.level().playSound(null,self.blockPosition(),item.sounds().retract().get(),SoundSource.PLAYERS,.8F,1F);
+                npc.signalCut(0);
+            }
+            self.stopUsingItem();
+            if(age%2==0)ForcePower.npcLightning(self,target,age);
+            if(distance<7.0){
+                Vec3 away=self.position().subtract(target.position()).multiply(1,0,1).normalize();
+                if(away.lengthSqr()<1.0e-5)away=new Vec3(0,0,1);
+                self.getNavigation().moveTo(self.getX()+away.x*5,self.getY(),self.getZ()+away.z*5,1.08);
+                if(distance<5.4&&age%32==0)ForcePower.npcPush(self,target);
+            }else self.getNavigation().stop();
+            return;
+        }
         if(LightsaberItem.getBladeProgress(stack,now,0)<1
                 ||LightsaberItem.rearActive(stack)&&LightsaberItem.getRearProgress(stack,now,0)<1)return;
-        boolean visible=self.hasLineOfSight(target);
         if(forceAt>0){
             self.getNavigation().stop();
             if(age>=forceAt){
@@ -131,11 +148,11 @@ final class FactionDuel {
         if(distance>2.9){self.getNavigation().moveTo(target,maul?1.2:1.04);return;}
         self.getNavigation().stop();
         if(!riposte&&npc.stamina()>15&&self.getRandom().nextFloat()<(maul?.27F:.49F)){
-            npc.setCombatForm(maul?(rear?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
+            npc.setCombatForm(sidious?CombatForm.VAAPAD:maul?(rear?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
             self.startUsingItem(InteractionHand.MAIN_HAND);guardUntil=age+npc.combatForm().guardTicks();nextAction=guardUntil;
             return;
         }
-        CombatForm form=maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
+        CombatForm form=sidious?CombatForm.VAAPAD:maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
                 rear?CombatForm.STAFF:CombatForm.JUYO):(self.getRandom().nextFloat()<.32F?CombatForm.SHIEN:CombatForm.DJEM_SO);
         npc.setCombatForm(form);
         cut=riposte?CombatForm.riposte(cut):form==CombatForm.TERAS_KASI?3*(1+self.getRandom().nextInt(4)):1+self.getRandom().nextInt(CombatForm.CUTS);riposte=false;

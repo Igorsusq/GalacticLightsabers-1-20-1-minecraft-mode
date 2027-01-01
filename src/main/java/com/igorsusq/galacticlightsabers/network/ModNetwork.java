@@ -136,7 +136,7 @@ public final class ModNetwork {
     public static void arc(ServerPlayer p,net.minecraft.world.phys.Vec3 v,int ticks,int mode){
         arcs(p,java.util.List.of(new ArcTarget(-1,v,mode==2)),ticks,mode);
     }
-    public static void arcs(ServerPlayer p,java.util.List<ArcTarget> targets,int ticks,int mode){
+    public static void arcs(net.minecraft.world.entity.LivingEntity p,java.util.List<ArcTarget> targets,int ticks,int mode){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Arc(p.getId(),java.util.List.copyOf(targets),ticks,mode));
     }
     public static void side(ServerPlayer p,int side,int ability){CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Side(side,ability));}

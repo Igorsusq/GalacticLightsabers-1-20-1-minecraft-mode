@@ -21,6 +21,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.PURPLE_LIGHTSABER.get());
                 output.accept(ModItems.PLO_EGG.get());
                 output.accept(ModItems.MAUL_EGG.get());
+                output.accept(ModItems.SIDIOUS_EGG.get());
             }).build());
     private ModCreativeTabs() {}
 }

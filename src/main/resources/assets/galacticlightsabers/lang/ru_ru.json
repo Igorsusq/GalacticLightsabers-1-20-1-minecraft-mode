@@ -48,6 +48,8 @@
   "entity.galacticlightsabers.thrown_saber": "Летящий световой меч",
   "gui.galacticlightsabers.abilities.saber_throw": "Бросок меча",
   "entity.galacticlightsabers.darth_maul": "Дарт Мол",
+  "entity.galacticlightsabers.darth_sidious": "Дарт Сидиус",
+  "item.galacticlightsabers.darth_sidious_spawn_egg": "Яйцо призыва Дарта Сидиуса",
   "item.galacticlightsabers.darth_maul_spawn_egg": "Яйцо призыва Дарта Мола",
   "key.galacticlightsabers.kasi_guard": "Терас Каси — блок",
   "faction.galacticlightsabers.jedi": "Джедаи",

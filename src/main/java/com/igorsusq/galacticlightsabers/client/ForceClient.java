@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -51,7 +52,7 @@ public final class ForceClient {
     private static long ready;
     private record Track(int id,Vec3 end,Vec3 previousEnd,long reflectedUntil){}
     private record Beam(java.util.List<Track> tracks,long time,int age,int mode){}
-    private static final WeakHashMap<Player,Beam> beams=new WeakHashMap<>();
+    private static final WeakHashMap<LivingEntity,Beam> beams=new WeakHashMap<>();
     private static final WeakHashMap<Player,Long> throwsUntil=new WeakHashMap<>();
     static boolean saberThrow(Player p){var b=beams.get(p);return b!=null&&b.mode==3||com.igorsusq.galacticlightsabers.item.LightsaberItem.inFlight(p.getMainHandItem());}
     static float saberThrowAge(Player p){var b=beams.get(p);return b!=null&&b.mode==3?b.age+p.level().getGameTime()-b.time:0;}
@@ -59,20 +60,20 @@ public final class ForceClient {
     static float throwPulse(Player p){
         Long end=throwsUntil.get(p);return end==null?0:Math.max(0,Math.min(1,(end-p.level().getGameTime())/5F));
     }
-    static boolean active(Player p){return beams.containsKey(p);}
-    static boolean lightning(Player p){var b=beams.get(p);return b!=null&&b.mode==0;}
-    static boolean pushing(Player p){var b=beams.get(p);return b!=null && b.mode!=0;}
-    static float charge(Player p){
+    static boolean active(LivingEntity p){return beams.containsKey(p);}
+    static boolean lightning(LivingEntity p){var b=beams.get(p);return b!=null&&b.mode==0;}
+    static boolean pushing(LivingEntity p){var b=beams.get(p);return b!=null && b.mode!=0;}
+    static float charge(LivingEntity p){
         var b=beams.get(p);
         if(b!=null&&b.mode==1)return Math.min(1,Math.max(0,b.age+p.level().getGameTime()-b.time-3));
         return b==null?throwPulse(p):Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
     }
     public static void arcs(int id,java.util.List<ModNetwork.ArcTarget> targets,int ticks,int mode){
         var mc=Minecraft.getInstance();
-        if(mc.level==null || !(mc.level.getEntity(id) instanceof Player p))return;
+        if(mc.level==null || !(mc.level.getEntity(id) instanceof LivingEntity p))return;
         if(ticks<0){
             beams.remove(p);
-            if(mode==2)throwsUntil.put(p,mc.level.getGameTime()+5);
+            if(mode==2&&p instanceof Player player)throwsUntil.put(player,mc.level.getGameTime()+5);
             if(p==mc.player)ready=mc.level.getGameTime()+ForceSelection.cooldown(ForceSelection.abilityForMode(mode));
         }else {
             long now=mc.level.getGameTime();
@@ -129,8 +130,8 @@ public final class ForceClient {
             int dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
             float power=charge(p);
             boolean first=p==mc.player&&mc.options.getCameraType().isFirstPerson();
-            Vec3 from=first?ForceHandPose.camera(p,1,dir,power):ForceHandPose.world(p,1,dir,power,false);
-            Vec3 other=first?ForceHandPose.camera(p,1,-dir,power):ForceHandPose.world(p,1,-dir,power,false);
+            Vec3 from=first&&p instanceof Player player?ForceHandPose.camera(player,1,dir,power):ForceHandPose.world(p,1,dir,power,false);
+            Vec3 other=first&&p instanceof Player player?ForceHandPose.camera(player,1,-dir,power):ForceHandPose.world(p,1,-dir,power,false);
             int count=b.age<4?2:Math.max(2,b.tracks.size()+1);
             int strength=LightningStyle.light(count,power);
             for(int index=0;index<b.tracks.size();index++){
@@ -146,7 +147,7 @@ public final class ForceClient {
             }
         });
     }
-    static int streamCount(Player p){
+    static int streamCount(LivingEntity p){
         Beam b=beams.get(p);
         return b==null?2:Math.max(2,b.tracks.size()+1);
     }
@@ -178,13 +179,13 @@ public final class ForceClient {
             boolean first=p==mc.player&&mc.options.getCameraType().isFirstPerson();
             double dir=p.getMainArm()==HumanoidArm.RIGHT?1:-1;
             float power=charge(p);
-            Vec3 from=(first?ForceHandPose.camera(p,pt,(int)dir,power):ForceHandPose.world(p,pt,(int)dir,power,false)).subtract(cam);
+            Vec3 from=(first&&p instanceof Player player?ForceHandPose.camera(player,pt,(int)dir,power):ForceHandPose.world(p,pt,(int)dir,power,false)).subtract(cam);
             double blend=Math.max(0,Math.min(1,(mc.level.getGameTime()-b.time+pt)/2.0));
             double flicker=(mc.level.getGameTime()+pt)*1.35;
             int streams=b.age<4?2:Math.max(2,b.tracks.size()+1);
             for(var track:b.tracks)if(track.reflectedUntil>mc.level.getGameTime())streams++;
             double exposure=LightningStyle.budget(streams);
-            Vec3 other=(first?ForceHandPose.camera(p,pt,(int)-dir,power):ForceHandPose.world(p,pt,(int)-dir,power,false)).subtract(cam);
+            Vec3 other=(first&&p instanceof Player player?ForceHandPose.camera(player,pt,(int)-dir,power):ForceHandPose.world(p,pt,(int)-dir,power,false)).subtract(cam);
             for(int index=0;index<b.tracks.size();index++){
                 if(b.age<4 && index>0)break;
                 Track track=b.tracks.get(index);

@@ -86,6 +86,8 @@ tasks.register('verifySaberAssets') {
         assert skin.width == 64 && skin.height == 64
         def maulSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_maul.png'))
         assert maulSkin.width==64 && maulSkin.height==64
+        def sidiousSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_sidious.png'))
+        assert sidiousSkin.width==64 && sidiousSkin.height==64
         assert readJson('models/item/darth_maul_spawn_egg.json').parent=='minecraft:item/template_spawn_egg'
         assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
         assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()

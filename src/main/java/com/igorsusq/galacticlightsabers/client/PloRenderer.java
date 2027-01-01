@@ -3,6 +3,7 @@ package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 import com.igorsusq.galacticlightsabers.entity.DarthMaul;
+import com.igorsusq.galacticlightsabers.entity.DarthSidious;
 import net.minecraft.world.entity.PathfinderMob;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -17,10 +18,11 @@ import net.minecraft.world.entity.HumanoidArm;
 
 final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends HumanoidMobRenderer<T, PloRenderer.Model<T>> {
     private static final ResourceLocation SKIN = new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/plo_koon.png");
+    private static final ResourceLocation SIDIOUS_SKIN=new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_sidious.png");
     PloRenderer(EntityRendererProvider.Context context) {
         super(context, new Model<T>(context.bakeLayer(ModelLayers.PLAYER)), .5F);
     }
-    @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
+    @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthSidious?SIDIOUS_SKIN:entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
 
     static final class Model<T extends PathfinderMob & FactionCombatant> extends PlayerModel<T> {
         private CombatPose.Frame frame,second;

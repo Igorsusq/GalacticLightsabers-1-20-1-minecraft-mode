@@ -48,6 +48,8 @@
   "entity.galacticlightsabers.thrown_saber": "Thrown Lightsaber",
   "gui.galacticlightsabers.abilities.saber_throw": "Saber Throw",
   "entity.galacticlightsabers.darth_maul": "Darth Maul",
+  "entity.galacticlightsabers.darth_sidious": "Darth Sidious",
+  "item.galacticlightsabers.darth_sidious_spawn_egg": "Darth Sidious Spawn Egg",
   "item.galacticlightsabers.darth_maul_spawn_egg": "Darth Maul Spawn Egg",
   "key.galacticlightsabers.kasi_guard": "Teräs Käsi guard",
   "faction.galacticlightsabers.jedi": "Jedi",

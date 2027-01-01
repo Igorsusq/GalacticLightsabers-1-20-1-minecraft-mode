@@ -1,6 +1,7 @@
 package com.igorsusq.galacticlightsabers.client;
 
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -26,7 +27,7 @@ final class ForceHandPose {
         return new float[]{(float)Math.toRadians(-80+pitch*.45+48*wind-22*release+24*catchPose),
                 side*(-.28F+.46F*wind),side*(.20F-.12F*catchPose)};
     }
-    static Vec3 world(Player p,float partial,int side,float power,boolean push){
+    static Vec3 world(LivingEntity p,float partial,int side,float power,boolean push){
         float body=Mth.rotLerp(partial,p.yBodyRotO,p.yBodyRot);
         float head=Mth.rotLerp(partial,p.yHeadRotO,p.yHeadRot);
         float pitch=Mth.lerp(partial,p.xRotO,p.getXRot());

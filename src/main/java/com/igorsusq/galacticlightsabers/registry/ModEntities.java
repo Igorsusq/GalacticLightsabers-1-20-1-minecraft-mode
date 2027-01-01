@@ -20,6 +20,9 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<com.igorsusq.galacticlightsabers.entity.DarthMaul>> DARTH_MAUL=TYPES.register("darth_maul",
         ()->EntityType.Builder.of(com.igorsusq.galacticlightsabers.entity.DarthMaul::new,MobCategory.CREATURE).sized(.6F,1.8F).clientTrackingRange(8).build(GalacticLightsabers.MOD_ID+":darth_maul"));
 
+    public static final RegistryObject<EntityType<com.igorsusq.galacticlightsabers.entity.DarthSidious>> DARTH_SIDIOUS=TYPES.register("darth_sidious",
+        ()->EntityType.Builder.of(com.igorsusq.galacticlightsabers.entity.DarthSidious::new,MobCategory.CREATURE).sized(.6F,1.8F).clientTrackingRange(12).build(GalacticLightsabers.MOD_ID+":darth_sidious"));
+
     public static final RegistryObject<EntityType<TelekineticMass>> TELEKINETIC_MASS = TYPES.register("telekinetic_mass",
             () -> EntityType.Builder.<TelekineticMass>of(TelekineticMass::new,MobCategory.MISC).sized(2.16F,2.16F)
                     .clientTrackingRange(10).updateInterval(1).build(GalacticLightsabers.MOD_ID+":telekinetic_mass"));
@@ -31,6 +34,7 @@ public final class ModEntities {
     public static void attributes(EntityAttributeCreationEvent event) {
         event.put(PLO_KOON.get(), PloKoon.attributes().build());
         event.put(DARTH_MAUL.get(),com.igorsusq.galacticlightsabers.entity.DarthMaul.attributes().build());
+        event.put(DARTH_SIDIOUS.get(),com.igorsusq.galacticlightsabers.entity.DarthSidious.attributes().build());
     }
     private ModEntities() {}
 }
