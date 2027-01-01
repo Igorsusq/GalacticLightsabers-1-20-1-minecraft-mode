@@ -339,3 +339,30 @@ processResources.doLast {
     base.overrides=overrides
     baseFile.text=groovy.json.JsonOutput.toJson(base)
 }
+
+
+// Verify the Epic Fight item-capability datapack shipped with every saber.
+tasks.register('verifyEpicFightCapabilities') {
+    dependsOn 'processResources'
+    doLast {
+        def root = new File(processResources.destinationDir, 'data/galacticlightsabers/capabilities/weapons')
+        def expected = [
+                blue_lightsaber: 'epicfight:sword',
+                green_lightsaber: 'epicfight:sword',
+                purple_lightsaber: 'epicfight:sword',
+                red_lightsaber: 'epicfight:longsword',
+                red_double_lightsaber: 'epicfight:greatsword'
+        ]
+        expected.each { name, weaponType ->
+            def file = new File(root, name + '.json')
+            assert file.isFile() : "Missing Epic Fight capability: ${file}"
+            def data = new groovy.json.JsonSlurper().parse(file)
+            assert data.type == weaponType : "Wrong Epic Fight weapon type for ${name}"
+            assert data.attributes?.common?.impact > 0 : "Missing Epic Fight impact for ${name}"
+            assert data.attributes.common.max_strikes > 0 : "Missing Epic Fight strike count for ${name}"
+            assert data.containsKey('usable_in_offhand')
+        }
+        logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
+    }
+}
+tasks.named('check') { dependsOn 'verifyEpicFightCapabilities' }
