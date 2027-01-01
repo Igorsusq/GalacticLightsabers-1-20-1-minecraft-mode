@@ -113,6 +113,20 @@ public class RigTest {
                 }
             }
         }
+        // Wound response propagates into the torso, not only the sword arm.
+        var cleanPose=new CombatPose();var hurtPose=new CombatPose();
+        cleanPose.setForm(CombatForm.SHIEN);hurtPose.setForm(CombatForm.SHIEN);
+        for(int i=0;i<5;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);}
+        hurtPose.wound(1F);
+        hurtPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);
+        var cleanBody=cleanPose.body(1,cleanPose.frame(1,5));
+        var hurtBody=hurtPose.body(0,hurtPose.frame(0,7));
+        assert hurtBody.yaw()<cleanBody.yaw()-5 : hurtBody;
+        assert hurtBody.pitch()<cleanBody.pitch()-5 : hurtBody;
+        for(int i=0;i<12;i++)hurtPose.tick(false,-1,true,0);
+        assert hurtPose.woundWeight(1)==0;
+        System.out.println("Impact torque and torso recoil propagate through the full body");
+
         var duel=new CombatPose();duel.bind(true);
         for(int i=0;i<5;i++)duel.tick(false,-1,true,0);
         assert duel.pressure(1)==1;grips(duel.frame(1,5),1);
