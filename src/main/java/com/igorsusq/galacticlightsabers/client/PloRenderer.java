@@ -40,7 +40,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             second=state!=null&&state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,yaw,pitch):null;
             weight = ClientForgeEvents.trainerWeight(trainer, partial);
             if(LightsaberItem.inFlight(trainer.getMainHandItem())){blend(rightArm,new CombatPose.Angles(-85+pitch,0,8),1);rightSleeve.copyFrom(rightArm);return;}
-            if (frame == null || weight == 0) {SaberHolster.arm(this,trainer,partial);return;}
+            if (frame == null || weight == 0) {if(!trainer.isPassenger()&&!trainer.isSwimming()&&!trainer.isFallFlying())ArticulatedModel.walk(this,false,amount);SaberHolster.arm(this,trainer,partial);return;}
             shoulders(rightArm, frame.shoulder(), weight);
             shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));
             blend(rightArm, frame.main(), weight);

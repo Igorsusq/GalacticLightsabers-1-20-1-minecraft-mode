@@ -5,7 +5,7 @@ public final class TechniqueRules {
     public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6;
     private TechniqueRules(){}
     public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP;}
-    public static int duration(int kind){return kind==FEINT?7:kind==LEAP?15:valid(kind)?10:0;}
+    public static int duration(int kind){return kind==FEINT?7:kind==LEAP?16:valid(kind)?14:0;}
     public static int cost(int kind){return kind==FEINT?7:kind==LEAP?24:valid(kind)?15:0;}
     public static int cooldown(int kind){return kind==FEINT?18:kind==LEAP?48:valid(kind)?30:0;}
     public static int side(int kind){return kind==LEFT?-1:kind==RIGHT?1:0;}
@@ -13,7 +13,33 @@ public final class TechniqueRules {
         int duration=duration(kind);
         if(duration==0||elapsed<0||elapsed>=duration)return 0;
         float t=elapsed/duration;
-        return (float)Math.sin(Math.PI*t);
+        float wave=(float)Math.sin(Math.PI*t);
+        return wave*wave;
     }
+    /** Smooth acceleration and braking, in blocks/tick. No impulse on the first or last tick. */
+    public static double speed(int kind,float elapsed){
+        if(kind!=LEFT&&kind!=RIGHT&&kind!=BACK&&kind!=LEAP)return 0;
+        float w=motion(kind,elapsed);
+        return (kind==LEAP?.31:kind==BACK?.25:.28)*w;
+    }
+
+    /** One action per Z press. Accept a direction already held or arriving within three ticks. */
+    public static final class EvadeInput {
+        private boolean held, pending;
+        private int remaining;
+        public void reset(){suppress(false);}
+        public void suppress(boolean down){held=down;pending=false;remaining=0;}
+        public int tick(boolean down,boolean clicked,boolean left,boolean right,boolean forward,boolean ataru){
+            boolean pressed=(!held&&down)||(!held&&clicked);
+            held=down;
+            if(pressed&&!pending){pending=true;remaining=3;}
+            if(!pending)return NONE;
+            int direction=left!=right?(left?LEFT:RIGHT):forward&&ataru?LEAP:NONE;
+            if(direction!=NONE){pending=false;return direction;}
+            if(remaining--==0){pending=false;return BACK;}
+            return NONE;
+        }
+    }
+
     public static boolean canLeap(CombatForm form){return form==CombatForm.ATARU;}
 }

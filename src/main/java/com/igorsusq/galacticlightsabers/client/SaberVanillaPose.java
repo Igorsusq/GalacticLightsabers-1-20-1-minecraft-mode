@@ -32,6 +32,8 @@ public final class SaberVanillaPose {
         if(SaberHolster.reach(SaberHolster.phase(player,drawPartial))>0){if(!ClientModEvents.animationsEnabled)SaberHolster.arm(model,player,drawPartial);return;}
         var state=ClientForgeEvents.pose(player);
         if(state==null){
+            if(!player.isPassenger()&&!player.isSwimming()&&!player.isFallFlying())
+                ArticulatedModel.walk(model,"slim".equals(player.getModelName()),player.walkAnimation.speed());
             if(ClientModEvents.animationsEnabled)return;
             if(ForceClient.telekinetic(player)){
                 int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;

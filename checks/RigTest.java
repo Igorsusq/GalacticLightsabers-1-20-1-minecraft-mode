@@ -50,6 +50,18 @@ public class RigTest {
         assert abs(front.sub(rear).length()-47.6*.7)<.001;
     }
     public static void main(String[] args) {
+        for(float end:new float[]{11,12}){
+            assert ArticulatedRig.bend(0,end)==0&&ArticulatedRig.bend(end,end)==0;
+            assert ArticulatedRig.bend(6,end)==1&&ArticulatedRig.slope(6,end)==0;
+            for(float t=0;t<=12;t+=.05f){
+                float a=ArticulatedRig.bend(t,end);
+                assert a>=0&&a<=1;
+                float numerical=(ArticulatedRig.bend(t+.001f,end)-ArticulatedRig.bend(t-.001f,end))/.002f;
+                assert abs(numerical-ArticulatedRig.slope(t,end))<.003;
+            }
+        }
+        assert ArticulatedRig.twist(0)==0&&ArticulatedRig.twist(11)==1;
+        System.out.println("Rounded joint hinges, wrist anchors and continuous tangents verified");
         for(var form:new CombatForm[]{CombatForm.STAFF,CombatForm.JUYO}){
             for(int cut=1;cut<=CombatForm.CUTS;cut++){
                 float contact=(float)form.impact(cut)/form.duration(cut);

@@ -33,10 +33,26 @@ public final class ArticulatedModel {
         float armW=slim?3:4;
         arm(m,sign==1,armW,mx*weight*style.elbow(),mz*weight*style.elbow(),(f.blade().roll()*.012f*style.wrist()+f.turn()*.005f*style.followThrough())*sign*weight);
         if(support>.001f)arm(m,sign!=1,armW,sx*weight*support*style.elbow(),sz*weight*support*style.elbow(),-f.blade().roll()*.008f*style.wrist()*sign*weight*support);
-        float mainKnee=(.75f+Math.abs(feet.main().pitch())*.070f)*plant*style.knee();
-        float otherKnee=(.65f+Math.abs(feet.support().pitch())*.070f)*plant*style.knee();
+        float mainKnee=(.65f+Math.abs(feet.main().pitch())*.052f)*plant*style.knee()
+                +walkKnee(sign==1?m.rightLeg:m.leftLeg)*(1-plant);
+        float otherKnee=(.55f+Math.abs(feet.support().pitch())*.052f)*plant*style.knee()
+                +walkKnee(sign==1?m.leftLeg:m.rightLeg)*(1-plant);
         leg(m,sign==1,mainKnee,feet.main().roll()*.018f*sign*plant);
         leg(m,sign!=1,otherKnee,feet.support().roll()*.018f*sign*plant);
+    }
+    private static float walkKnee(ModelPart leg){return Math.max(0,Math.min(1.6f,leg.xRot*1.6f));}
+    static void walk(PlayerModel<?> m,boolean slim,float amount){
+        if(amount<=.04f)return;
+        float w=Math.min(1,amount*1.4f);
+        leg(m,true,walkKnee(m.rightLeg)*w,0);
+        leg(m,false,walkKnee(m.leftLeg)*w,0);
+    }
+    static Runnable firstPerson(PlayerModel<?> m,boolean right,boolean slim,float bend,float roll){
+        ModelPart p=right?m.rightArm:m.leftArm,s=right?m.rightSleeve:m.leftSleeve;
+        Limb old=LIMBS.get(p),oldSleeve=LIMBS.get(s);
+        arm(m,right,slim?3:4,(right?1:-1)*.36f,-bend,roll);
+        return ()->{if(old==null)LIMBS.remove(p);else LIMBS.put(p,old);
+            if(oldSleeve==null)LIMBS.remove(s);else LIMBS.put(s,oldSleeve);};
     }
     private static float clamp(float a,float max){return Math.max(-max,Math.min(max,a));}
     private static void arm(PlayerModel<?> m,boolean right,float w,float bx,float bz,float wrist){
@@ -62,7 +78,7 @@ public final class ArticulatedModel {
         try{
             part.translateAndRotate(stack);
             var pose=stack.last();
-            float[] rings=l.arm?new float[]{0,3,6,7.5f,9,10.5f,12}:new float[]{0,3,6,9,12};
+            float[] rings=l.arm?new float[]{0,2,4,5,6,7,8,9.5f,11,12}:new float[]{0,2,4,5,6,7,8,10,12};
             float[][][] p=new float[rings.length][][];
             for(int i=0;i<rings.length;i++)p[i]=ring(l,rings[i]);
             float w=l.width, u=l.u, v=l.v, d=4;
@@ -85,8 +101,9 @@ public final class ArticulatedModel {
         return true;
     }
     private static float[][] ring(Limb l,float t){
-        float bend=t<=6?t/6:(12-t)/6;
-        float wristWeight=l.arm?Math.max(0,(t-9)/3):0;
+        float end=l.arm?11:12;
+        float bend=ArticulatedRig.bend(t,end);
+        float wristWeight=l.arm?ArticulatedRig.twist(t):0;
         float x=l.bendX*bend,z=l.bendZ*bend;
         float y=l.y+t+(t==0?-l.inflate:t==12?l.inflate:0);
         float half=l.width*.5f+l.inflate, depth=2+l.inflate;
@@ -94,14 +111,20 @@ public final class ArticulatedModel {
         // The middle rings follow the upper/lower bone direction. The outer
         // ends preserve the vanilla attachment positions. Wrist twist is
         // centred on the hand, not on the shoulder or the held item.
-        float slope=t==0||t==6||t==12?0:t<6?1f/6:-1f/6;
+        float slope=ArticulatedRig.slope(t,end);
+        float sx=l.bendX*slope,sz=l.bendZ*slope;
+        float length=(float)Math.sqrt(1+sx*sx+sz*sz);
         float angle=l.wrist*wristWeight;
         float c=(float)Math.cos(angle),s=(float)Math.sin(angle);
         float[][] corners={{-half,-depth},{half,-depth},{half,depth},{-half,depth}};
         float[][] result=new float[4][3];
         for(int i=0;i<4;i++){
             float dx=c*corners[i][0]+s*corners[i][1],dz=-s*corners[i][0]+c*corners[i][1];
-            result[i]=new float[]{center+dx,y-slope*(l.bendX*dx+l.bendZ*dz),z+dz};
+            // Orthonormal cross section: rotate the ring to its tangent
+            // instead of shearing it, avoiding pinched or enlarged joints.
+            float dot=sx*dx+sz*dz;
+            float correction=dot/(length*(length+1));
+            result[i]=new float[]{center+dx-sx*correction,y-dot/length,z+dz-sz*correction};
         }
         return result;
     }

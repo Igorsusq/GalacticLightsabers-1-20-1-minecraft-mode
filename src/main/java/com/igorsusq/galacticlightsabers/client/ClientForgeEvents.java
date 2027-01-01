@@ -23,6 +23,13 @@ import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
+    private static final com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput EVADE_INPUT =
+            new com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput();
+    private static boolean down(Minecraft mc,net.minecraft.client.KeyMapping mapping){
+        var key=mapping.getKey();
+        return mapping.isDown()||(key.getType()==com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
+                &&key.getValue()>=0&&com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(),key.getValue()));
+    }
     private static final Map<UUID, HumSound> HUMS = new HashMap<>();
 
     private static final class TrainerState {
@@ -182,17 +189,28 @@ public class ClientForgeEvents {
             SaberHolster.clear();
             NpcClothLayer.clear();
             TechniqueClient.clear();
+            EVADE_INPUT.reset();
             IMPACTS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
         }
 
-        if (minecraft.isPaused()) return;
+        if (minecraft.isPaused()) {
+            while(ClientModEvents.EVADE.consumeClick()){}
+            EVADE_INPUT.suppress(down(minecraft,ClientModEvents.EVADE));return;
+        }
         while(ClientModEvents.FEINT.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FEINT);
-        while(ClientModEvents.EVADE.consumeClick())if(minecraft.screen==null){
+        boolean evadeClick=false;
+        while(ClientModEvents.EVADE.consumeClick())evadeClick=true;
+        if(minecraft.screen!=null||!minecraft.isWindowActive()){
+            // Discard input while typing or while the window has lost focus.
+            EVADE_INPUT.suppress(down(minecraft,ClientModEvents.EVADE));
+        }else{
             var opt=minecraft.options;
-            int kind=opt.keyLeft.isDown()?2:opt.keyRight.isDown()?3:opt.keyUp.isDown()&&CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG))==CombatForm.ATARU?5:4;
-            ModNetwork.technique(kind);
+            var form=LightsaberItem.effective(minecraft.player,CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG)));
+            int kind=EVADE_INPUT.tick(down(minecraft,ClientModEvents.EVADE),evadeClick,
+                    down(minecraft,opt.keyLeft),down(minecraft,opt.keyRight),down(minecraft,opt.keyUp),form==CombatForm.ATARU);
+            if(kind!=0)ModNetwork.technique(kind);
         }
         while(ClientModEvents.OFFHAND.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.OFFHAND);
         while (ClientModEvents.OPEN_COMBAT_FORMS.consumeClick()) {

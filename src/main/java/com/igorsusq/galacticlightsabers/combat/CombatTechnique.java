@@ -10,13 +10,14 @@ import net.minecraft.sounds.SoundSource;
 import java.util.WeakHashMap;
 import static com.igorsusq.galacticlightsabers.combat.TechniqueRules.*;
 
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid=com.igorsusq.galacticlightsabers.GalacticLightsabers.MOD_ID)
 public final class CombatTechnique {
-    private record State(long activeUntil,long ready){}
+    private record State(long start,long activeUntil,long ready,int kind,Vec3 direction,net.minecraft.world.level.Level level){}
     private static final WeakHashMap<LivingEntity,State> STATES=new WeakHashMap<>();
     private CombatTechnique(){}
     public static boolean active(LivingEntity e){
         State s=STATES.get(e);
-        return s!=null&&e.level().getGameTime()<s.activeUntil;
+        return s!=null&&s.level==e.level()&&e.level().getGameTime()<s.activeUntil;
     }
     public static void request(ServerPlayer p,int kind){
         if(!p.isAlive()||p.isSpectator()||p.isPassenger()||ForceEffects.restrained(p))return;
@@ -32,19 +33,43 @@ public final class CombatTechnique {
                 ||SaberThrow.active(e)||!LightsaberItem.heldActive(e.getMainHandItem())||kind==LEAP&&!canLeap(form))return false;
         long now=e.level().getGameTime();
         State old=STATES.get(e);
-        if(old!=null&&now<old.ready||!SaberGuard.spendTechnique(e,cost(kind)))return false;
-        STATES.put(e,new State(now+duration(kind),now+cooldown(kind)));
+        if(old!=null&&old.level==e.level()&&now<old.ready||!SaberGuard.spendTechnique(e,cost(kind)))return false;
+        double yaw=Math.toRadians(e.getYRot());
+        Vec3 forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
+        Vec3 right=new Vec3(-Math.cos(yaw),0,-Math.sin(yaw));
+        Vec3 direction=kind==LEAP?forward:kind==BACK?forward.scale(-1):right.scale(side(kind));
+        STATES.put(e,new State(now,now+duration(kind),now+cooldown(kind),kind,direction,e.level()));
         if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
-        if(kind!=FEINT){
-            double yaw=Math.toRadians(e.getYRot());
-            Vec3 forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
-            Vec3 right=new Vec3(-Math.cos(yaw),0,-Math.sin(yaw));
-            Vec3 motion=kind==LEAP?forward.scale(.50):kind==BACK?forward.scale(-.54):right.scale(side(kind)*.58);
-            e.setDeltaMovement(motion.x,kind==LEAP?.54:.19,motion.z);
-            e.hurtMarked=true;
-        }
         ModNetwork.techniqueCue(e,kind);
         return true;
+    }
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void move(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
+        LivingEntity e=event.getEntity();
+        if(e.level().isClientSide)return;
+        State s=STATES.get(e);
+        if(s==null)return;
+        long now=e.level().getGameTime();
+        if(s.level!=e.level()||now>=s.ready){STATES.remove(e);return;}
+        if(now>=s.activeUntil||s.kind==FEINT)return;
+        if(!e.isAlive()||e.isPassenger()||e.isInWaterOrBubble()||e.isFallFlying()
+                ||ForceEffects.restrained(e)||!LightsaberItem.heldActive(e.getMainHandItem())){
+            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level));return;
+        }
+        int elapsed=(int)(now-s.start);
+        if(elapsed<=0)return;
+        if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
+        if(e.horizontalCollision){ // do not accelerate into a wall after impact
+            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level));return;
+        }
+        Vec3 current=e.getDeltaMovement();
+        double v=speed(s.kind,elapsed);
+        // Keep vertical gravity/knockback; only the Ataru jump uses a normal jump-sized lift.
+        double y=s.kind==LEAP&&elapsed==2&&e.onGround()?Math.max(current.y,.40):current.y;
+        double x=current.x+(s.direction.x*v-current.x)*.65;
+        double z=current.z+(s.direction.z*v-current.z)*.65;
+        e.setDeltaMovement(x,y,z);
+        e.hurtMarked=true;
     }
     private static void toggleOffhand(ServerPlayer p){
         var main=p.getMainHandItem();var off=p.getOffhandItem();

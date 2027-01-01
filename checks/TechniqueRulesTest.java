@@ -7,6 +7,31 @@ public final class TechniqueRulesTest{
    assert TechniqueRules.motion(kind,TechniqueRules.duration(kind)*.5F)>.99F;
   }
   assert !TechniqueRules.valid(0)&&!TechniqueRules.valid(6)&&TechniqueRules.canLeap(CombatForm.ATARU)&&!TechniqueRules.canLeap(CombatForm.SORESU);
+  var input=new TechniqueRules.EvadeInput();
+  assert input.tick(true,true,true,false,false,false)==TechniqueRules.LEFT;
+  assert input.tick(true,false,true,false,false,false)==0;
+  input.reset();
+  assert input.tick(true,true,false,false,false,false)==0;
+  assert input.tick(true,false,true,false,false,false)==TechniqueRules.LEFT;
+  input.reset();
+  assert input.tick(true,true,false,false,false,false)==0;
+  assert input.tick(false,false,false,false,false,false)==0;
+  assert input.tick(false,false,false,true,false,false)==TechniqueRules.RIGHT;
+  input.reset();
+  for(int t=0;t<3;t++)assert input.tick(true,t==0,false,false,false,false)==0;
+  assert input.tick(true,false,false,false,false,false)==TechniqueRules.BACK;
+  assert input.tick(true,false,false,false,false,false)==0;
+  input.reset();
+  assert input.tick(true,true,false,false,true,true)==TechniqueRules.LEAP;
+  for(int kind=2;kind<=5;kind++){
+   double previous=0,total=0;
+   for(int t=0;t<=TechniqueRules.duration(kind);t++){
+    double speed=TechniqueRules.speed(kind,t);
+    assert speed>=0&&speed<=.31&&Math.abs(speed-previous)<.08;
+    previous=speed;total+=speed;
+   }
+   assert total>1&&total<3&&previous==0;
+  }
   for(int cut=1;cut<=12;cut++){
    assert DualBladeRules.offhandLeads(cut)==(cut%2==0);
    assert DualBladeRules.drive(cut,DualBladeRules.offhandLeads(cut))==1;

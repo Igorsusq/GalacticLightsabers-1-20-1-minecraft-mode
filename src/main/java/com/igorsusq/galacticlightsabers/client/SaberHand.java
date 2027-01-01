@@ -170,6 +170,8 @@ public final class SaberHand implements IClientItemExtensions {
         var pose=event.getPoseStack();
         var before=arm.storePose();var sleeveBefore=sleeve.storePose();
         boolean armVisible=arm.visible,sleeveVisible=sleeve.visible;
+        Runnable restoreJoint=ArticulatedModel.firstPerson(model,side==1,"slim".equals(player.getModelName()),
+                Math.max(.45f,Math.min(1.8f,1.3f+grip.y)),roll*.009f);
         pose.pushPose();
         try{
             Vector3f shoulder=new Vector3f(side*.39F,-.59F,-.13F);
@@ -190,6 +192,7 @@ public final class SaberHand implements IClientItemExtensions {
             sleeve.render(pose,event.getMultiBufferSource().getBuffer(RenderType.entityTranslucent(player.getSkinTextureLocation())),
                     event.getPackedLight(),OverlayTexture.NO_OVERLAY);
         }finally{
+            restoreJoint.run();
             arm.loadPose(before);sleeve.loadPose(sleeveBefore);arm.visible=armVisible;sleeve.visible=sleeveVisible;
             pose.popPose();
         }
