@@ -34,9 +34,18 @@ final class CombatPose {
         float tuck=leapTuck(partial),land=leapLanding(partial);
         float roll=7*side*(1-.45F*guard(partial))+direction*15*dodge-5*tuck;
         float hit=woundWeight(partial);
+        float brace=pressure(partial);
+        float impact=recoil(partial);
+        // A hit must travel through the torso, not just rotate the struck arm:
+        // the ribs turn away from the incoming line while the pelvis/feet counter-steer.
         roll+=hitSide*hit*11;
-        return new Angles(frame.lean()+9*pressure(partial)-16*hit+17*tuck+15*land-8*(technique==4?dodge:0),
-                frame.turn(),Math.max(-20,Math.min(20,roll)));
+        float counterTurn=-5.5F*(float)Math.tanh(a.side()*.72F+a.wrist()*.38F)*(1-.55F*brace);
+        counterTurn-=hitSide*hit*10F;
+        // The chest briefly folds under impact, then the recoil envelope restores the guard.
+        float impactFold=hit*(8F+4F*Math.abs(hitSide))+impact*2.5F;
+        float lean=frame.lean()+9*brace-16*hit+17*tuck+15*land-8*(technique==4?dodge:0)-impactFold;
+        return new Angles(lean,frame.turn()+counterTurn,
+                Math.max(-20,Math.min(20,roll)));
     }
     private float oldDual,dual;
     void setDual(boolean value){dualRequested=value;}
