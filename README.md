@@ -6,11 +6,10 @@
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй galacticlightsabers-0.2.9-preview.jar в mods.
+2. Скопируй актуальный `galacticlightsabers-0.3.1-preview.jar` в `mods`.
 3. Установи [PlayerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar) для анимаций рук игрока от третьего лица.
 4. Установи GeckoLib 4.8.6 для Forge 1.20.1: [версия 4.8.6](https://modrinth.com/mod/geckolib/version/l8N3pwg6). Он объявлен обязательной зависимостью сборки 0.3.1-preview.
 5. Запусти игру через профиль Forge. В сетевой игре установи одинаковые версии мода и обеих библиотек на клиент и сервер.
-4. Запусти игру через профиль Forge. В сетевой игре установи одинаковую версию Galactic Lightsabers на клиент и сервер.
 
 ## Выносливость и Сила
 
