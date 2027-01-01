@@ -184,6 +184,42 @@
               ]
             }
           ]
+        },
+        {
+          "name": "right_hand_item",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            12,
+            0
+          ]
+        },
+        {
+          "name": "left_hand_item",
+          "parent": "left_arm",
+          "pivot": [
+            6,
+            12,
+            0
+          ]
+        },
+        {
+          "name": "right_belt",
+          "parent": "body",
+          "pivot": [
+            -3,
+            14,
+            2
+          ]
+        },
+        {
+          "name": "left_belt",
+          "parent": "body",
+          "pivot": [
+            3,
+            14,
+            2
+          ]
         }
       ]
     }
