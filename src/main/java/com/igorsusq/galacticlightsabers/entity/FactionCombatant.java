@@ -23,6 +23,7 @@ public interface FactionCombatant {
     void parry();
     void stagger();
     static int factionOf(LivingEntity entity){
+        if(entity instanceof CloneTrooper)return 1;
         if(entity instanceof FactionCombatant npc)return npc.faction();
         if(entity instanceof Player p)return p.getPersistentData().getInt("GLForceSide");
         return 0;

@@ -366,7 +366,7 @@ tasks.register('verifyEpicFightCapabilities') {
         def forms = (formSource =~ /(?m)^\s+([A-Z_]+)\("/).collect { it[1] }
         def combos = [:]
         def source = file('src/main/java/com/igorsusq/galacticlightsabers/combat/EpicSaberCombat.java').text
-        (source =~ /builder\.newStyleCombo\(GL_([A-Z_]+), ([A-Z0-9_, ]+)\)/).each { match, form, moves ->
+        (source =~ /builder\.newStyleCombo\(GL_([A-Z_]+), ([A-Za-z0-9_., ]+)\)/).each { match, form, moves ->
             def chain = moves.split(', ').toList()
             assert chain.size() == 7 && chain[5].endsWith('DASH') && chain[6].contains('AIR')
             assert !combos.containsKey(form)
@@ -374,6 +374,16 @@ tasks.register('verifyEpicFightCapabilities') {
         }
         assert forms.size() >= 12 && forms.toSet() == combos.keySet()
         assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
+        def animationRoot = new File(processResources.destinationDir, 'assets/galacticlightsabers/animmodels/animations/saber')
+        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect'].each { name ->
+            def clip = new groovy.json.JsonSlurper().parse(new File(animationRoot,name+'.json'))
+            assert clip.animation.size()==20
+            clip.animation.each { joint ->
+                assert joint.time.size()==5 && joint.transform.size()==5
+                assert joint.transform.every { it.size()==16 && it.every { v -> v instanceof Number } }
+            }
+        }
+        logger.lifecycle("Verified 7 authored saber animation tracks.")
         logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
     }

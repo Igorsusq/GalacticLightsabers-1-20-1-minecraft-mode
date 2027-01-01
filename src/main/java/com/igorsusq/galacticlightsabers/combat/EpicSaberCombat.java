@@ -40,6 +40,11 @@ public final class EpicSaberCombat {
         public boolean canUseOffhand() { return this != GL_STAFF; }
     }
 
+    private static final java.util.WeakHashMap<ServerPlayer,Long> DODGED=new java.util.WeakHashMap<>();
+    private static final java.util.WeakHashMap<ServerPlayer,Integer> DIRECTION=new java.util.WeakHashMap<>();
+    static void direction(ServerPlayer p,int direction){DIRECTION.put(p,direction);}
+    static boolean perfectDodge(ServerPlayer p){long now=p.level().getGameTime();return DODGED.getOrDefault(p,-100L)+14>now;}
+    static void consumeDodge(ServerPlayer p){DODGED.remove(p);}
     private static final java.util.UUID ATTACK_GATE =
             java.util.UUID.fromString("5b06991e-787f-448e-88ad-07d2e7fb97ac");
 
@@ -48,6 +53,14 @@ public final class EpicSaberCombat {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
         if (patch == null) return;
+        patch.getEventListener().addEventListener(
+            yesman.epicfight.world.entity.eventlistener.PlayerEventListener.EventType.DODGE_SUCCESS_EVENT,ATTACK_GATE,dodge->{
+                var p=dodge.getPlayerPatch().getOriginal();
+                if(controls(p)&&LightsaberItem.heldActive(p.getMainHandItem())){
+                    DODGED.put(p,p.level().getGameTime());
+                    p.displayClientMessage(net.minecraft.network.chat.Component.translatable("combat.galacticlightsabers.perfect_dodge"),true);
+                }
+            });
         patch.getEventListener().addEventListener(
                 yesman.epicfight.world.entity.eventlistener.PlayerEventListener.EventType.BASIC_ATTACK_EVENT,
                 ATTACK_GATE, attack -> {
@@ -58,10 +71,17 @@ public final class EpicSaberCombat {
                         attack.setCanceled(true);
                     } else if (CombatTechnique.active(p) && !CombatTechnique.claimAerialStrike(p)) {
                         attack.setCanceled(true);
-                    } else if (LightsaberItem.inFlight(p.getMainHandItem()) || SaberThrow.active(p)
+                    } else if (SaberGuard.broken(p) || LightsaberItem.inFlight(p.getMainHandItem()) || SaberThrow.active(p)
                             || ForceEffects.restrained(p) || ForcePower.casting(p)
                             || TerasKasi.guarding(p) || p.isUsingItem()) {
                         attack.setCanceled(true);
+                    } else if(LightsaberItem.heldActive(p.getMainHandItem())&&controls(p)&&patch.getEntityState().canBasicAttack()){
+                        int direction=DIRECTION.getOrDefault(p,0);
+                        CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
+                        if(direction!=0&&p.onGround()&&!p.isSprinting()&&form!=CombatForm.JAR_KAI&&form!=CombatForm.STAFF&&form!=CombatForm.TERAS_KASI){
+                            patch.playAnimationSynchronized(SaberChoreography.directional(direction),0);
+                            attack.setCanceled(true);
+                        }
                     }
                 });
     }
@@ -117,8 +137,8 @@ public final class EpicSaberCombat {
         // Epic Fight reserves the final two entries for sprint and aerial attacks.
         // Equal ground lengths keep the combo index valid across equipment changes.
         builder.newStyleCombo(CapabilityItem.Styles.COMMON, FIST_AUTO1, FIST_AUTO2, FIST_AUTO3, FIST_AUTO2, FIST_AUTO3, FIST_DASH, FIST_AIR_SLASH);
-        builder.newStyleCombo(GL_SHII_CHO, SWORD_AUTO1, SWORD_AUTO2, SWORD_AUTO3, LONGSWORD_AUTO2, TACHI_AUTO3, SWORD_DASH, SWORD_AIR_SLASH);
-        builder.newStyleCombo(GL_MAKASHI, SPEAR_ONEHAND_AUTO, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, SWORD_AUTO1, SPEAR_ONEHAND_AUTO, SPEAR_DASH, SPEAR_ONEHAND_AIR_SLASH);
+        builder.newStyleCombo(GL_SHII_CHO, SaberChoreography.RIGHT, SWORD_AUTO2, SWORD_AUTO3, LONGSWORD_AUTO2, TACHI_AUTO3, SWORD_DASH, SWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_MAKASHI, SaberChoreography.THRUST, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, SWORD_AUTO1, SPEAR_ONEHAND_AUTO, SPEAR_DASH, SPEAR_ONEHAND_AIR_SLASH);
         builder.newStyleCombo(GL_SORESU, LONGSWORD_LIECHTENAUER_AUTO1, LONGSWORD_LIECHTENAUER_AUTO2, SWORD_AUTO3, SWORD_AUTO1, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
         builder.newStyleCombo(GL_ATARU, UCHIGATANA_AUTO1, TACHI_AUTO2, UCHIGATANA_AUTO3, TACHI_AUTO1, TACHI_AUTO3, TACHI_DASH, UCHIGATANA_AIR_SLASH);
         builder.newStyleCombo(GL_SHIEN, TACHI_AUTO1, SWORD_AUTO2, TACHI_AUTO3, LONGSWORD_AUTO2, UCHIGATANA_AUTO3, UCHIGATANA_DASH, SWORD_AIR_SLASH);
@@ -126,8 +146,8 @@ public final class EpicSaberCombat {
         builder.newStyleCombo(GL_NIMAN, LONGSWORD_AUTO1, LONGSWORD_AUTO2, LONGSWORD_AUTO3, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
         builder.newStyleCombo(GL_JUYO, UCHIGATANA_AUTO1, UCHIGATANA_AUTO2, UCHIGATANA_AUTO3, SWORD_AUTO2, TACHI_AUTO3, UCHIGATANA_DASH, UCHIGATANA_AIR_SLASH);
         builder.newStyleCombo(GL_VAAPAD, TACHI_AUTO1, UCHIGATANA_AUTO2, TACHI_AUTO3, UCHIGATANA_AUTO1, UCHIGATANA_AUTO3, TACHI_DASH, LONGSWORD_AIR_SLASH);
-        builder.newStyleCombo(GL_JAR_KAI, SWORD_DUAL_AUTO1, SWORD_DUAL_AUTO2, SWORD_DUAL_AUTO3, DAGGER_DUAL_AUTO3, DAGGER_DUAL_AUTO4, SWORD_DUAL_DASH, SWORD_DUAL_AIR_SLASH);
-        builder.newStyleCombo(GL_STAFF, SPEAR_TWOHAND_AUTO1, SPEAR_TWOHAND_AUTO2, TACHI_AUTO3, TACHI_AUTO2, SPEAR_TWOHAND_AUTO1, SPEAR_DASH, SPEAR_TWOHAND_AIR_SLASH);
+        builder.newStyleCombo(GL_JAR_KAI, SaberChoreography.DUAL_CUT, SWORD_DUAL_AUTO2, SWORD_DUAL_AUTO3, DAGGER_DUAL_AUTO3, DAGGER_DUAL_AUTO4, SWORD_DUAL_DASH, SWORD_DUAL_AIR_SLASH);
+        builder.newStyleCombo(GL_STAFF, SaberChoreography.STAFF_SWEEP, SPEAR_TWOHAND_AUTO2, TACHI_AUTO3, TACHI_AUTO2, SPEAR_TWOHAND_AUTO1, SPEAR_DASH, SPEAR_TWOHAND_AIR_SLASH);
         builder.newStyleCombo(GL_TERAS_KASI, FIST_AUTO1, FIST_AUTO2, FIST_AUTO3, FIST_AUTO2, FIST_AUTO3, FIST_DASH, FIST_AIR_SLASH);
 
         for (var style : FormStyle.values()) {

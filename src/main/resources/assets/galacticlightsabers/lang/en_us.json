@@ -1,4 +1,9 @@
 {
+  "item.galacticlightsabers.blaster": "Blaster",
+  "item.galacticlightsabers.clone_trooper_spawn_egg": "Clone Trooper Spawn Egg",
+  "entity.galacticlightsabers.clone_trooper": "Clone Trooper",
+  "entity.galacticlightsabers.blaster_bolt": "Blaster bolt",
+  "combat.galacticlightsabers.perfect_dodge": "Perfect dodge — H for counter",
   "key.galacticlightsabers.special": "Form special / riposte",
   "combat.galacticlightsabers.riposte": "Riposte",
   "combat.galacticlightsabers.recovery": "Special ready in %s s",

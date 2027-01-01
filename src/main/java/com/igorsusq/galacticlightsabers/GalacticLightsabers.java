@@ -17,6 +17,7 @@ public class GalacticLightsabers {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         yesman.epicfight.world.capabilities.item.Style.ENUM_MANAGER.registerEnumCls(MOD_ID, com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.FormStyle.class);
         modBus.addListener(com.igorsusq.galacticlightsabers.combat.EpicSaberCombat::register);
+        modBus.addListener(com.igorsusq.galacticlightsabers.combat.SaberChoreography::register);
         ModEntities.TYPES.register(modBus);
         modBus.addListener(ModEntities::attributes);
         ModItems.ITEMS.register(modBus);

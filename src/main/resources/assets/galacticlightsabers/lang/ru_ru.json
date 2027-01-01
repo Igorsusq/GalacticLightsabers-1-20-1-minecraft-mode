@@ -1,4 +1,9 @@
 {
+  "item.galacticlightsabers.blaster": "Бластер",
+  "item.galacticlightsabers.clone_trooper_spawn_egg": "Яйцо призыва клона",
+  "entity.galacticlightsabers.clone_trooper": "Клон",
+  "entity.galacticlightsabers.blaster_bolt": "Лазерный снаряд",
+  "combat.galacticlightsabers.perfect_dodge": "Идеальное уклонение — H для контрудара",
   "key.galacticlightsabers.special": "Спецприём формы / контрудар",
   "combat.galacticlightsabers.riposte": "Контрудар",
   "combat.galacticlightsabers.recovery": "Приём готов через %s с",

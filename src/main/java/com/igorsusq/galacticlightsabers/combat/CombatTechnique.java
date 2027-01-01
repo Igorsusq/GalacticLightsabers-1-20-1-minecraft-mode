@@ -39,7 +39,8 @@ public final class CombatTechnique {
         return true;
     }
     public static void request(ServerPlayer p,int kind){
-        if(BladeBind.active(p)||!p.isAlive()||p.isSpectator()||p.isPassenger()||ForceEffects.restrained(p))return;
+        if(kind>=10&&kind<=14){if(p.isAlive()&&!p.isSpectator())EpicSaberCombat.direction(p,kind-10);return;}
+        if(BladeBind.active(p)||SaberGuard.broken(p)||!p.isAlive()||p.isSpectator()||p.isPassenger()||ForceEffects.restrained(p))return;
         if(kind==OFFHAND){toggleOffhand(p);return;}
         if(SaberStrikes.busy(p)||ForcePower.casting(p))return;
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));

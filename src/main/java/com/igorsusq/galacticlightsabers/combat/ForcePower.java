@@ -169,6 +169,12 @@ public final class ForcePower {
             double limit=w.radial?ForceConeRules.RADIAL_REACH:ForceConeRules.PUSH_REACH;
             if(radius<=0)return false;
             if(radius>limit)return true;
+            for(var bolt:level.getEntitiesOfClass(com.igorsusq.galacticlightsabers.entity.BlasterBolt.class,new net.minecraft.world.phys.AABB(w.origin,w.origin).inflate(radius+1))){
+                Vec3 offset=bolt.position().subtract(w.origin);double d=offset.length();
+                if(d>radius||w.hit.contains(bolt.getUUID())||bolt.getOwner()==w.caster)continue;
+                double power=w.radial?ForceConeRules.radialStrength(d,offset.y):GuardRules.pushStrength(d,offset.normalize().dot(w.axis));
+                if(power>0&&bolt.reflect(w.caster,true))w.hit.add(bolt.getUUID());
+            }
             for(var t:level.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(w.origin,w.origin).inflate(radius+1))){
                 if(t==w.caster||w.hit.contains(t.getUUID()))continue;
                 Vec3 offset=t.getEyePosition().subtract(w.origin);

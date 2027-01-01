@@ -30,6 +30,9 @@ public final class ModItems {
     public static final RegistryObject<Item> SIDIOUS_EGG=ITEMS.register("darth_sidious_spawn_egg",
         ()->new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.DARTH_SIDIOUS,0x211B1B,0xA51D27,new Item.Properties()));
 
+    public static final RegistryObject<Item> BLASTER=ITEMS.register("blaster",()->new com.igorsusq.galacticlightsabers.item.BlasterItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> CLONE_EGG=ITEMS.register("clone_trooper_spawn_egg",
+        ()->new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.CLONE,0xd3d6d8,0x29333f,new Item.Properties()));
     private ModItems() {}
 }
 

@@ -44,7 +44,7 @@ public final class SaberGuard {
                 && LightsaberItem.heldActive(entity.getMainHandItem());
     }
     public static boolean raised(LivingEntity entity) {
-        return armed(entity) && entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.MAIN_HAND
+        return armed(entity) && !broken(entity) && entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.MAIN_HAND
                 && entity.getUseItem().getItem() == entity.getMainHandItem().getItem();
     }
     public static boolean facing(LivingEntity a, LivingEntity b) {
@@ -70,11 +70,25 @@ public final class SaberGuard {
         return e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc?npc.combatForm():LightsaberItem.effective(e,CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
     }
     public static boolean spendTechnique(LivingEntity e,int cost){if(cost<=0||energy(e)<cost)return false;set(e,energy(e)-cost);return true;}
-    private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-GuardRules.cost(style(e))));}
+    private static final WeakHashMap<LivingEntity,Long> BROKEN=new WeakHashMap<>();
+    public static boolean broken(LivingEntity e){return BROKEN.getOrDefault(e,Long.MIN_VALUE)>e.level().getGameTime();}
+    private static void spend(LivingEntity e){
+        int before=energy(e);set(e,Math.max(0,before-GuardRules.cost(style(e))));
+        if(before>0&&energy(e)==0){
+            BROKEN.put(e,e.level().getGameTime()+20);e.stopUsingItem();BladeBind.cancel(e);
+            e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,20,2,false,false));
+            if(e instanceof ServerPlayer p){
+                SaberStrikes.interrupt(p);
+                var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(p,yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+                if(patch!=null&&EpicSaberCombat.controls(p))patch.playAnimationSynchronized(yesman.epicfight.gameasset.Animations.BIPED_HIT_LONG,0);
+            }else if(e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc)npc.stagger();
+            com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(e,true);
+        }
+    }
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
         if(e.level().isClientSide || !ENERGY.containsKey(e))return;
-        if(raised(e)||BladeBind.active(e)){RECOVERY_PROGRESS.remove(e);return;}
+        if(broken(e)||raised(e)||BladeBind.active(e)){RECOVERY_PROGRESS.remove(e);return;}
         int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
         int gain=progress/5;
         RECOVERY_PROGRESS.put(e,progress%5);
@@ -247,6 +261,20 @@ public final class SaberGuard {
         spend(defender);
         event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
         feedback(defender, true, true);
+    }
+    public static boolean reflectBolt(LivingEntity defender,com.igorsusq.galacticlightsabers.entity.BlasterBolt bolt){
+        if(!armed(defender)||broken(defender)||BladeBind.active(defender)||!GuardRules.inFront(defender.getYRot(),-bolt.getDeltaMovement().x,-bolt.getDeltaMovement().z))return false;
+        boolean contact=raised(defender)||(defender instanceof ServerPlayer p&&SaberStrikes.bladeContact(p))
+                ||(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc&&npc.bladeContact());
+        if(!contact&&defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant
+                &&defender.getRandom().nextFloat()<.65F)contact=true;
+        if(!contact||energy(defender)<12||!bolt.reflect(defender,false))return false;
+        spendTechnique(defender,12);feedback(defender,true,true);
+        if(defender instanceof ServerPlayer p&&EpicSaberCombat.controls(p)){
+            var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(p,yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+            if(patch!=null)patch.playAnimationSynchronized(SaberChoreography.DEFLECT,0);
+        }else if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc)npc.parry();
+        return true;
     }
     private static void feedback(LivingEntity defender, boolean parry, boolean playSound) {
         if (raised(defender)) com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, parry);

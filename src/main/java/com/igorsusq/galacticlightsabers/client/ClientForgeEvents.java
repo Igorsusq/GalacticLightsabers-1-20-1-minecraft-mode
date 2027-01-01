@@ -23,6 +23,7 @@ import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
+    private static int lastDirection=-1;
     private static final com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput EVADE_INPUT =
             new com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput();
     private static boolean down(Minecraft mc,net.minecraft.client.KeyMapping mapping){
@@ -238,6 +239,10 @@ public class ClientForgeEvents {
             if(age==2)minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     "combat.galacticlightsabers.bind",minecraft.options.keyAttack.getTranslatedKeyMessage()),true);
         }
+        var keys=minecraft.options;
+        int direction=minecraft.screen!=null||!minecraft.isWindowActive()?0:
+            down(minecraft,keys.keyLeft)?1:down(minecraft,keys.keyRight)?2:down(minecraft,keys.keyUp)?3:down(minecraft,keys.keyDown)?4:0;
+        if(direction!=lastDirection){lastDirection=direction;ModNetwork.technique(10+direction);}
         while(ClientModEvents.SPECIAL.consumeClick()) {
             if(minecraft.screen==null && minecraft.isWindowActive() && !bound(minecraft.player)
                     && com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(minecraft.player))

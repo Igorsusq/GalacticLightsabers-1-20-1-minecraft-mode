@@ -89,6 +89,8 @@ public final class BladeLights {
                 else sample(level,next,flight,flight.position(),flight.position(),progress);
             }
         }
+        if(level!=null)for(var e:level.entitiesForRendering())if(e instanceof com.igorsusq.galacticlightsabers.entity.BlasterBolt bolt)
+            sample(level,next,bolt,bolt.position().subtract(bolt.getDeltaMovement().normalize().scale(.8)),bolt.position(),.85F);
         BladeHeat.lights(level,next);
         publish(engine, next, level != null && level.getGameTime() % 10 == 0);
     }

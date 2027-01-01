@@ -36,13 +36,14 @@ final class SaberSpecials {
             player.displayClientMessage(Component.translatable("combat.galacticlightsabers.recovery", (remaining+19)/20), true);
             return;
         }
-        boolean counter = SaberGuard.canRiposte(player, now) && form != CombatForm.TERAS_KASI;
+        boolean counter = (SaberGuard.canRiposte(player, now)||EpicSaberCombat.perfectDodge(player)) && form != CombatForm.TERAS_KASI;
         int cost = specialCost(form, counter);
         if (!SaberGuard.spendTechnique(player, cost)) {
             player.displayClientMessage(Component.translatable("combat.galacticlightsabers.need_energy", cost), true);
             return;
         }
         READY.put(player, now + specialCooldown(form, counter));
+        if(counter)EpicSaberCombat.consumeDodge(player);
         boolean landing = !counter && form == CombatForm.ATARU && CombatTechnique.claimLanding(player);
         var move = switch (form) {
             case SHII_CHO -> SWEEPING_EDGE;

@@ -31,7 +31,12 @@ public final class ModEntities {
             ()->EntityType.Builder.<com.igorsusq.galacticlightsabers.entity.ThrownSaber>of(com.igorsusq.galacticlightsabers.entity.ThrownSaber::new,MobCategory.MISC)
                     .sized(.35F,.35F).clientTrackingRange(10).updateInterval(1).noSave().build(GalacticLightsabers.MOD_ID+":thrown_saber"));
 
+    public static final RegistryObject<EntityType<com.igorsusq.galacticlightsabers.entity.CloneTrooper>> CLONE=TYPES.register("clone_trooper",
+        ()->EntityType.Builder.of(com.igorsusq.galacticlightsabers.entity.CloneTrooper::new,MobCategory.CREATURE).sized(.6F,1.8F).clientTrackingRange(10).build(GalacticLightsabers.MOD_ID+":clone_trooper"));
+    public static final RegistryObject<EntityType<com.igorsusq.galacticlightsabers.entity.BlasterBolt>> BLASTER_BOLT=TYPES.register("blaster_bolt",
+        ()->EntityType.Builder.<com.igorsusq.galacticlightsabers.entity.BlasterBolt>of(com.igorsusq.galacticlightsabers.entity.BlasterBolt::new,MobCategory.MISC).sized(.14F,.14F).clientTrackingRange(12).updateInterval(1).noSave().build(GalacticLightsabers.MOD_ID+":blaster_bolt"));
     public static void attributes(EntityAttributeCreationEvent event) {
+        event.put(CLONE.get(),com.igorsusq.galacticlightsabers.entity.CloneTrooper.attributes().build());
         event.put(PLO_KOON.get(), PloKoon.attributes().build());
         event.put(DARTH_MAUL.get(),com.igorsusq.galacticlightsabers.entity.DarthMaul.attributes().build());
         event.put(DARTH_SIDIOUS.get(),com.igorsusq.galacticlightsabers.entity.DarthSidious.attributes().build());

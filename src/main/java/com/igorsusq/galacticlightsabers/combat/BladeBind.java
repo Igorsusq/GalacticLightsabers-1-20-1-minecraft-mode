@@ -21,7 +21,7 @@ public final class BladeBind {
     private final LivingEntity a,b;
     private final ItemStack first,second;
     private final long start;
-    private int bonusA,bonusB;
+    private int bonusA,bonusB,pressure;
     private BladeBind(LivingEntity a,LivingEntity b,long now){
         this.a=a;this.b=b;start=now;
         first=a.getMainHandItem();second=b.getMainHandItem();
@@ -67,7 +67,18 @@ public final class BladeBind {
         if(!intact()){release(false);return;}
         int age=(int)(a.level().getGameTime()-start);
         if(age<0||age>=GuardRules.BIND_TICKS){release(age==GuardRules.BIND_TICKS);return;}
-        if(age==7||age==11)ModNetwork.contact(a,b,false);
+        if(age%3==0){
+            ModNetwork.contact(a,b,false);
+            var position=a.getEyePosition().lerp(b.getEyePosition(),.5).add(0,-.35,0);
+            if(a.level() instanceof net.minecraft.server.level.ServerLevel level)
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,position.x,position.y,position.z,6,.12,.12,.12,.04);
+            pressure=Math.max(-36,Math.min(36,pressure+(SaberGuard.energy(a)-SaberGuard.energy(b))/15+(bonusA-bonusB)/8));
+            if(Math.abs(pressure)>=5){
+                LivingEntity loser=pressure>0?b:a,winner=pressure>0?a:b;
+                var away=loser.position().subtract(winner.position()).multiply(1,0,1).normalize();
+                loser.push(away.x*.035,0,away.z*.035);loser.hurtMarked=true;
+            }
+        }
         for(var e:List.of(a,b)){
             if(e instanceof FactionCombatant npc&&age>=5&&age<=12&&e.getRandom().nextFloat()<.22F)
                 press(e);
@@ -77,7 +88,7 @@ public final class BladeBind {
         PAIRS.remove(a);PAIRS.remove(b);
         for(var e:List.of(a,b))if(!e.isRemoved())ModNetwork.bind(e,false);
         if(!resolve)return;
-        int result=GuardRules.outcome(SaberGuard.energy(a),bonusA,SaberGuard.energy(b),bonusB);
+        int result=GuardRules.outcome(SaberGuard.energy(a),bonusA+Math.max(0,pressure),SaberGuard.energy(b),bonusB+Math.max(0,-pressure));
         ModNetwork.contact(a,b,true);
         finish(a,b,result);finish(b,a,-result);
     }
