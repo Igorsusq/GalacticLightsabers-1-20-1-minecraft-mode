@@ -66,7 +66,7 @@ public final class ForceClient {
     static float charge(LivingEntity p){
         var b=beams.get(p);
         if(b!=null&&b.mode==1)return Math.min(1,Math.max(0,b.age+p.level().getGameTime()-b.time-3));
-        return b==null?throwPulse(p):Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
+        return b==null?(p instanceof Player player?throwPulse(player):0F):Math.min(1,(b.age+1+p.level().getGameTime()-b.time)/4f);
     }
     public static void arcs(int id,java.util.List<ModNetwork.ArcTarget> targets,int ticks,int mode){
         var mc=Minecraft.getInstance();
