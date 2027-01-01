@@ -29,6 +29,8 @@ import net.minecraft.world.level.Level;
 public final class PloKoon extends PathfinderMob implements FactionCombatant {
     private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(PloKoon.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
+    private long strikeTick=-1000;
+    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.min(Integer.MAX_VALUE,level().getGameTime()-strikeTick);}
     public boolean saberDrawn(){return entityData.get(DRAWN);}
     public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public int faction(){return com.igorsusq.galacticlightsabers.combat.ForceSelection.JEDI;}
@@ -88,6 +90,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
     public void signalCut(int cut) {
+        if(cut>0)strikeTick=level().getGameTime();
         entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
     public boolean trainingWith(Player player) { return student == player; }

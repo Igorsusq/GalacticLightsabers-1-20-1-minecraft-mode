@@ -30,9 +30,10 @@ public final class SaberHolster {
     static void tick(LivingEntity e){
         boolean npc=e instanceof FactionCombatant;
         var stack=e.getMainHandItem();
-        boolean selected=saber(stack)&&!LightsaberItem.inFlight(stack);
+        boolean selected=saber(stack);
         boolean wanted=selected&&(!npc||((FactionCombatant)e).saberDrawn());
         Draw d=DRAWS.computeIfAbsent(e,k->new Draw());
+        if(selected&&LightsaberItem.inFlight(stack)){d.phase=d.previous=1;d.item=stack.getItem();d.slot=e instanceof AbstractClientPlayer p?p.getInventory().selected:-1;return;}
         d.previous=d.phase;
         int slot=e instanceof AbstractClientPlayer p?p.getInventory().selected:-1;
         if(!npc&&wanted&&(d.item!=stack.getItem()||slot!=d.slot)){d.phase=d.previous=0;}
@@ -46,8 +47,7 @@ public final class SaberHolster {
     }
     public static boolean hideHand(LivingEntity e,ItemStack s,boolean left){
         return e!=null&&saber(s)&&!LightsaberItem.inFlight(s)
-            &&left==(e.getMainArm()==HumanoidArm.LEFT)
-            &&(e instanceof FactionCombatant||e instanceof AbstractClientPlayer)
+            &&(e instanceof FactionCombatant||e instanceof AbstractClientPlayer&&left==(e.getMainArm()==HumanoidArm.LEFT))
             &&phase(e,Minecraft.getInstance().getFrameTime())<.5F;
     }
     static float reach(float phase){
@@ -70,6 +70,7 @@ public final class SaberHolster {
         var main=e.getMainHandItem();
         boolean drawing=saber(main)&&!LightsaberItem.inFlight(main)&&phase(e,partial)<.5F;
         if(drawing)a=main;
+        if(e instanceof FactionCombatant&&phase(e,partial)<.5F&&saber(e.getOffhandItem())&&!LightsaberItem.inFlight(e.getOffhandItem()))b=e.getOffhandItem();
         if(e instanceof AbstractClientPlayer p){
             ItemStack[] cached=REMOTE.get(p);
             if(p==Minecraft.getInstance().player){

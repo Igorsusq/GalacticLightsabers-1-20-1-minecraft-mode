@@ -21,6 +21,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
     private static final ResourceLocation SIDIOUS_SKIN=new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_sidious.png");
     PloRenderer(EntityRendererProvider.Context context) {
         super(context, new Model<T>(context.bakeLayer(ModelLayers.PLAYER)), .5F);
+        addLayer(new NpcClothLayer<>(this));
         addLayer(new SaberBeltLayer<>(this));
     }
     @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthSidious?SIDIOUS_SKIN:entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
@@ -54,6 +55,10 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             var feet=state.feet(partial);
             float plant=weight*(1-Math.min(1,amount*1.6F));
             ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            // Keep a subtle torso response to actual strafing, independent of the swing.
+            float heading=trainer.yBodyRot*(float)Math.PI/180;
+            float lateral=(float)((trainer.getX()-trainer.xo)*Math.cos(heading)+(trainer.getZ()-trainer.zo)*Math.sin(heading));
+            body.zRot+=Math.max(-.13F,Math.min(.13F,lateral*.60F))*weight;
             blend(rightLeg,feet.main(),plant);
             blend(leftLeg,feet.support(),plant);
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);

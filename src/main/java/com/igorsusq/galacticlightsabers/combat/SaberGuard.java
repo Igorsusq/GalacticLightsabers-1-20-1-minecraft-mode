@@ -138,10 +138,11 @@ public final class SaberGuard {
             event.setCanceled(true);
             return;
         }
-        boolean npcClash=defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc
-                &&npc.strike()>0&&npc.strike()<=CombatForm.CUTS;
-        if (!npcClash&&(!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND&&style(defender)!=CombatForm.JAR_KAI
-                || defender.swingTime > 4 || defender.swingTime < -1)) return;
+        if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc){
+            if(!npc.bladeContact())return;
+        }else if(!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND&&style(defender)!=CombatForm.JAR_KAI
+                || defender.swingTime > 4 || defender.swingTime < -1)return;
+        if(attacker instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc&&npc.combatForm()==CombatForm.TERAS_KASI)return;
         event.setCanceled(true);
         if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
         LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));

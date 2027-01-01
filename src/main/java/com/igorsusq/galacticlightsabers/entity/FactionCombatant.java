@@ -10,6 +10,8 @@ public interface FactionCombatant {
     CombatForm combatForm();
     int attackEvent();
     int strike();
+    int strikeAge();
+    default boolean bladeContact(){return com.igorsusq.galacticlightsabers.combat.DuelChoreography.bladeContact(combatForm(),strike(),strikeAge());}
     int stamina();
     void syncStamina(int value);
     boolean saberDrawn();

@@ -180,6 +180,7 @@ public class ClientForgeEvents {
             CUES.clear();
             TRAINERS.clear();
             SaberHolster.clear();
+            NpcClothLayer.clear();
             IMPACTS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
@@ -212,7 +213,7 @@ public class ClientForgeEvents {
             boolean active = player.isAlive() && !player.isSpectator()
                     && stack.getItem() instanceof LightsaberItem && LightsaberItem.heldActive(stack);
             if (player instanceof AbstractClientPlayer client) animate(client, active||com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client));
-            else if (player instanceof FactionCombatant) animateTrainer(player, active);
+            else if (player instanceof FactionCombatant) {NpcClothLayer.tick(player);animateTrainer(player, active);}
             if (!active) {
                 if(!(player instanceof AbstractClientPlayer client&&com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client)))IMPACTS.remove(player);
                 HumSound old = HUMS.remove(player.getUUID());
