@@ -2,6 +2,7 @@ package com.igorsusq.galacticlightsabers.entity;
 
 import com.igorsusq.galacticlightsabers.combat.*;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
+import com.igorsusq.galacticlightsabers.network.ModNetwork;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.InteractionHand;
