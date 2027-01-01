@@ -35,6 +35,16 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             body.zRot=0;
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
+            // Low-amplitude idle motion prevents a perfectly rigid mannequin stance.
+            // It is faded out by locomotion and combat pose weights, never layered over a strike.
+            float idle = 1F - Math.min(1F, amount * 2.2F);
+            float breath = (float)Math.sin(age * .075F);
+            float settle = (float)Math.sin(age * .037F + .8F);
+            body.xRot += breath * .012F * idle;
+            body.yRot += settle * .008F * idle;
+            head.yRot += settle * .012F * idle;
+            rightArm.zRot += breath * .006F * idle;
+            leftArm.zRot -= breath * .006F * idle;
             var state = ClientForgeEvents.trainerPose(trainer);
             float partial = Math.max(0, Math.min(1, age-trainer.tickCount));
             frame = state == null ? null : state.frame(partial, age, yaw, pitch);
