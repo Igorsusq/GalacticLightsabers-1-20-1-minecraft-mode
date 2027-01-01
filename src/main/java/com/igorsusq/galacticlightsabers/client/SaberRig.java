@@ -55,6 +55,10 @@ final class SaberRig {
 
     static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch,
                        float deflect,float reactionLift,boolean staff) {
+        return solve(a,s,grip,guard,recoil,age,yaw,pitch,deflect,reactionLift,staff,false);
+    }
+    static Frame solve(Arc a, Stance s, float grip, float guard, float recoil, float age, float yaw, float pitch,
+                       float deflect,float reactionLift,boolean staff,boolean articulate) {
         double focus=clamp(a.focus(),0,1);
         double reach=clamp(a.reach(),0,1.2);
         double breath=sin(age*PI/21)*(1-reach);
@@ -67,13 +71,20 @@ final class SaberRig {
                 +33*a.lift()+19*a.overhead()+23*reactionLift+2*focus-.50*elevation,-31,76);
         if(staff){
             // Staff blocks brace the hilt; a parry rotates both blades across the incoming strike.
-            bearing=clamp(bearing+19*deflect+8*guard*recoil,-67,67);
-            rise=clamp(rise+12*reactionLift-10*guard*recoil,-31,76);
+            bearing=clamp(bearing+19*deflect+8*guard*recoil+covered*32,-72,72);
+            rise=clamp(rise+12*reactionLift-10*guard*recoil-covered*27,-31,70);
         }
         float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
                 +12*deflect+.35*look,-32,32);
         float lean=(float)clamp(17*reach-8*a.lift()-13*recoil,-19,21);
         Point right=new Point(-5,0,0).ry(turn), left=right.mul(-1);
+        if(articulate){
+            // Scapular motion is independent on each side, but the grip solve below
+            // uses both new pivots, so the support hand does not leave the hilt.
+            double shift=.30*tanh(a.side()), drive=.36*reach;
+            right=right.add(new Point(.10*guard,0,-drive-shift+.12*recoil));
+            left=left.add(new Point(-.10*guard,0,-.17*reach+shift-.16*guard));
+        }
         double dip=clamp(25+covered*.55*s.arm().pitch()-30*reach-30*a.lift()-14*guard+12*recoil
                 +breath+.45*elevation,-42,31);
         double shoulderSweep=clamp(25*a.side()+9*a.wrist()+covered*.65*s.arm().yaw()+18*deflect,-24-14*grip,24+14*grip);
@@ -104,7 +115,7 @@ final class SaberRig {
         Point supportHand=new Point(1,SECOND,0).rotate(support).add(left);
         Point elbowMain=ArticulatedRig.solve(right,hand,5.8,5.8,new Point(-1,.22*a.lift()+.25*guard,.28+.30*a.wrist())).joint();
         Point elbowSupport=ArticulatedRig.solve(left,supportHand,5.8,5.8,new Point(1,-.18*a.lift()+.22*guard,.28-.26*a.wrist())).joint();
-        return new Frame(main,support,blade,grip,turn,lean,right,
+        return new Frame(main,support,blade,grip,turn,lean,right,left,
                 CORRECTION.sub((staff?STAFF_GRIP:MODEL_GRIP).rotate(blade)),hand,axis,elbowMain,elbowSupport);
     }
 

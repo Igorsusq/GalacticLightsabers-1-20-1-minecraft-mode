@@ -3,6 +3,7 @@ package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.GalacticLightsabers;
 import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 import com.igorsusq.galacticlightsabers.entity.DarthMaul;
+import com.igorsusq.galacticlightsabers.entity.DarthSidious;
 import net.minecraft.world.entity.PathfinderMob;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -17,10 +18,13 @@ import net.minecraft.world.entity.HumanoidArm;
 
 final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends HumanoidMobRenderer<T, PloRenderer.Model<T>> {
     private static final ResourceLocation SKIN = new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/plo_koon.png");
+    private static final ResourceLocation SIDIOUS_SKIN=new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_sidious.png");
     PloRenderer(EntityRendererProvider.Context context) {
         super(context, new Model<T>(context.bakeLayer(ModelLayers.PLAYER)), .5F);
+        addLayer(new NpcClothLayer<>(this));
+        addLayer(new SaberBeltLayer<>(this));
     }
-    @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
+    @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthSidious?SIDIOUS_SKIN:entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
 
     static final class Model<T extends PathfinderMob & FactionCombatant> extends PlayerModel<T> {
         private CombatPose.Frame frame,second;
@@ -28,6 +32,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(T trainer, float walk, float amount, float age, float yaw, float pitch) {
             ArticulatedModel.clear(this);
+            body.zRot=0;
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             var state = ClientForgeEvents.trainerPose(trainer);
@@ -36,27 +41,34 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             second=state!=null&&state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,yaw,pitch):null;
             weight = ClientForgeEvents.trainerWeight(trainer, partial);
             if(LightsaberItem.inFlight(trainer.getMainHandItem())){blend(rightArm,new CombatPose.Angles(-85+pitch,0,8),1);rightSleeve.copyFrom(rightArm);return;}
-            if (frame == null || weight == 0) return;
+            if (frame == null || weight == 0) {if(!trainer.isPassenger()&&!trainer.isSwimming()&&!trainer.isFallFlying())ArticulatedModel.walk(this,false,amount);SaberHolster.arm(this,trainer,partial);return;}
             shoulders(rightArm, frame.shoulder(), weight);
-            shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));
+            shoulders(leftArm, frame.supportShoulder(), weight*state.supportWeight(partial));
             blend(rightArm, frame.main(), weight);
             blend(leftArm, frame.support(), weight*state.supportWeight(partial));
-            body.yRot += (rad(frame.turn())-body.yRot)*weight;
-            body.xRot += (rad(frame.lean())-body.xRot)*weight;
+            var torso=state.body(partial,frame);
+            body.yRot += (rad(torso.yaw())-body.yRot)*weight;
+            body.xRot += (rad(torso.pitch())-body.xRot)*weight;
+            body.zRot += (rad(torso.roll())-body.zRot)*weight;
             float push=ClientForgeEvents.trainerPush(trainer,partial);
             if(push>0){
                 blend(leftArm,new CombatPose.Angles(-94+pitch+34*(1-push),12, -9),weight*push);
                 body.xRot+=rad(7)*push*weight;
             }
             var feet=state.feet(partial);
-            float plant=weight*(1-Math.min(1,amount*1.6F));
-            ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            float plant=weight*Math.max(state.techniqueWeight(partial),1-Math.min(1,amount*1.6F));
+            ArticulatedModel.configure(this,frame,second,state.dualWeight(partial),feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            // Keep a subtle torso response to actual strafing, independent of the swing.
+            float heading=trainer.yBodyRot*(float)Math.PI/180;
+            float lateral=(float)((trainer.getX()-trainer.xo)*Math.cos(heading)+(trainer.getZ()-trainer.zo)*Math.sin(heading));
+            body.zRot+=Math.max(-.13F,Math.min(.13F,lateral*.60F))*weight;
             blend(rightLeg,feet.main(),plant);
             blend(leftLeg,feet.support(),plant);
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             jacket.copyFrom(body);
+            SaberHolster.arm(this,trainer,partial);
         }
         @Override public void translateToHand(HumanoidArm arm, PoseStack stack) {
             super.translateToHand(arm, stack);

@@ -4,6 +4,31 @@ package com.igorsusq.galacticlightsabers.client;
 final class ArticulatedRig {
     private ArticulatedRig() {}
 
+    /** Rounded hinge with a straight attachment at both ends; grip stays on the vanilla axis. */
+    static float bend(float t,float end){
+        if(t<=0||t>=end)return 0;
+        float u=t<=6?t/6:(end-t)/(end-6);
+        return u*u*(3-2*u);
+    }
+    static float slope(float t,float end){
+        if(t<=0||t>=end)return 0;
+        float u=t<=6?t/6:(end-t)/(end-6);
+        return 6*u*(1-u)*(t<=6?1f/6:-1f/(end-6));
+    }
+    static float twist(float t){
+        float u=Math.max(0,Math.min(1,(t-7.5f)/3.5f));
+        return u*u*(3-2*u);
+    }
+    /** Chest follows the shoulders. The lower rings progressively return to the hip frame.
+     * Return local coordinates because ModelPart already applies the full body rotation. */
+    static SaberRig.Point spine(SaberRig.Point local,CombatPose.Angles chest,float t){
+        float hip=CombatPose.smooth((t-1)/11F);
+        var section=chest.toward(new CombatPose.Angles(0,0,0),hip);
+        var centre=new SaberRig.Point(0,t,0);
+        var edge=local.sub(centre).rotate(section);
+        var curved=centre.rotate(chest).mul(1-hip).add(centre.mul(hip));
+        return curved.add(edge).undo(chest);
+    }
     record Limb(SaberRig.Point root, SaberRig.Point joint, SaberRig.Point end) {}
 
     /**

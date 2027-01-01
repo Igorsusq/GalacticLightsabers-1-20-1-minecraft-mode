@@ -28,8 +28,10 @@ final class SaberAnimations {
         private float saberThrowAge;
         private float throwPulse,plant;
         private float yawBefore,yawNow,pitchBefore,pitchNow;
+        private float drawBefore,drawNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
             oldCast=cast;
+            drawBefore=SaberHolster.phase(player,0);drawNow=SaberHolster.phase(player,1);
             saberThrow=ForceClient.saberThrow(player);saberThrowAge=ForceClient.saberThrowAge(player);
             telekinetic=ForceClient.telekinetic(player);
             throwPulse=ForceClient.throwPulse(player);
@@ -57,7 +59,7 @@ final class SaberAnimations {
             if (next != null || (weight == 0 && before == 0)) pose = next;
             frame = null;
         }
-        @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0 || saberThrow; }
+        @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0 || saberThrow || SaberHolster.reach(drawBefore)>0 || SaberHolster.reach(drawNow)>0; }
         @Override public void setupAnim(float partial) {
             frame = pose == null ? null : pose.frame(partial, age+partial,
                     yawBefore + partial*(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
@@ -69,6 +71,12 @@ final class SaberAnimations {
                 return new Vec3f(a[0],a[1],a[2]);
             }
             if(saberThrow)return base;
+            float draw=drawBefore+partial*(drawNow-drawBefore),reach=SaberHolster.reach(draw);
+            if(primaryArm&&reach>0&&type==TransformType.ROTATION&&cast<=0){
+                float sign=left?-1:1;
+                var target=new Vec3f(.12F-1.05F*CombatPose.smooth(Math.max(0,(draw-.5F)*2)),sign*.2F,sign*.16F);
+                return base.scale(1-reach).add(target.scale(reach));
+            }
             float power=oldCast+partial*(cast-oldCast);
             if(power>0 && (name.equals(left?"rightArm":"leftArm") || (!pushing && name.equals(left?"leftArm":"rightArm")))){
                 int side=name.equals("rightArm")?1:-1;
@@ -86,7 +94,7 @@ final class SaberAnimations {
             if(type==TransformType.ROTATION&&(name.equals("rightLeg")||name.equals("leftLeg"))){
                 var legs=pose.feet(partial);
                 var a=name.equals(left?"leftLeg":"rightLeg")?legs.main():legs.support();
-                float sign=left?-1:1, k=(float)Math.PI/180*plant*CombatPose.smooth(before+(weight-before)*partial);
+                float sign=left?-1:1, k=(float)Math.PI/180*Math.max(plant,pose.techniqueWeight(partial))*CombatPose.smooth(before+(weight-before)*partial);
                 return base.add(new Vec3f(a.pitch()*k,sign*a.yaw()*k,sign*a.roll()*k));
             }
             float blend = CombatPose.smooth(before + (weight-before)*partial);
@@ -102,7 +110,7 @@ final class SaberAnimations {
                 // playerAnimator uses absolute model pixels for limbs, local offsets for held items.
                 SaberRig.Point p;
                 if (weapon) p = itemFrame.itemOffset();
-                else if (main || support) p = frame.shoulder().mul(main ? 1 : -1);
+                else if (main || support) p = main?frame.shoulder():frame.supportShoulder();
                 else return base;
                 var target = new Vec3f(sign*(float)p.x(), weapon ? (float)p.y() : base.getY(), (float)p.z());
                 return base.scale(1-blend).add(target.scale(blend));
@@ -111,7 +119,7 @@ final class SaberAnimations {
             if (main) a = frame.main();
             else if (support) a = frame.support();
             else if (weapon) a = itemFrame.blade();
-            else if (name.equals("torso")) a = new CombatPose.Angles(frame.lean(), frame.turn(), 0);
+            else if (name.equals("torso")) a = pose.body(partial,frame);
             else return base;
             float rad = (float)Math.PI/180;
             return base.scale(1-blend).add(new Vec3f(a.pitch()*rad, sign*a.yaw()*rad, sign*a.roll()*rad).scale(blend));

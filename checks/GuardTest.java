@@ -2,6 +2,16 @@ package com.igorsusq.galacticlightsabers.combat;
 
 public class GuardTest {
     public static void main(String[] args) {
+        assert GuardRules.bindRange(4,15,100)&&!GuardRules.bindRange(4,14,100);
+        assert !GuardRules.bindRange(0,100,100)&&!GuardRules.bindRange(10,100,100);
+        assert GuardRules.pressure(2)==0&&GuardRules.pressure(15)==0;
+        assert GuardRules.pressure(9)>GuardRules.pressure(5);
+        assert GuardRules.outcome(100,0,100,0)==0;
+        assert GuardRules.outcome(60,GuardRules.pressure(9),90,0)==1;
+        for(int a=0;a<=100;a++)for(int b=0;b<=100;b++){
+            int x=GuardRules.outcome(a,22,b,17);
+            assert x==-GuardRules.outcome(b,17,a,22);
+        }
         for (int yaw = -360; yaw <= 360; yaw += 30) {
             for (int offset=-180;offset<=180;offset++) {
                 if (Math.abs(offset)==60) continue;

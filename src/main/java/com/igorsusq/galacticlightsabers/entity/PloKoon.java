@@ -27,7 +27,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 public final class PloKoon extends PathfinderMob implements FactionCombatant {
+    private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(PloKoon.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
+    private long strikeTick=-1000;
+    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.min(Integer.MAX_VALUE,level().getGameTime()-strikeTick);}
+    public boolean saberDrawn(){return entityData.get(DRAWN);}
+    public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public int faction(){return com.igorsusq.galacticlightsabers.combat.ForceSelection.JEDI;}
     public void setCombatForm(CombatForm form){entityData.set(FORM,form.ordinal());}
     public void setPushing(boolean value){entityData.set(PUSH,value);}
@@ -73,7 +78,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
         goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 7));
     }
     @Override protected void defineSynchedData() {
-        super.defineSynchedData();
+        super.defineSynchedData();entityData.define(DRAWN,false);
         entityData.define(STRIKE, 0);
         entityData.define(STAMINA,100);
         entityData.define(STUDENT,-1);
@@ -85,6 +90,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
     public void signalCut(int cut) {
+        if(cut>0)strikeTick=level().getGameTime();
         entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
     public boolean trainingWith(Player player) { return student == player; }
@@ -141,6 +147,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     public void finish() {
         if (student != null && !student.isRemoved()) message(student,"stop");
         retract();
+        setSaberDrawn(false);
         setItemSlot(EquipmentSlot.OFFHAND,ItemStack.EMPTY);
         signalCut(0);
         entityData.set(PUSH,false);
@@ -157,6 +164,8 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     }
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
+        if(com.igorsusq.galacticlightsabers.combat.BladeBind.active(this)){getNavigation().stop();return;}
+        
         var enemy=duel.enemy(this);
         if(enemy!=null){if(student!=null)finish();duel.tick(this,this,enemy);return;}
         if(duel.engaged()){duel.idle(this,this);return;}
@@ -168,6 +177,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
         if(student.isRemoved()||student.level()!=level()||!student.isAlive()||student.isSpectator()
                 ||student.getHealth()<=4||distanceToSqr(student)>=256||++elapsed>3600){finish();return;}
         getLookControl().setLookAt(student,35,35); lookAt(student,35,35); setYBodyRot(getYRot());
+        if(elapsed>=igniteAfter-9)setSaberDrawn(true);
         if(elapsed<igniteAfter)return;
         if(!ignited)ignite();
         if (LightsaberItem.getBladeProgress(saberStack(), level().getGameTime(), 0) < 1F) return;

@@ -32,7 +32,7 @@ public final class SaberThrow {
                 &&(!(p instanceof ServerPlayer player)||player.getInventory().selected==f.slot)&&p.getMainHandItem()==f.stack&&LightsaberItem.inFlight(f.stack);
     }
     public static boolean launch(LivingEntity p){
-        if(!p.isAlive()||p.isSpectator()||p.isUsingItem()||active(p)||(p instanceof ServerPlayer player&&SaberStrikes.busy(player))
+        if(BladeBind.active(p)||!p.isAlive()||p.isSpectator()||p.isUsingItem()||active(p)||(p instanceof ServerPlayer player&&SaberStrikes.busy(player))
                 ||p.level().getGameTime()<p.getPersistentData().getLong(READY))return false;
         ItemStack stack=p.getMainHandItem();
         if(!LightsaberItem.heldActive(stack))return false;

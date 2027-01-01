@@ -86,9 +86,17 @@ tasks.register('verifySaberAssets') {
         assert skin.width == 64 && skin.height == 64
         def maulSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_maul.png'))
         assert maulSkin.width==64 && maulSkin.height==64
+        def sidiousSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_sidious.png'))
+        assert sidiousSkin.width==64 && sidiousSkin.height==64
         assert readJson('models/item/darth_maul_spawn_egg.json').parent=='minecraft:item/template_spawn_egg'
         assert readJson('models/item/plo_koon_spawn_egg.json').parent == 'minecraft:item/template_spawn_egg'
         assert new File(processResources.destinationDir, 'galacticlightsabers.mixins.json').isFile()
+        ['sand','dark','grey'].each { name ->
+            def cloak = "${name}_cloak"
+            assert readJson("models/item/${cloak}.json").textures.layer0==mod_id+":item/${cloak}"
+            assert javax.imageio.ImageIO.read(new File(assets,"textures/item/${cloak}.png"))!=null
+            assert new File(processResources.destinationDir,"data/${mod_id}/recipes/${cloak}.json").isFile()
+        }
         def textures = [] as Set
         ['blue','green','purple','red','red_double'].each { color ->
             def name = "${color}_lightsaber"
@@ -199,14 +207,19 @@ def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
             'src/main/java/com/igorsusq/galacticlightsabers/combat/SaberThrowRules.java',
             'checks/SaberThrowTest.java',
             'src/main/java/com/igorsusq/galacticlightsabers/combat/FactionRules.java', 'checks/FactionTest.java',
-            'checks/TrainingTest.java', 'checks/TrainingFormsTest.java')
+            'checks/TrainingTest.java', 'checks/TrainingFormsTest.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/DuelChoreography.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/TechniqueRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/combat/DualBladeRules.java',
+            'src/main/java/com/igorsusq/galacticlightsabers/client/ClothMotion.java',
+            'checks/DuelChoreographyTest.java', 'checks/ClothMotionTest.java', 'checks/TechniqueRulesTest.java')
     classpath = files()
     destinationDirectory.set(layout.buildDirectory.dir('combat-checks'))
     javaCompiler.set(javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(17) })
     options.encoding = 'UTF-8'
 }
 ['client.LightningStyleTest', 'client.BladeFxTest', 'combat.ForceConeTest', 'client.MenuSequenceTest', 'client.ComboTest', 'client.RigTest', 'client.FormsTest', 'combat.GuardTest','combat.SaberThrowTest','combat.FactionTest',
- 'entity.TrainingTest', 'entity.TrainingFormsTest'].each { testName ->
+ 'entity.TrainingTest', 'entity.TrainingFormsTest', 'combat.DuelChoreographyTest', 'client.ClothMotionTest', 'combat.TechniqueRulesTest'].each { testName ->
     def run = tasks.register('run' + testName.tokenize('.').last(), JavaExec) {
         dependsOn combatChecks
         classpath = files(combatChecks.flatMap { it.destinationDirectory })
@@ -227,6 +240,17 @@ processResources.doLast {
         for (int y=0;y<size;y++) for (int x=0;x<size;x++)
             image.setRGB(x,y,((Number)pixel(x,y)).intValue())
         javax.imageio.ImageIO.write(image,'png',output)
+    }
+    // Three original cloak inventory sprites (woven fabric, seam, and clasp).
+    [sand:0x9b8060,dark:0x343039,grey:0x6d7782].each { name, color ->
+        paint("item/${name}_cloak",32){ x,y ->
+            double half= y<9 ? 4.5+(y-4)*0.45 : 7+(y-9)*0.34
+            if(y<4||y>28||Math.abs(x-15.5)>half||(y<8&&Math.abs(x-15.5)<2.5))return 0L
+            int stripe=(x%5==0?-17:0)+(y%3==0?6:0)+(Math.abs(x-15.5)>half-1?-26:0)
+            if(y>=8&&y<=10&&Math.abs(x-15.5)<2.5)return 0xffc7aa72L
+            def channel={shift->Math.max(0,Math.min(255,((color>>shift)&255)+stripe))}
+            return 0xff000000L|(channel(16)<<16)|(channel(8)<<8)|channel(0)
+        }
     }
     def palette=[0x141823,0x353942,0x7d8691,0xc0c7ca,0x861421,0xff3240,0x080c13,0x50443e]
     paint('item/eclipse_hilt',64){ x,y ->

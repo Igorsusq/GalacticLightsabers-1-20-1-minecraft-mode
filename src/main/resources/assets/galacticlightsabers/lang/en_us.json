@@ -48,6 +48,8 @@
   "entity.galacticlightsabers.thrown_saber": "Thrown Lightsaber",
   "gui.galacticlightsabers.abilities.saber_throw": "Saber Throw",
   "entity.galacticlightsabers.darth_maul": "Darth Maul",
+  "entity.galacticlightsabers.darth_sidious": "Darth Sidious",
+  "item.galacticlightsabers.darth_sidious_spawn_egg": "Darth Sidious Spawn Egg",
   "item.galacticlightsabers.darth_maul_spawn_egg": "Darth Maul Spawn Egg",
   "key.galacticlightsabers.kasi_guard": "Teräs Käsi guard",
   "faction.galacticlightsabers.jedi": "Jedi",
@@ -65,5 +67,14 @@
   "gui.galacticlightsabers.abilities.heal": "Force Heal",
   "gui.galacticlightsabers.abilities.choke": "Force Choke",
   "gui.galacticlightsabers.abilities.super_jump": "Force Jump",
-  "gui.galacticlightsabers.abilities.locked_jedi": "Jedi only"
+  "gui.galacticlightsabers.abilities.locked_jedi": "Jedi only",
+  "item.galacticlightsabers.sand_cloak": "Sand cloak",
+  "item.galacticlightsabers.dark_cloak": "Dark cloak",
+  "item.galacticlightsabers.grey_cloak": "Grey cloak",
+  "tooltip.galacticlightsabers.cloak": "Animated cloak • cosmetic chest equipment",
+  "key.galacticlightsabers.feint": "Saber feint",
+  "combat.galacticlightsabers.bind": "Blade bind • Press %s once",
+  "key.galacticlightsabers.flip": "Ataru forward flip",
+  "key.galacticlightsabers.evade": "Combat evade / Ataru leap",
+  "key.galacticlightsabers.offhand": "Toggle offhand saber"
 }

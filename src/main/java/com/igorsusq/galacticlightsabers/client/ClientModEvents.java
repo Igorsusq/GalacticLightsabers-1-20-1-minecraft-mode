@@ -23,9 +23,23 @@ public class ClientModEvents {
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(ModEntities.PLO_KOON.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>(ctx));
         e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>(ctx));
+        e.registerEntityRenderer(ModEntities.DARTH_SIDIOUS.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthSidious>(ctx));
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
         e.registerEntityRenderer(ModEntities.THROWN_SABER.get(),ThrownSaberRenderer::new);
     }
+    @SubscribeEvent public static void addLayers(EntityRenderersEvent.AddLayers event){
+        for(String skin:event.getSkins()){
+            var renderer=event.getSkin(skin);
+            if(renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer player){
+                player.addLayer(new NpcClothLayer<>(player));
+                player.addLayer(new SaberBeltLayer<>(player));
+            }
+        }
+    }
+    static final KeyMapping FEINT=new KeyMapping("key.galacticlightsabers.feint",GLFW.GLFW_KEY_X,"key.categories.galacticlightsabers");
+    static final KeyMapping EVADE=new KeyMapping("key.galacticlightsabers.evade",GLFW.GLFW_KEY_Z,"key.categories.galacticlightsabers");
+    static final KeyMapping FLIP=new KeyMapping("key.galacticlightsabers.flip",GLFW.GLFW_KEY_C,"key.categories.galacticlightsabers");
+    static final KeyMapping OFFHAND=new KeyMapping("key.galacticlightsabers.offhand",GLFW.GLFW_KEY_B,"key.categories.galacticlightsabers");
     static final KeyMapping KASI_GUARD=new KeyMapping("key.galacticlightsabers.kasi_guard",GLFW.GLFW_KEY_V,"key.categories.galacticlightsabers");
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
     static final KeyMapping ABILITIES=new KeyMapping("key.galacticlightsabers.abilities",GLFW.GLFW_KEY_J,"key.categories.galacticlightsabers");
@@ -35,6 +49,7 @@ public class ClientModEvents {
     public static final KeyMapping OPEN_COMBAT_FORMS=new KeyMapping(
             "key.galacticlightsabers.combat_forms",GLFW.GLFW_KEY_T,"key.categories.galacticlightsabers");
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e){
+        e.register(FEINT);e.register(EVADE);e.register(FLIP);e.register(OFFHAND);
         e.register(KASI_GUARD);e.register(SIDE); e.register(CAST); e.register(ABILITIES);
         e.register(TOGGLE_LIGHTSABER); e.register(OPEN_COMBAT_FORMS);
     }

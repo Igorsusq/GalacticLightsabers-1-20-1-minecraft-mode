@@ -23,6 +23,7 @@ public final class SaberStrikes {
         final StrikeClock clock = new StrikeClock();
         int slot, target, cut;
         CombatForm form;
+        boolean aerial;
         ItemStack offhand;
         UUID uuid;
         ItemStack weapon;
@@ -33,9 +34,10 @@ public final class SaberStrikes {
             UUID.fromString("6d332a90-f1cd-4184-9f62-169bc6d93696"), "GalacticLightsabers contact charge",
             1000.0, AttributeModifier.Operation.ADDITION);
 
+    public static boolean bladeContact(ServerPlayer p){var s=states.get(p);return s!=null&&s.clock.bladeContact(p.level().getGameTime())&&p.getInventory().selected==s.slot&&LightsaberItem.heldActive(p.getMainHandItem())&&(s.form!=CombatForm.JAR_KAI||LightsaberItem.dual(p));}
     static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
-        return !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
+        return !ForceEffects.restrained(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
                 && (LightsaberItem.heldActive(p.getMainHandItem())||TerasKasi.selected(p))
                 && !TerasKasi.guarding(p)&&!SaberThrow.active(p);
     }
@@ -53,24 +55,31 @@ public final class SaberStrikes {
         return eligible(p,target) && CombatTargeting.pick(p,TerasKasi.selected(p)&&!LightsaberItem.heldActive(p.getMainHandItem())?2.45:p.isCreative()?5:3.5,.42,t->t==target)!=null;
     }
 
+    static void primeFeint(ServerPlayer p){states.computeIfAbsent(p,ignored->new State()).clock.parry(p.level().getGameTime());}
     static void parry(ServerPlayer player) {
         states.computeIfAbsent(player, ignored -> new State()).clock.parry(player.level().getGameTime());
     }
 
     public static void interrupt(ServerPlayer p) {
         State s = states.get(p);
-        if (s == null || s.weapon == null) return;
-        s.clock.cancel();
-        s.weapon = null;
+        if(s==null)return;
+        boolean was=s.clock.busy(p.level().getGameTime());
+        s.clock.cancel();s.weapon=null;
+        if(was&&s.form!=null)ModNetwork.strike(p,s.form,-1);
     }
 
     public static void begin(ServerPlayer p, int id) {
+        if(BladeBind.active(p)){BladeBind.press(p);return;}
         if (!armed(p)) return;
         State s=states.computeIfAbsent(p, ignored->new State());
         long now=p.level().getGameTime();
         if (s.clock.busy(now)) return;
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
-        int cut=s.clock.begin(now,form);
+        boolean airborne=CombatTechnique.active(p);
+        if(airborne&&(form!=CombatForm.ATARU||!CombatTechnique.claimAerialStrike(p)))return;
+        boolean landing=!airborne&&form==CombatForm.ATARU&&CombatTechnique.claimLanding(p);
+        int cut=airborne?s.clock.beginAerial(now):landing?s.clock.beginLanding(now):s.clock.begin(now,form);
+        s.aerial=airborne;
         s.weapon=p.getMainHandItem();
         s.form=form;s.cut=cut;s.offhand=form==CombatForm.JAR_KAI?p.getOffhandItem():ItemStack.EMPTY;
         s.slot=p.getInventory().selected;
@@ -78,7 +87,7 @@ public final class SaberStrikes {
         LivingEntity victim = aimed != null && aimed.getEntity() instanceof LivingEntity living ? living : null;
         s.target=victim==null?-1:victim.getId();
         s.uuid=victim==null?null:victim.getUUID();
-        p.swing(form==CombatForm.JAR_KAI&&cut%2==0?net.minecraft.world.InteractionHand.OFF_HAND:net.minecraft.world.InteractionHand.MAIN_HAND,true);
+        p.swing(form==CombatForm.JAR_KAI&&DualBladeRules.offhandLeads(cut)?net.minecraft.world.InteractionHand.OFF_HAND:net.minecraft.world.InteractionHand.MAIN_HAND,true);
         ModNetwork.strike(p,form,cut);
     }
 
@@ -100,9 +109,10 @@ public final class SaberStrikes {
         State s=states.get(p);
         if (s==null || s.weapon==null) return;
         long now=p.level().getGameTime();
-        if (!armed(p) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
+        if (!armed(p) || (s.aerial?!CombatTechnique.aerialActive(p):CombatTechnique.active(p)) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
             s.clock.cancel();
             s.weapon=null;
+            if(s.form!=null)ModNetwork.strike(p,s.form,-1);
             return;
         }
         if (!s.clock.consume(now)) return;
@@ -128,11 +138,22 @@ public final class SaberStrikes {
                     if(victim.hurt(p.damageSources().playerAttack(p),s.cut%3==0?5F:3.5F))
                         victim.knockback(s.cut%3==0?.58:.22,p.getX()-victim.getX(),p.getZ()-victim.getZ());
                 }else p.attack(victim);
+            }else if(s.form==CombatForm.JAR_KAI&&DualBladeRules.offhandLeads(s.cut)
+                    &&s.offhand.getItem() instanceof LightsaberItem item){
+                // Offhand damage is evaluated from that actual stack without swapping equipment.
+                float damage=1+item.getDamage()+net.minecraft.world.item.enchantment.EnchantmentHelper.getDamageBonus(s.offhand,victim.getMobType());
+                if(victim.hurt(p.damageSources().playerAttack(p),damage)){
+                    int kb=net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK,s.offhand);
+                    if(kb>0)victim.knockback(kb*.5,p.getX()-victim.getX(),p.getZ()-victim.getZ());
+                    int fire=net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT,s.offhand);
+                    if(fire>0)victim.setSecondsOnFire(fire*4);
+                    s.offhand.hurtAndBreak(1,p,w->w.broadcastBreakEvent(net.minecraft.world.InteractionHand.OFF_HAND));
+                }
             }else p.attack(victim);
             // Alternating off-hand cuts retain one authoritative hit per attack.
             // Cross/staff sweeps can clip one additional nearby hostile at reduced strength.
-            if(s.form==CombatForm.STAFF&&LightsaberItem.activeBladeCount(p.getMainHandItem())==2
-                    ||s.form==CombatForm.JAR_KAI&&s.cut%3==0){
+            if(s.clock.bladeContact(now)&&(s.form==CombatForm.STAFF&&LightsaberItem.activeBladeCount(p.getMainHandItem())==2
+                    ||s.form==CombatForm.JAR_KAI&&DualBladeRules.cross(s.cut))){
                 LivingEntity first=victim;
                 var others=p.level().getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(2.4),t->t!=first&&eligible(p,t)
                         &&!p.isAlliedTo(t)&&t.distanceToSqr(p)<=7.0&&GuardRules.inFront(p.getYRot(),t.getX()-p.getX(),t.getZ()-p.getZ()));

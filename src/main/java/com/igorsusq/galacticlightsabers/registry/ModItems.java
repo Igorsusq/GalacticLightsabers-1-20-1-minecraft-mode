@@ -18,11 +18,17 @@ public final class ModItems {
     public static final RegistryObject<Item> RED_DOUBLE_LIGHTSABER=ITEMS.register("red_double_lightsaber",
             ()->new LightsaberItem(LightsaberItem.Color.RED,new Item.Properties().stacksTo(1),true));
 
+    public static final RegistryObject<Item> SAND_CLOAK=ITEMS.register("sand_cloak",()->new com.igorsusq.galacticlightsabers.item.CloakItem(0x9b8060));
+    public static final RegistryObject<Item> DARK_CLOAK=ITEMS.register("dark_cloak",()->new com.igorsusq.galacticlightsabers.item.CloakItem(0x343039));
+    public static final RegistryObject<Item> GREY_CLOAK=ITEMS.register("grey_cloak",()->new com.igorsusq.galacticlightsabers.item.CloakItem(0x6d7782));
     public static final RegistryObject<Item> PLO_EGG = ITEMS.register("plo_koon_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.PLO_KOON, 0x623720, 0x54BDFF, new Item.Properties()));
 
     public static final RegistryObject<Item> MAUL_EGG=ITEMS.register("darth_maul_spawn_egg",
         ()->new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.DARTH_MAUL,0x211c22,0x9b1b20,new Item.Properties()));
+
+    public static final RegistryObject<Item> SIDIOUS_EGG=ITEMS.register("darth_sidious_spawn_egg",
+        ()->new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.DARTH_SIDIOUS,0x211B1B,0xA51D27,new Item.Properties()));
 
     private ModItems() {}
 }

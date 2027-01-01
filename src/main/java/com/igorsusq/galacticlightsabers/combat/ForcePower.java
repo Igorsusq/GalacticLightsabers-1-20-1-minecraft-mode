@@ -77,6 +77,7 @@ public final class ForcePower {
             sync(p);
             return;
         }
+        if(BladeBind.active(p))return;
         if(action==3&&!ForceEffects.restrained(p)&&ability(p)==ForceSelection.SABER_THROW&&ForceSelection.available(side(p),ability(p))){
             if(SaberThrow.active(p))SaberThrow.recall(p);
             else if(!casting(p)&&p.level().getGameTime()>=p.getPersistentData().getLong(READY))SaberThrow.launch(p);
@@ -320,6 +321,44 @@ public final class ForcePower {
         if(age<0||age>=244)return -1;
         if(lightningTargets(caster).stream().noneMatch(t->t.entity==target))return -1;
         return age<=4?4-age:(10-(age-4)%10)%10;
+    }
+
+    /** NPC-only sustained lightning. Targets are re-evaluated in a 40-degree cone every pulse. */
+    public static boolean npcLightning(LivingEntity caster,LivingEntity focus,int age){
+        if(!(caster.level() instanceof ServerLevel level)||!caster.isAlive()||focus==null||!npcHostile(caster,focus))return false;
+        Vec3 eye=caster.getEyePosition(),look=caster.getLookAngle().normalize();
+        var selected=new java.util.ArrayList<LivingEntity>();
+        for(var target:level.getEntitiesOfClass(LivingEntity.class,caster.getBoundingBox().inflate(12))){
+            if(!npcHostile(caster,target)||!target.isPickable())continue;
+            Vec3 delta=target.getBoundingBox().getCenter().subtract(eye);
+            if(!ForceConeRules.contains(delta.lengthSqr(),delta.dot(look),12))continue;
+            if(level.clip(new ClipContext(eye,target.getBoundingBox().getCenter(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,caster))
+                    .getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
+            selected.add(target);
+        }
+        selected.sort(java.util.Comparator.comparingDouble(target->caster.distanceToSqr(target)));
+        if(selected.size()>6)selected.subList(6,selected.size()).clear();
+        var arcs=new java.util.ArrayList<ModNetwork.ArcTarget>();
+        boolean pulse=age%10==0;
+        for(var target:selected){
+            Vec3 end=target.getEyePosition();boolean reflected=false;
+            if(pulse){
+                if(SaberGuard.raised(target)&&SaberGuard.facing(target,caster)){
+                    end=target.getEyePosition().add(target.getLookAngle().scale(.68)).add(0,-.24,0);
+                    if(SaberGuard.lightningImpact(target)){
+                        reflected=true;
+                        caster.hurt(level.damageSources().indirectMagic(target,target),3F);
+                    }else{
+                        float residual=SaberGuard.residual(target,3F);
+                        if(residual>0)target.hurt(level.damageSources().indirectMagic(caster,caster),residual);
+                    }
+                }else target.hurt(level.damageSources().indirectMagic(caster,caster),3F);
+            }
+            arcs.add(new ModNetwork.ArcTarget(target.getId(),end,reflected));
+        }
+        if(arcs.isEmpty())return false;
+        ModNetwork.arcs(caster,arcs,age,0);
+        return true;
     }
 
     private static void push(ServerPlayer p,boolean radial){pushTargets(p,radial,t->hostile(p,t));}

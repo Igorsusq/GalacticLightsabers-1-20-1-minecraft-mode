@@ -49,7 +49,7 @@ public final class SaberGuard {
     private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
     // Fixed-point regeneration: 8/5 stamina per tick = 1.6 stamina/tick.
     private static final WeakHashMap<LivingEntity,Integer> RECOVERY_PROGRESS=new WeakHashMap<>();
-    private static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
+    static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
     public static void resetStamina(PloKoon trainer){
         ENERGY.remove(trainer);
         RECOVERY_PROGRESS.remove(trainer);
@@ -65,11 +65,12 @@ public final class SaberGuard {
     private static CombatForm style(LivingEntity e){
         return e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc?npc.combatForm():LightsaberItem.effective(e,CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
     }
+    public static boolean spendTechnique(LivingEntity e,int cost){if(cost<=0||energy(e)<cost)return false;set(e,energy(e)-cost);return true;}
     private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-GuardRules.cost(style(e))));}
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
         if(e.level().isClientSide || !ENERGY.containsKey(e))return;
-        if(raised(e)){RECOVERY_PROGRESS.remove(e);return;}
+        if(raised(e)||BladeBind.active(e)){RECOVERY_PROGRESS.remove(e);return;}
         int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
         int gain=progress/5;
         RECOVERY_PROGRESS.put(e,progress%5);
@@ -110,7 +111,7 @@ public final class SaberGuard {
     }
     private static void recoil(LivingEntity target, LivingEntity other, double amount) {
         target.knockback(amount, other.getX()-target.getX(), other.getZ()-target.getZ());
-        if (target instanceof ServerPlayer) target.hurtMarked = true;
+        if (target instanceof ServerPlayer p){target.hurtMarked = true;SaberStrikes.interrupt(p);}
         if (target instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer) trainer.stagger();
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -120,6 +121,7 @@ public final class SaberGuard {
         LivingEntity attacker = threat(defender, event.getSource());
         if (attacker == null) return;
         long tick = defender.level().getGameTime();
+        if(BladeBind.paired(defender,attacker)){event.setCanceled(true);return;}
         if (raised(defender)) {
             if (!GuardRules.canParry(style(defender),defender.getTicksUsingItem(), tick, LAST_PARRY.get(defender)) || !(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant ? GuardRules.npcSuccess(energy(defender),defender.getRandom().nextFloat()) : GuardRules.success(energy(defender),defender.getRandom().nextFloat()))) return;
             spend(defender);
@@ -138,14 +140,19 @@ public final class SaberGuard {
             event.setCanceled(true);
             return;
         }
-        if (!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND&&style(defender)!=CombatForm.JAR_KAI
-                || defender.swingTime > 4 || defender.swingTime < -1) return;
+        if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc){
+            if(!npc.bladeContact())return;
+        }else if(defender instanceof ServerPlayer p){if(!SaberStrikes.bladeContact(p))return;}
+        else return;
+        if(attacker instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc&&npc.combatForm()==CombatForm.TERAS_KASI||attacker instanceof ServerPlayer p&&!SaberStrikes.bladeContact(p))return;
         event.setCanceled(true);
-        if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
+        boolean bind=BladeBind.begin(defender,attacker);
         LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));
         LAST_CLASH.put(attacker, new Clash(defender.getId(), tick));
-        recoil(attacker, defender, .28);
-        recoil(defender, attacker, .28);
+        if(!bind){
+            recoil(attacker, defender, .28);
+            recoil(defender, attacker, .28);
+        }
         com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(attacker, true);
         com.igorsusq.galacticlightsabers.network.ModNetwork.guardImpact(defender, true);
         // One impact between the two combatants instead of a burst on a single shoulder.
@@ -197,6 +204,7 @@ public final class SaberGuard {
                 ||source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)))return;
         // A guarded strike already emitted its blade contact, including partial blocks.
         if(raised(defender)&&threat(defender,source)!=null)return;
+        BladeBind.cancel(defender);
         com.igorsusq.galacticlightsabers.network.ModNetwork.hit(defender,attacker);
     }
 

@@ -39,7 +39,7 @@ public final class BladeEffects {
     private static final Map<ItemStack,Track> history=new WeakHashMap<>(),rearHistory=new WeakHashMap<>();
     private static net.minecraft.world.entity.Entity flying;
     static void flying(net.minecraft.world.entity.Entity entity){flying=entity;}
-    private static final Map<Integer,WorldBlade> blades=new HashMap<>(),rearBlades=new HashMap<>();
+    private static final Map<Integer,WorldBlade> blades=new HashMap<>(),rearBlades=new HashMap<>(),offBlades=new HashMap<>();
     private static final Deque<Burst> bursts=new ArrayDeque<>();
     private static java.lang.ref.WeakReference<Object> world=new java.lang.ref.WeakReference<>(null);
     private static Matrix4f worldView,viewWorld;
@@ -47,7 +47,7 @@ public final class BladeEffects {
     private static double clock(Minecraft mc){
         if(world.get()!=mc.level){
             world=new java.lang.ref.WeakReference<>(mc.level);
-            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();bursts.clear();worldView=null;viewWorld=null;
+            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();offBlades.clear();bursts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
     }
@@ -105,8 +105,8 @@ public final class BladeEffects {
         boolean first=view.firstPerson();
         if(first&&owner==null)owner=mc.player;
         boolean main=owner!=null && left==(owner.getMainArm()==HumanoidArm.LEFT);
-        var worldBlades=rear?rearBlades:blades;
-        net.minecraft.world.entity.Entity source=main?owner:flying;
+        var worldBlades=rear?rearBlades:owner!=null&&!main?offBlades:blades;
+        net.minecraft.world.entity.Entity source=owner!=null?owner:flying;
         if(length<.05f){
             (rear?rearHistory:history).remove(stack);
             if(source!=null)worldBlades.remove(source.getId());
@@ -178,8 +178,8 @@ public final class BladeEffects {
         if(kind!=HIT){
             Vec3 best=null;
             double distance=.38*.38;
-            for(var a:new WorldBlade[]{blades.get(attacker),rearBlades.get(attacker)})
-                for(var b:new WorldBlade[]{blades.get(defender),rearBlades.get(defender)}){
+            for(var a:new WorldBlade[]{blades.get(attacker),rearBlades.get(attacker),offBlades.get(attacker)})
+                for(var b:new WorldBlade[]{blades.get(defender),rearBlades.get(defender),offBlades.get(defender)}){
                     if(a==null||b==null||Math.abs(now-a.time)>=1.9||Math.abs(now-b.time)>=1.9)continue;
                     var closest=BladeFxMath.closest(point(a.root),point(a.tip),point(b.root),point(b.tip));
                     Vec3 mid=vec(closest.midpoint());
@@ -223,6 +223,7 @@ public final class BladeEffects {
         if(stage!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
         blades.values().removeIf(b->Math.abs(now-b.time)>4);
         rearBlades.values().removeIf(b->Math.abs(now-b.time)>4);
+        offBlades.values().removeIf(b->Math.abs(now-b.time)>4);
         bursts.removeIf(b->now-b.time>12||now-b.time< -1);
         if(bursts.isEmpty())return;
         var buffers=mc.renderBuffers().bufferSource();

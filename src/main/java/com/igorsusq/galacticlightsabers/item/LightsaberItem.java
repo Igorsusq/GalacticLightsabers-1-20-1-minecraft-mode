@@ -99,6 +99,13 @@ public class LightsaberItem extends SwordItem {
         super.inventoryTick(stack,level,entity,slot,selected);
         if(!level.isClientSide&&inFlight(stack)&&(!(entity instanceof LivingEntity player)
             ||!com.igorsusq.galacticlightsabers.combat.SaberThrow.owns(player,stack)))stack.removeTagKey(THROWN_TAG);
+        // A hilt stowed in a player's inventory must never retain an ignited blade.
+        // The offhand remains a legitimate second weapon and in-flight stacks are reserved.
+        if(!level.isClientSide&&entity instanceof net.minecraft.world.entity.player.Player p
+                &&stack!=p.getMainHandItem()&&stack!=p.getOffhandItem()&&!inFlight(stack)&&isActive(stack)){
+            setActive(stack,false,level.getGameTime());setRearActive(stack,false,level.getGameTime());
+            p.getInventory().setChanged();
+        }
     }
     public Color getColor() { return color; }
 

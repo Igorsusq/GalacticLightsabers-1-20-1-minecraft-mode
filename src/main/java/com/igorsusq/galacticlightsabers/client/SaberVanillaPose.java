@@ -18,6 +18,7 @@ public final class SaberVanillaPose {
         FRAMES.remove(model);
         ArticulatedModel.clear(model);
         if(!(entity instanceof AbstractClientPlayer player))return;
+        if(!ClientModEvents.animationsEnabled)model.body.zRot=0;
         if(ForceClient.saberThrow(player)){
             if(!ClientModEvents.animationsEnabled){
                 int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
@@ -28,8 +29,12 @@ public final class SaberVanillaPose {
             return;
         }
         if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
+        float drawPartial=Math.max(0,Math.min(1,age-player.tickCount));
+        if(SaberHolster.reach(SaberHolster.phase(player,drawPartial))>0){if(!ClientModEvents.animationsEnabled)SaberHolster.arm(model,player,drawPartial);return;}
         var state=ClientForgeEvents.pose(player);
         if(state==null){
+            if(!player.isPassenger()&&!player.isSwimming()&&!player.isFallFlying())
+                ArticulatedModel.walk(model,"slim".equals(player.getModelName()),player.walkAnimation.speed());
             if(ClientModEvents.animationsEnabled)return;
             if(ForceClient.telekinetic(player)){
                 int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
@@ -42,17 +47,20 @@ public final class SaberVanillaPose {
         float partial=Math.max(0,Math.min(1,age-player.tickCount));
         int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;
         var frame=state.frame(partial,age,sign*yaw,pitch);
-        float plant=(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6));
+        float plant=Math.max(state.techniqueWeight(partial),(float)(1-Math.min(1,player.getDeltaMovement().horizontalDistance()*6)));
         float supportWeight=ForceClient.telekinetic(player)?0:state.supportWeight(partial);
-        ArticulatedModel.configure(model,frame,state.feet(partial),state.joints(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
+        var second=state.dualWeight(partial)>.001F?state.offhandFrame(partial,age,sign*yaw,pitch):null;
+        ArticulatedModel.configure(model,frame,second,state.dualWeight(partial),state.feet(partial),state.joints(partial),sign,"slim".equals(player.getModelName()),1,supportWeight,plant);
         if(ClientModEvents.animationsEnabled)return;
-        FRAMES.put(model,new Held(frame,state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,sign*yaw,pitch):null,sign));
+        FRAMES.put(model,new Held(frame,second,sign));
         ModelPart main=sign==1?model.rightArm:model.leftArm;
         ModelPart support=sign==1?model.leftArm:model.rightArm;
         apply(main,frame.shoulder(),frame.main(),sign,1);
-        apply(support,frame.shoulder().mul(-1),frame.support(),sign,state.supportWeight(partial));
-        model.body.yRot=rad(sign*frame.turn());
-        model.body.xRot=rad(frame.lean());
+        apply(support,frame.supportShoulder(),frame.support(),sign,state.supportWeight(partial));
+        var torso=state.body(partial,frame);
+        model.body.yRot=rad(sign*torso.yaw());
+        model.body.xRot=rad(torso.pitch());
+        model.body.zRot=rad(sign*torso.roll());
         var feet=state.feet(partial);
         legs(sign==1?model.rightLeg:model.leftLeg,feet.main(),sign,plant);
         legs(sign==1?model.leftLeg:model.rightLeg,feet.support(),sign,plant);
