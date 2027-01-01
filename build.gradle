@@ -31,19 +31,21 @@ repositories {
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url 'https://maven.kosmx.dev/' }
     maven { url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+    // CurseMaven hosts the exact Forge 1.20.1 Epic Fight release used by this addon.
+    maven { url 'https://cursemaven.com' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    implementation fg.deobf("curse.maven:epic-fight-mod-405076:10509594")
     implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_animator_version}")
     implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:${geckolib_version}")
 }
 
-
 processResources {
     def replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.21)',
-            forge_version: forge_version, forge_version_range: '[47,)',
+            forge_version: forge_version, forge_version_range: '[47.4.4,)',
             loader_version_range: '[47,)', mod_id: mod_id, mod_name: mod_name,
             mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description
     ]
@@ -124,7 +126,6 @@ tasks.register('verifySaberAssets') {
                 def hiltSize=base.elements.size()
                 (0..10).each { front ->
                     (0..10).each { rear ->
-                        // Resolve overrides in Minecraft's last-matching order for every state.
                         def chosen=base.overrides.reverse().find { override ->
                             override.predicate[mod_id+':blade']<=front/10.0d &&
                                     override.predicate[mod_id+':rear_blade']<=rear/10.0d
@@ -199,7 +200,6 @@ tasks.register('verifySaberAssets') {
 }
 tasks.named('check') { dependsOn 'verifySaberAssets' }
 
-
 // Pure Java checks are independent of Minecraft's runtime and use Java 17.
 def combatChecks = tasks.register('compileCombatChecks', JavaCompile) {
     source = files(
@@ -257,7 +257,6 @@ processResources.doLast {
             image.setRGB(x,y,((Number)pixel(x,y)).intValue())
         javax.imageio.ImageIO.write(image,'png',output)
     }
-    // Three original cloak inventory sprites (woven fabric, seam, and clasp).
     [sand:0x9b8060,dark:0x343039,grey:0x6d7782].each { name, color ->
         paint("item/${name}_cloak",32){ x,y ->
             double half= y<9 ? 4.5+(y-4)*0.45 : 7+(y-9)*0.34
@@ -273,7 +272,7 @@ processResources.doLast {
         int band=y.intdiv(8)
         int shade=(x%8==0?14:x%8==7?-7:0)+(y%8==0?5:0)
         int color=palette[band]
-        def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade)) }
+        def component={ int shift -> Math.max(0,Math.min(255,((color>>shift)&255)+shade))}
         0xff000000L | (component(16)<<16) | (component(8)<<8) | component(0)
     }
     paint('effect/blade_bloom',64){ x,y ->
@@ -313,10 +312,6 @@ processResources {
         fileJson.text = groovy.json.JsonOutput.toJson(entries)
     }
 }
-
-
-
-
 
 // Generate every independent front/rear blade combination for the staff.
 processResources.doLast {
