@@ -122,7 +122,7 @@ public class RigTest {
         var cleanBody=cleanPose.body(1,cleanPose.frame(1,5));
         var hurtBody=hurtPose.body(0,hurtPose.frame(0,7));
         assert Math.abs(hurtBody.yaw()-cleanBody.yaw())>5 : hurtBody;
-        assert hurtBody.pitch()<cleanBody.pitch()-5 : hurtBody;
+        assert Math.abs(hurtBody.roll()-cleanBody.roll())>5 : hurtBody;
         for(int i=0;i<12;i++)hurtPose.tick(false,-1,true,0);
         assert hurtPose.woundWeight(1)==0;
         System.out.println("Impact torque and torso recoil propagate through the full body");
