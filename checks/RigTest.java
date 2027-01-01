@@ -126,7 +126,14 @@ public class RigTest {
         float rollTorque=hurtBody.roll()-cleanBody.roll();
         float oppositeYaw=oppositeBody.yaw()-cleanBody.yaw();
         float oppositeRoll=oppositeBody.roll()-cleanBody.roll();
-        System.out.println("impact delta yaw="+yawTorque+" roll="+rollTorque+" opposite yaw="+oppositeYaw+" roll="+oppositeRoll+" weight="+hurtPose.woundWeight(0));
+        var cleanFeet=cleanPose.feet(0);var hurtFeet=hurtPose.feet(0);var oppositeFeet=oppositePose.feet(0);
+        float mainBrace=hurtFeet.main().yaw()-cleanFeet.main().yaw();
+        float oppositeMainBrace=oppositeFeet.main().yaw()-cleanFeet.main().yaw();
+        float supportBrace=hurtFeet.support().yaw()-cleanFeet.support().yaw();
+        float oppositeSupportBrace=oppositeFeet.support().yaw()-cleanFeet.support().yaw();
+        assert mainBrace*oppositeMainBrace<0 : hurtFeet;
+        assert supportBrace*oppositeSupportBrace<0 : hurtFeet;
+        System.out.println("impact delta yaw="+yawTorque+" roll="+rollTorque+" opposite yaw="+oppositeYaw+" roll="+oppositeRoll+" foot brace="+mainBrace+"/"+supportBrace);
         assert Math.abs(yawTorque)>.1F : hurtBody;
         assert Math.abs(rollTorque)>3 : hurtBody;
         assert yawTorque*oppositeYaw<0 : oppositeBody;
