@@ -34,7 +34,9 @@ public final class SaberStrikes {
             UUID.fromString("6d332a90-f1cd-4184-9f62-169bc6d93696"), "GalacticLightsabers contact charge",
             1000.0, AttributeModifier.Operation.ADDITION);
 
-    public static boolean bladeContact(ServerPlayer p){var s=states.get(p);return s!=null&&s.clock.bladeContact(p.level().getGameTime())&&p.getInventory().selected==s.slot&&LightsaberItem.heldActive(p.getMainHandItem())&&(s.form!=CombatForm.JAR_KAI||LightsaberItem.dual(p));}
+    public static boolean bladeContact(ServerPlayer p){
+        if (EpicSaberCombat.controls(p)) return EpicSaberCombat.bladeContact(p);
+        var s=states.get(p);return s!=null&&s.clock.bladeContact(p.level().getGameTime())&&p.getInventory().selected==s.slot&&LightsaberItem.heldActive(p.getMainHandItem())&&(s.form!=CombatForm.JAR_KAI||LightsaberItem.dual(p));}
     static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
         return !ForceEffects.restrained(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()

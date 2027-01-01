@@ -1,15 +1,16 @@
-# Galactic Lightsabers 0.3.1-preview
+# Galactic Lightsabers 0.4.0-preview.2
 
-Тестовая версия для Minecraft Java 1.20.1, Forge 47.2.0, Java 17.
+Тестовая версия для Minecraft Java 1.20.1, Forge 47.4.4, Java 17.
 Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит a39c3d1.
 
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй актуальный `galacticlightsabers-0.3.1-preview.jar` в `mods`.
+2. Скопируй актуальный `galacticlightsabers-0.4.0-preview.2.jar` в `mods`.
 3. Установи [PlayerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar) для анимаций рук игрока от третьего лица.
 4. Установи GeckoLib 4.8.6 для Forge 1.20.1: [версия 4.8.6](https://modrinth.com/mod/geckolib/version/l8N3pwg6). Он объявлен обязательной зависимостью сборки 0.3.1-preview.
-5. Запусти игру через профиль Forge. В сетевой игре установи одинаковые версии мода и обеих библиотек на клиент и сервер.
+5. Установи Epic Fight 20.15.5 для Forge 1.20.1.
+6. Запусти игру через профиль Forge. В сетевой игре установи одинаковые версии мода и всех трёх зависимостей на клиент и сервер.
 
 ## Выносливость и Сила
 
@@ -175,7 +176,7 @@ Faster procedural multi-scale arcs, travelling thickness pulses, intermittent br
 4. Перенести синхронизацию в уже существующие серверные события удара/блока/парирования. Клиент воспроизводит анимацию, сервер остаётся источником истины.
 5. Проверить dedicated server, F5, сетевую задержку и производительность при нескольких NPC.
 
-Другие runtime-библиотеки пока не добавлять. Для текущей задачи достаточно GeckoLib + PlayerAnimator + существующих процедурных IK/анимаций. Дополнительный движок (AzureLib/Epic Fight) дублировал бы уже имеющуюся систему.
+В 0.4.0 боевые анимации игрока переданы Epic Fight.
 
 ### 0.3.1-preview.1 — экспериментальный GeckoLib renderer Пло Куна
 
@@ -200,15 +201,28 @@ For normal gameplay, use the articulated procedural renderer (the default). It i
 
 The earlier GeckoLib renderers are experimental model previews only. Do **not** enable the old JVM flags `-Dgalacticlightsabers.experimentalGeoPlo=true` or `-Dgalacticlightsabers.experimentalGeoSith=true` for realistic combat testing: those previews do not yet reproduce the full procedural combat rig. Remove both flags if they were previously added.
 
-GeckoLib 4.8.6 remains a supported dependency and is retained for authored NPC/model animation work. PlayerAnimator remains the player animation layer.
+GeckoLib 4.8.6 remains a supported dependency and is retained for authored NPC/model animation work. PlayerAnimator handles legacy player poses outside Epic Fight mode.
 
 
-## Epic Fight 20.15.5 integration (0.4.0-preview)
+## Серии Epic Fight 20.15.5
 
-Epic Fight 20.15.5 for Forge 1.20.1 is a required runtime dependency. The mod now ships Epic Fight item-capability datapack entries for all five saber items under `data/galacticlightsabers/capabilities/weapons/`:
+Включи боевой режим Epic Fight и зажги меч. Выбери форму в меню Galactic Lightsabers. Проверь три обычных удара подряд, затем атаку на спринте и удар в прыжке. Серии собраны из штатных анимаций Epic Fight. Некоторые движения повторяются между формами.
 
-- Blue, green and purple single sabers use Epic Fight's one-handed sword moveset.
-- Red single saber uses the longsword moveset.
-- Red double saber uses the two-handed greatsword moveset with a higher impact profile.
+| Форма | Последовательность обычных ударов |
+| --- | --- |
+| Шии-Чо | SWORD_AUTO1 → SWORD_AUTO2 → SWORD_AUTO3 |
+| Макаши | SPEAR_ONEHAND_AUTO → SWORD_AUTO2 → LONGSWORD_LIECHTENAUER_AUTO3 |
+| Соресу | LONGSWORD_LIECHTENAUER_AUTO1 → LONGSWORD_LIECHTENAUER_AUTO2 → SWORD_AUTO3 |
+| Атару | UCHIGATANA_AUTO1 → TACHI_AUTO2 → UCHIGATANA_AUTO3 |
+| Шиен | TACHI_AUTO1 → SWORD_AUTO2 → TACHI_AUTO3 |
+| Джем Со | GREATSWORD_AUTO1 → GREATSWORD_AUTO2 → LONGSWORD_AUTO3 |
+| Ниман | LONGSWORD_AUTO1 → LONGSWORD_AUTO2 → LONGSWORD_AUTO3 |
+| Джуйо | UCHIGATANA_AUTO1 → UCHIGATANA_AUTO2 → UCHIGATANA_AUTO3 |
+| Ваапад | TACHI_AUTO1 → UCHIGATANA_AUTO2 → TACHI_AUTO3 |
+| Джар’Кай | SWORD_DUAL_AUTO1 → SWORD_DUAL_AUTO2 → SWORD_DUAL_AUTO3 |
+| Саберстафф | SPEAR_TWOHAND_AUTO1 → SPEAR_TWOHAND_AUTO2 → TACHI_AUTO3 |
+| Терас Каси | FIST_AUTO1 → FIST_AUTO2 → FIST_AUTO3 |
 
-The capability entries also enable offhand use where appropriate. This is the first gameplay integration layer; bespoke lightsaber combo animations, blade-specific skills and NPC combat animation migration are separate follow-up work and are not yet claimed as complete. Existing vanilla combat behavior and the mod's own damage/state logic remain intact outside Epic Fight combat mode.
+Для Джар’Кай зажги два отдельных меча. С одним клинком включается Макаши. Двусторонняя рукоять автоматически выбирает саберстафф, кроме режима Терас Каси. Для выключенной рукояти предусмотрены движения кулаками. Набор Терас Каси здесь относится к предмету в основной руке. Пустую руку по-прежнему обрабатывает базовая система.
+
+Для проверки в мультиплеере смени форму с тем же мечом и проверь стойку со второго клиента. При сцеплении нажатие атаки должно давать давление без нового удара. Проверь смену режима во время замаха, бросок меча и возврат. NPC пока используют прежнюю систему анимаций.

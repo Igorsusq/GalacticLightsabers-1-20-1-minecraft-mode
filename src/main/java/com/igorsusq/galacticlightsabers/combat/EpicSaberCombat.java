@@ -17,6 +17,7 @@ import yesman.epicfight.world.capabilities.item.WeaponCapability;
 import static yesman.epicfight.gameasset.Animations.*;
 import static com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.FormStyle.*;
 
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "galacticlightsabers")
 public final class EpicSaberCombat {
     private EpicSaberCombat() {}
 
@@ -39,6 +40,37 @@ public final class EpicSaberCombat {
         public boolean canUseOffhand() { return this != GL_STAFF; }
     }
 
+    private static final java.util.UUID ATTACK_GATE =
+            java.util.UUID.fromString("5b06991e-787f-448e-88ad-07d2e7fb97ac");
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        var patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        if (patch == null) return;
+        patch.getEventListener().addEventListener(
+                yesman.epicfight.world.entity.eventlistener.PlayerEventListener.EventType.BASIC_ATTACK_EVENT,
+                ATTACK_GATE, attack -> {
+                    var p = attack.getPlayerPatch().getOriginal();
+                    if (!(p.getMainHandItem().getItem() instanceof LightsaberItem)) return;
+                    if (BladeBind.active(p)) {
+                        BladeBind.press(p);
+                        attack.setCanceled(true);
+                    } else if (LightsaberItem.inFlight(p.getMainHandItem()) || SaberThrow.active(p)
+                            || ForceEffects.restrained(p) || ForcePower.casting(p)
+                            || TerasKasi.guarding(p) || p.isUsingItem()) {
+                        attack.setCanceled(true);
+                    }
+                });
+    }
+
+    static boolean bladeContact(ServerPlayer player) {
+        var patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+        return patch != null && patch.getEntityState().attacking()
+                && LightsaberItem.heldActive(player.getMainHandItem())
+                && !TerasKasi.selected(player);
+    }
+
     public static boolean controls(Player player) {
         if (!(player.getMainHandItem().getItem() instanceof LightsaberItem)) return false;
         PlayerPatch<?> patch = EpicFightCapabilities.getEntityPatch(player, PlayerPatch.class);
@@ -48,15 +80,20 @@ public final class EpicSaberCombat {
     public static void refresh(ServerPlayer player) {
         if (!(player.getMainHandItem().getItem() instanceof LightsaberItem)) return;
         var patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
-        if (patch != null) patch.modifyLivingMotionByCurrentItem(false);
+        if (patch != null) {
+            var basic = patch.getSkill(yesman.epicfight.skill.SkillSlots.BASIC_ATTACK);
+            if (basic != null && basic.getSkill() instanceof yesman.epicfight.skill.BasicAttack)
+                basic.getDataManager().setData(yesman.epicfight.skill.SkillDataKeys.COMBO_COUNTER.get(), 0);
+            patch.modifyLivingMotionByCurrentItem(false);
+        }
     }
 
     public static void register(WeaponCapabilityPresetRegistryEvent event) {
-        event.getTypeEntry().put(new ResourceLocation("galacticlightsabers", "saber"), item -> build(false));
-        event.getTypeEntry().put(new ResourceLocation("galacticlightsabers", "staff"), item -> build(true));
+        event.getTypeEntry().put(new ResourceLocation("galacticlightsabers", "saber"), item -> build(item, false));
+        event.getTypeEntry().put(new ResourceLocation("galacticlightsabers", "staff"), item -> build(item, true));
     }
 
-    private static WeaponCapability.Builder build(boolean staff) {
+    private static WeaponCapability.Builder build(net.minecraft.world.item.Item item, boolean staff) {
         var builder = WeaponCapability.builder()
             .category(staff ? CapabilityItem.WeaponCategories.SPEAR : CapabilityItem.WeaponCategories.SWORD)
             .collider(staff ? ColliderPreset.SPEAR : ColliderPreset.SWORD)
@@ -69,6 +106,11 @@ public final class EpicSaberCombat {
                 var selected = CombatForm.fromName(entity.getPersistentData().getString(CombatForm.TAG));
                 return FormStyle.valueOf("GL_" + LightsaberItem.effective(entity, selected).name());
             });
+
+        if (item instanceof LightsaberItem saber) {
+            builder.swingSound(saber.sounds().swing().get());
+            builder.hitSound(saber.sounds().hit().get());
+        }
 
         // Epic Fight reserves the final two entries for sprint and aerial attacks.
         // Equal ground lengths keep the combo index valid across equipment changes.

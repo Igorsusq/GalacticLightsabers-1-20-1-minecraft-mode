@@ -362,6 +362,19 @@ tasks.register('verifyEpicFightCapabilities') {
             assert data.attributes.common.max_strikes > 0 : "Missing Epic Fight strike count for ${name}"
             assert !data.containsKey('usable_in_offhand')
         }
+        def formSource = file('src/main/java/com/igorsusq/galacticlightsabers/combat/CombatForm.java').text
+        def forms = (formSource =~ /(?m)^\s+([A-Z_]+)\("/).collect { it[1] }
+        def combos = [:]
+        def source = file('src/main/java/com/igorsusq/galacticlightsabers/combat/EpicSaberCombat.java').text
+        (source =~ /builder\.newStyleCombo\(GL_([A-Z_]+), ([A-Z0-9_, ]+)\)/).each { match, form, moves ->
+            def chain = moves.split(', ').toList()
+            assert chain.size() == 5 && chain[3].endsWith('DASH') && chain[4].contains('AIR')
+            assert !combos.containsKey(form)
+            combos[form] = chain.take(3)
+        }
+        assert forms.size() >= 12 && forms.toSet() == combos.keySet()
+        assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
+        logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
     }
 }
