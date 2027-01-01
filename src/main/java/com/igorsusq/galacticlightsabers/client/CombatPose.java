@@ -238,8 +238,15 @@ final class CombatPose {
         float tuck=leapTuck(partial),land=leapLanding(partial);
         if(technique==7)tuck=Math.min(1,tuck*1.22F);
         if(com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique))move=0;
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-12*brace+14*stumble-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck-hipTurn,-5-4*g-4*lateral+22*side-7*tuck),
-                new Angles(10*drive-4*load-5*g-5*r+11*brace-10*stumble-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck-hipTurn,5+4*g-4*lateral+14*side+5*tuck));
+        float impactSide=hitSide*stumble;
+        // The struck-side foot braces while the opposite foot makes a small
+        // counter-step. Mirroring the hit direction mirrors the recovery.
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-12*brace+14*stumble-66*tuck-22*land-12*move,
+                        6*lateral-4*g+11*tuck-hipTurn+8*impactSide,
+                        -5-4*g-4*lateral+22*side-7*tuck-5*stumble),
+                new Angles(10*drive-4*load-5*g-5*r+11*brace-10*stumble-39*tuck+17*land+10*move,
+                        -7*lateral+5*g-8*tuck-hipTurn-6*impactSide,
+                        5+4*g-4*lateral+14*side+5*tuck+8*stumble));
     }
 
     record Angles(float pitch, float yaw, float roll) {
