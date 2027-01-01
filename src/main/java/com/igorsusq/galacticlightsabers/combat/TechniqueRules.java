@@ -11,6 +11,10 @@ public final class TechniqueRules {
     public static boolean isLeap(int kind){return kind==LEAP||kind==FLIP;}
     // A regular leap accepts one attack on the ascent; a flip does not.
     public static boolean aerialWindow(int kind,int elapsed){return kind==LEAP&&elapsed>=3&&elapsed<=10;}
+    public static boolean landingWindow(int kind,int elapsed){
+        int end=duration(FLIP);
+        return kind==FLIP&&elapsed>=end&&elapsed<end+8;
+    }
     public static float flipAngle(float elapsed){
         return 360*smooth((elapsed-3)/12F);
     }

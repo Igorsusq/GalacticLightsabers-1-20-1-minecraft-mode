@@ -69,6 +69,7 @@ public final class SaberStrikes {
     }
 
     public static void begin(ServerPlayer p, int id) {
+        if(BladeBind.active(p)){BladeBind.press(p);return;}
         if (!armed(p)) return;
         State s=states.computeIfAbsent(p, ignored->new State());
         long now=p.level().getGameTime();
@@ -76,7 +77,8 @@ public final class SaberStrikes {
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
         boolean airborne=CombatTechnique.active(p);
         if(airborne&&(form!=CombatForm.ATARU||!CombatTechnique.claimAerialStrike(p)))return;
-        int cut=airborne?s.clock.beginAerial(now):s.clock.begin(now,form);
+        boolean landing=!airborne&&form==CombatForm.ATARU&&CombatTechnique.claimLanding(p);
+        int cut=airborne?s.clock.beginAerial(now):landing?s.clock.beginLanding(now):s.clock.begin(now,form);
         s.aerial=airborne;
         s.weapon=p.getMainHandItem();
         s.form=form;s.cut=cut;s.offhand=form==CombatForm.JAR_KAI?p.getOffhandItem():ItemStack.EMPTY;

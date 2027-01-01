@@ -53,7 +53,9 @@ public final class DarthSidious extends PathfinderMob implements FactionCombatan
     public void parry(){duel.parry();}
     public void stagger(){duel.stagger();signalCut(0);setPushing(false);stopUsingItem();}
     @Override protected void customServerAiStep(){
-        super.customServerAiStep();var target=duel.enemy(this);
+        super.customServerAiStep();
+        if(com.igorsusq.galacticlightsabers.combat.BladeBind.active(this)){getNavigation().stop();return;}
+        var target=duel.enemy(this);
         if(target==null)duel.idle(this,this);else duel.tick(this,this,target);
     }
 }

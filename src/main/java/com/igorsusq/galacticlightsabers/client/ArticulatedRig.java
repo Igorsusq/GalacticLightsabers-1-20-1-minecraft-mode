@@ -19,6 +19,16 @@ final class ArticulatedRig {
         float u=Math.max(0,Math.min(1,(t-7.5f)/3.5f));
         return u*u*(3-2*u);
     }
+    /** Chest follows the shoulders. The lower rings progressively return to the hip frame.
+     * Return local coordinates because ModelPart already applies the full body rotation. */
+    static SaberRig.Point spine(SaberRig.Point local,CombatPose.Angles chest,float t){
+        float hip=CombatPose.smooth((t-1)/11F);
+        var section=chest.toward(new CombatPose.Angles(0,0,0),hip);
+        var centre=new SaberRig.Point(0,t,0);
+        var edge=local.sub(centre).rotate(section);
+        var curved=centre.rotate(chest).mul(1-hip).add(centre.mul(hip));
+        return curved.add(edge).undo(chest);
+    }
     record Limb(SaberRig.Point root, SaberRig.Point joint, SaberRig.Point end) {}
 
     /**

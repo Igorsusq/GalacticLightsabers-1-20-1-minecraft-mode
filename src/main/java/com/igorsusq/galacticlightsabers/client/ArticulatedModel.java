@@ -19,12 +19,16 @@ public final class ArticulatedModel {
 
     static void clear(PlayerModel<?> m){
         for(ModelPart p:new ModelPart[]{m.rightArm,m.leftArm,m.rightSleeve,m.leftSleeve,
-                m.rightLeg,m.leftLeg,m.rightPants,m.leftPants}) LIMBS.remove(p);
+                m.rightLeg,m.leftLeg,m.rightPants,m.leftPants,m.body,m.jacket}) LIMBS.remove(p);
     }
     static void configure(PlayerModel<?> m,CombatPose.Frame f,CombatPose.Frame second,float dual,CombatPose.Footwork feet,CombatPose.JointStyle style,
                           int sign,boolean slim,float weight,float support,float plant){
         clear(m);
         if(weight<=.001f)return;
+        if(!m.crouching&&!m.riding){
+            LIMBS.put(m.body,new Limb(-4,0,8,0,16,16,false,false,0,0,0));
+            LIMBS.put(m.jacket,new Limb(-4,0,8,.25F,16,32,false,false,0,0,0));
+        }
         // Express the elbow positions in the corresponding original arm frame.
         var main=f.elbowMain().sub(f.shoulder()).undo(f.main());
         var other=f.elbowSupport().sub(f.supportShoulder()).undo(f.support());
@@ -82,7 +86,15 @@ public final class ArticulatedModel {
             var pose=stack.last();
             float[] rings=l.arm?new float[]{0,2,4,5,6,7,8,9.5f,11,12}:new float[]{0,2,4,5,6,7,8,10,12};
             float[][][] p=new float[rings.length][][];
-            for(int i=0;i<rings.length;i++)p[i]=ring(l,rings[i]);
+            CombatPose.Angles chest=l.width==8?new CombatPose.Angles((float)Math.toDegrees(part.xRot),
+                    (float)Math.toDegrees(part.yRot),(float)Math.toDegrees(part.zRot)):null;
+            for(int i=0;i<rings.length;i++){
+                p[i]=ring(l,rings[i]);
+                if(chest!=null)for(float[] xyz:p[i]){
+                    var v=ArticulatedRig.spine(new SaberRig.Point(xyz[0],xyz[1],xyz[2]),chest,rings[i]);
+                    xyz[0]=(float)v.x();xyz[1]=(float)v.y();xyz[2]=(float)v.z();
+                }
+            }
             float w=l.width, u=l.u, v=l.v, d=4;
             // Each side uses its original skin strip. Split UVs at the joint rings.
             float[] starts={u+d,u+d+w,u+d+w+d,u};

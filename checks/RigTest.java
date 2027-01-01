@@ -100,6 +100,30 @@ public class RigTest {
             grips(f,1);grips(f,-1);
             assert f.shoulder().add(f.supportShoulder()).length()>.01;
         }
+        for(float angle=-38;angle<=38;angle+=2){
+            var chest=new Angles(angle,angle*.8F,-angle*.5F);
+            for(float x:new float[]{-4.25F,4.25F})for(float z:new float[]{-2.25F,2.25F}){
+                Point hip=new Point(x,12,z), shoulder=new Point(x,0,z);
+                assert ArticulatedRig.spine(hip,chest,12).rotate(chest).sub(hip).length()<.00001;
+                assert ArticulatedRig.spine(shoulder,chest,0).sub(shoulder).length()<.00001;
+                for(float t=0;t<=12;t+=.25F){
+                    Point l=ArticulatedRig.spine(new Point(x,t,z),chest,t);
+                    Point r=ArticulatedRig.spine(new Point(-x,t,z),chest,t);
+                    assert abs(l.sub(r).length()-2*abs(x))<.00001;
+                }
+            }
+        }
+        var duel=new CombatPose();duel.bind(true);
+        for(int i=0;i<5;i++)duel.tick(false,-1,true,0);
+        assert duel.pressure(1)==1;grips(duel.frame(1,5),1);
+        duel.bind(false);duel.wound(-1);
+        for(int i=0;i<11;i++){
+            duel.tick(false,-1,true,0);
+            if(i==1)assert duel.woundWeight(.6F)>.99F;
+            grips(duel.frame(.5F,i),-1);
+        }
+        assert duel.pressure(1)==0&&duel.woundWeight(1)==0;
+        System.out.println("Spine anchors, bind recovery and wound reaction OK");
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {

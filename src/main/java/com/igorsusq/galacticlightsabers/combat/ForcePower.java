@@ -77,6 +77,7 @@ public final class ForcePower {
             sync(p);
             return;
         }
+        if(BladeBind.active(p))return;
         if(action==3&&!ForceEffects.restrained(p)&&ability(p)==ForceSelection.SABER_THROW&&ForceSelection.available(side(p),ability(p))){
             if(SaberThrow.active(p))SaberThrow.recall(p);
             else if(!casting(p)&&p.level().getGameTime()>=p.getPersistentData().getLong(READY))SaberThrow.launch(p);

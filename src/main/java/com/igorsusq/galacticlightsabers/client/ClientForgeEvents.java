@@ -30,6 +30,30 @@ public class ClientForgeEvents {
         return mapping.isDown()||(key.getType()==com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
                 &&key.getValue()>=0&&com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(),key.getValue()));
     }
+    private static final Map<LivingEntity,Long> BINDS=new WeakHashMap<>();
+    public static void bind(int id,boolean held){
+        var level=Minecraft.getInstance().level;
+        if(level==null||!(level.getEntity(id) instanceof LivingEntity entity))return;
+        if(held)BINDS.put(entity,level.getGameTime());else BINDS.remove(entity);
+    }
+    private static boolean bound(LivingEntity e){
+        Long since=BINDS.get(e);
+        if(since==null)return false;
+        long age=e.level().getGameTime()-since;
+        if(age<0||age>=18||!e.isAlive()||!LightsaberItem.heldActive(e.getMainHandItem())){
+            BINDS.remove(e);return false;
+        }
+        return true;
+    }
+    public static void wound(int victim,int source){
+        var level=Minecraft.getInstance().level;
+        if(level==null||!(level.getEntity(victim) instanceof LivingEntity e)||!(level.getEntity(source) instanceof LivingEntity other))return;
+        CombatPose pose=e instanceof AbstractClientPlayer player?pose(player):trainerPose(e);
+        if(pose==null)return;
+        double yaw=Math.toRadians(e.yBodyRot);
+        double lateral=(other.getX()-e.getX())*Math.cos(yaw)+(other.getZ()-e.getZ())*Math.sin(yaw);
+        pose.wound((float)lateral*(e.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?1:-1));
+    }
     private static final Map<UUID, HumSound> HUMS = new HashMap<>();
 
     private static final class TrainerState {
@@ -82,6 +106,7 @@ public class ClientForgeEvents {
         state.pose.setForm(npc.combatForm());
         state.pose.setStaff(LightsaberItem.staff(trainer.getMainHandItem()));
         state.pose.setDual(npc.combatForm()==CombatForm.JAR_KAI&&LightsaberItem.dual(trainer)&&state.push==0);
+        state.pose.bind(bound(trainer));
         applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
                 state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
@@ -122,6 +147,9 @@ public class ClientForgeEvents {
         var player = mc.player;
         if (player == null || player.isSpectator() || mc.hitResult == null
                 || (!LightsaberItem.heldActive(player.getMainHandItem())&&!com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player))) return;
+        if(bound(player)){
+            event.setSwingHand(false);event.setCanceled(true);ModNetwork.requestStrike(-1);return;
+        }
         var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
                 com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player)&&!LightsaberItem.heldActive(player.getMainHandItem())?2.45:player.isCreative()?5:3.5,.42,target->true);
         if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
@@ -165,6 +193,7 @@ public class ClientForgeEvents {
             held.pose().setForm(cue == null ? LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG))) : cue.form());
             held.pose().setStaff(LightsaberItem.staff(player.getMainHandItem()));
             held.pose().setDual(LightsaberItem.dual(player)&&LightsaberItem.effective(player,CombatForm.fromName(player.getPersistentData().getString(CombatForm.TAG)))==CombatForm.JAR_KAI);
+            held.pose().bind(bound(player));
             applyImpact(player,held.pose());
             held.pose().tick(guarding, -1, !ForceClient.active(player) && player.getOffhandItem().isEmpty(), cue == null ? 0 : cue.cut());
         }
@@ -190,7 +219,7 @@ public class ClientForgeEvents {
             NpcClothLayer.clear();
             TechniqueClient.clear();
             EVADE_INPUT.reset();
-            IMPACTS.clear();
+            IMPACTS.clear();BINDS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
         }
@@ -199,6 +228,11 @@ public class ClientForgeEvents {
             while(ClientModEvents.EVADE.consumeClick()){}
             while(ClientModEvents.FLIP.consumeClick()){}
             EVADE_INPUT.suppress(down(minecraft,ClientModEvents.EVADE));return;
+        }
+        if(bound(minecraft.player)&&minecraft.screen==null){
+            long age=minecraft.level.getGameTime()-BINDS.get(minecraft.player);
+            if(age==2)minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "combat.galacticlightsabers.bind",minecraft.options.keyAttack.getTranslatedKeyMessage()),true);
         }
         while(ClientModEvents.FEINT.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FEINT);
         boolean evadeClick=false;

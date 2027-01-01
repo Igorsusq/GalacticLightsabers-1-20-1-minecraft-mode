@@ -9,6 +9,13 @@ final class CombatPose {
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut, attackVariant, reactionSerial;
     private final int[] variants=new int[CombatForm.CUTS+1];
     private boolean blocking,dualRequested,staff;
+    private boolean binding;
+    private float oldBind,bindWeight,hitSide;
+    private int hitAge=12;
+    void bind(boolean active){binding=active;}
+    float pressure(float partial){return smooth(oldBind+partial*(bindWeight-oldBind));}
+    void wound(float lateral){hitAge=-1;hitSide=(float)Math.tanh(lateral*1.6);}
+    float woundWeight(float partial){return envelope(hitAge+partial,0,1.6F,9);}
     private int technique,techniqueAge;
     void technique(int kind,int age){technique=kind;techniqueAge=age;}
     float techniqueWeight(float partial){return com.igorsusq.galacticlightsabers.combat.TechniqueRules.motion(technique,techniqueAge+partial);}
@@ -26,7 +33,9 @@ final class CombatPose {
         int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
         float tuck=leapTuck(partial),land=leapLanding(partial);
         float roll=7*side*(1-.45F*guard(partial))+direction*15*dodge-5*tuck;
-        return new Angles(frame.lean()+17*tuck+15*land-8*(technique==4?dodge:0),
+        float hit=woundWeight(partial);
+        roll+=hitSide*hit*11;
+        return new Angles(frame.lean()+9*pressure(partial)-16*hit+17*tuck+15*land-8*(technique==4?dodge:0),
                 frame.turn(),Math.max(-20,Math.min(20,roll)));
     }
     private float oldDual,dual;
@@ -67,6 +76,9 @@ final class CombatPose {
 
     /** forcedCut 1..12 = server attack event, -1 = cancel, 0 = ordinary swing sampling. */
     void tick(boolean raised, int swing, boolean freeHand, int forcedCut) {
+        oldBind=bindWeight;
+        bindWeight=approach(bindWeight,binding,binding?.5F:.33334F);
+        if(hitAge<12)hitAge++;
         boolean cancel = forcedCut < 0;
         boolean start = !raised && !cancel && (forcedCut > 0 ||
                 (swing >= 0 && (lastSwing < 0 || swing < lastSwing)));
@@ -149,6 +161,10 @@ final class CombatPose {
             float drive=1-dual*(1-com.igorsusq.galacticlightsabers.combat.DualBladeRules.drive(cut,false));
             base=Arc.REST.plus(base,drive);
         }
+        float brace=pressure(partial);
+        if(brace>0)base=Arc.REST.plus(base,1-brace).plus(new Arc(.20F,.20F,.48F,-.44F,.08F,0,.32F),brace);
+        float hit=woundWeight(partial);
+        if(hit>0)base=base.plus(new Arc(.40F*hitSide,-.31F,-.12F,.32F*hitSide,0),hit*(1-base.focus()));
         float w=techniqueWeight(partial);
         if(w<=0)return base;
         int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
@@ -180,7 +196,7 @@ final class CombatPose {
         Arc a=arc(partial);
         float drive=Math.min(1,Math.max(0,a.reach()));
         return new JointStyle(base.elbow*(1-.16F*drive+.12F*guard(partial)),
-                base.wrist,base.knee*(1+.18F*drive+.38F*leapTuck(partial)+.3F*leapLanding(partial)),base.followThrough);
+                base.wrist,base.knee*(1+.24F*pressure(partial)+.32F*woundWeight(partial)+.18F*drive+.38F*leapTuck(partial)+.3F*leapLanding(partial)),base.followThrough);
     }
 
     record Footwork(Angles main,Angles support){}
@@ -197,6 +213,7 @@ final class CombatPose {
         // its own leg, while the independent hand/hilt solver keeps its anchors.
         float pelvis=(float)Math.tanh(a.side()-.45F*a.wrist())*weight;
         float hipTurn=8*pelvis*(1-.45F*g);
+        float brace=pressure(partial),stumble=woundWeight(partial);
         float drive=Math.min(1,a.reach())*weight;
         float load=(float)Math.tanh(a.lift())*weight;
         // Pure animation: opposite-foot support and opening of the stance.
@@ -207,8 +224,8 @@ final class CombatPose {
         float tuck=leapTuck(partial),land=leapLanding(partial);
         if(technique==7)tuck=Math.min(1,tuck*1.22F);
         if(com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique))move=0;
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck-hipTurn,-5-4*g-4*lateral+22*side-7*tuck),
-                new Angles(10*drive-4*load-5*g-5*r-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck-hipTurn,5+4*g-4*lateral+14*side+5*tuck));
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-12*brace+14*stumble-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck-hipTurn,-5-4*g-4*lateral+22*side-7*tuck),
+                new Angles(10*drive-4*load-5*g-5*r+11*brace-10*stumble-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck-hipTurn,5+4*g-4*lateral+14*side+5*tuck));
     }
 
     record Angles(float pitch, float yaw, float roll) {

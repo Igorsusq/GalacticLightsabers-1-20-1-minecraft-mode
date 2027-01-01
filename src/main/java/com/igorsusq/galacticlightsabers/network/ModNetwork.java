@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="26";
+    private static final String PROTOCOL="27";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -54,6 +54,10 @@ public final class ModNetwork {
     public static void belt(ServerPlayer player,ItemStack first,ItemStack second){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->player),new Belt(player.getId(),first,second));
     }
+    private record Bind(int entity,boolean active){}
+    public static void bind(net.minecraft.world.entity.LivingEntity e,boolean active){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->e),new Bind(e.getId(),active));
+    }
     private record TechniqueInput(int kind){}
     private record TechniqueCue(int entity,int kind){}
     public static void technique(int kind){CHANNEL.sendToServer(new TechniqueInput(kind));}
@@ -61,6 +65,10 @@ public final class ModNetwork {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->e),new TechniqueCue(e.getId(),kind));
     }
     public static void register(){
+        CHANNEL.messageBuilder(Bind.class,17,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeVarInt(p.entity).writeBoolean(p.active))
+                .decoder(b->new Bind(b.readVarInt(),b.readBoolean()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.ClientForgeEvents.bind(p.entity,p.active)).add();
         CHANNEL.messageBuilder(TechniqueInput.class,15,NetworkDirection.PLAY_TO_SERVER)
                 .encoder((p,b)->b.writeByte(p.kind)).decoder(b->new TechniqueInput(b.readUnsignedByte()))
                 .consumerMainThread((p,c)->{var player=c.get().getSender();if(player!=null)com.igorsusq.galacticlightsabers.combat.CombatTechnique.request(player,p.kind);}).add();
@@ -90,6 +98,7 @@ public final class ModNetwork {
                 .encoder((p,b)->{b.writeDouble(p.x).writeDouble(p.y).writeDouble(p.z).writeByte(p.kind);b.writeVarInt(p.attacker);b.writeVarInt(p.defender);})
                 .decoder(b->new Contact(b.readDouble(),b.readDouble(),b.readDouble(),b.readUnsignedByte(),b.readVarInt(),b.readVarInt()))
                 .consumerMainThread((p,c)->{
+                    if(p.kind==2)com.igorsusq.galacticlightsabers.client.ClientForgeEvents.wound(p.defender,p.attacker);
                     com.igorsusq.galacticlightsabers.client.BladeEffects.contact(p.x,p.y,p.z,p.kind,p.attacker,p.defender);
                 }).add();
         CHANNEL.messageBuilder(ToggleLightsaberPacket.class,0,NetworkDirection.PLAY_TO_SERVER)

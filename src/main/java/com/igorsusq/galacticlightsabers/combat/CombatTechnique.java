@@ -12,26 +12,34 @@ import static com.igorsusq.galacticlightsabers.combat.TechniqueRules.*;
 
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid=com.igorsusq.galacticlightsabers.GalacticLightsabers.MOD_ID)
 public final class CombatTechnique {
-    private record State(long start,long activeUntil,long ready,int kind,Vec3 direction,net.minecraft.world.level.Level level,boolean used){}
+    private record State(long start,long activeUntil,long ready,int kind,Vec3 direction,net.minecraft.world.level.Level level,boolean used,net.minecraft.world.item.ItemStack weapon){}
     private static final WeakHashMap<LivingEntity,State> STATES=new WeakHashMap<>();
     private CombatTechnique(){}
     public static boolean active(LivingEntity e){
         State s=STATES.get(e);
         return s!=null&&s.level==e.level()&&e.level().getGameTime()<s.activeUntil;
     }
+    public static boolean claimLanding(LivingEntity e){
+        State s=STATES.get(e);
+        if(s==null||s.level!=e.level()||s.used||s.weapon!=e.getMainHandItem()||!e.onGround()
+                ||!landingWindow(s.kind,(int)(e.level().getGameTime()-s.start))||!LightsaberItem.heldActive(s.weapon)
+                ||e.isInWaterOrBubble()||e.isPassenger()||e.isFallFlying()||ForceEffects.restrained(e))return false;
+        STATES.put(e,new State(s.start,s.activeUntil,s.ready,s.kind,s.direction,s.level,true,s.weapon));
+        return true;
+    }
     public static boolean aerialActive(LivingEntity e){
         State s=STATES.get(e);
-        return active(e)&&s.kind==LEAP&&!e.onGround()&&!ForceEffects.restrained(e)
+        return active(e)&&s.weapon==e.getMainHandItem()&&s.kind==LEAP&&!e.onGround()&&!ForceEffects.restrained(e)
                 &&LightsaberItem.heldActive(e.getMainHandItem());
     }
     public static boolean claimAerialStrike(LivingEntity e){
         State s=STATES.get(e);
         if(!aerialActive(e)||s.used||!aerialWindow(s.kind,(int)(e.level().getGameTime()-s.start)))return false;
-        STATES.put(e,new State(s.start,s.activeUntil,s.ready,s.kind,s.direction,s.level,true));
+        STATES.put(e,new State(s.start,s.activeUntil,s.ready,s.kind,s.direction,s.level,true,s.weapon));
         return true;
     }
     public static void request(ServerPlayer p,int kind){
-        if(!p.isAlive()||p.isSpectator()||p.isPassenger()||ForceEffects.restrained(p))return;
+        if(BladeBind.active(p)||!p.isAlive()||p.isSpectator()||p.isPassenger()||ForceEffects.restrained(p))return;
         if(kind==OFFHAND){toggleOffhand(p);return;}
         if(SaberStrikes.busy(p)||ForcePower.casting(p))return;
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
@@ -49,7 +57,7 @@ public final class CombatTechnique {
         Vec3 forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
         Vec3 right=new Vec3(-Math.cos(yaw),0,-Math.sin(yaw));
         Vec3 direction=isLeap(kind)?forward:kind==BACK?forward.scale(-1):right.scale(side(kind));
-        STATES.put(e,new State(now,now+duration(kind),now+cooldown(kind),kind,direction,e.level(),false));
+        STATES.put(e,new State(now,now+duration(kind),now+cooldown(kind),kind,direction,e.level(),false,e.getMainHandItem()));
         if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
         ModNetwork.techniqueCue(e,kind);
         return true;
@@ -62,16 +70,21 @@ public final class CombatTechnique {
         if(s==null)return;
         long now=e.level().getGameTime();
         if(s.level!=e.level()||now>=s.ready){STATES.remove(e);return;}
-        if(now>=s.activeUntil||s.kind==FEINT)return;
-        if(!e.isAlive()||e.isPassenger()||e.isInWaterOrBubble()||e.isFallFlying()
+        if(s.kind==FEINT)return;
+        if(now>=s.activeUntil){
+            if(!s.used&&s.kind==FLIP&&(s.weapon!=e.getMainHandItem()||!LightsaberItem.heldActive(s.weapon)))
+                STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true,net.minecraft.world.item.ItemStack.EMPTY));
+            return;
+        }
+        if(!e.isAlive()||s.weapon!=e.getMainHandItem()||e.isPassenger()||e.isInWaterOrBubble()||e.isFallFlying()
                 ||ForceEffects.restrained(e)||!LightsaberItem.heldActive(e.getMainHandItem())){
-            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true));ModNetwork.techniqueCue(e,NONE);return;
+            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true,net.minecraft.world.item.ItemStack.EMPTY));ModNetwork.techniqueCue(e,NONE);return;
         }
         int elapsed=(int)(now-s.start);
         if(elapsed<=0)return;
         if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
         if(e.horizontalCollision){ // do not accelerate into a wall after impact
-            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true));ModNetwork.techniqueCue(e,NONE);return;
+            STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true,net.minecraft.world.item.ItemStack.EMPTY));ModNetwork.techniqueCue(e,NONE);return;
         }
         Vec3 current=e.getDeltaMovement();
         double v=speed(s.kind,elapsed);

@@ -47,6 +47,11 @@ public final class DuelChoreographyTest {
         assert staff.attack(true,2.8,.5F)==CombatForm.STAFF&&staff.attack(true,1.8,.1F)==CombatForm.TERAS_KASI;
         assert sith.attack(false,2.8,.5F)==CombatForm.VAAPAD&&sith.attack(false,2.8,.1F)==CombatForm.MAKASHI;
         assert jedi.guardChance(true)>staff.guardChance(true)&&staff.orbitSpeed()>sith.orbitSpeed();
+        assert DuelChoreography.yieldLane(4,2,2,true,1,2);
+        assert DuelChoreography.yieldLane(4,2,2,false,2,1);
+        assert !DuelChoreography.yieldLane(4,2,2,false,1,2);
+        assert !DuelChoreography.yieldLane(-4,2,2,true,1,2);
+        assert !DuelChoreography.yieldLane(0,2,2,true,1,2);
         System.out.println("Form-specific chains, contact timing and distance-aware footwork OK.");
     }
 }

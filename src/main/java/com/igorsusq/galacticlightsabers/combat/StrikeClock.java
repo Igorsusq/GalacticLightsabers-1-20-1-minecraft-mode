@@ -27,7 +27,14 @@ public final class StrikeClock {
     /** One standard overhead contact clock, selected only by the server's aerial gate. */
     public int beginAerial(long now){
         if(now<ready)return 0;
-        last=CombatForm.ATARU;cut=3;opener=0;counterUntil=-1;previous=now;
+        return ataru(now,3);
+    }
+    public int beginLanding(long now){
+        if(now<ready)return 0;
+        return ataru(now,7);
+    }
+    private int ataru(long now,int move){
+        last=CombatForm.ATARU;cut=move;opener=0;counterUntil=-1;previous=now;
         contact=now+last.impact(cut);ready=now+last.duration(cut);
         return cut;
     }

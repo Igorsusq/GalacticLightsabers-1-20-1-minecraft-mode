@@ -71,6 +71,21 @@ final class FactionDuel {
                         other.hurt(self.damageSources().mobAttack(self),3.5F);
             }
     }
+    private boolean makeRoom(PathfinderMob self,FactionCombatant npc,LivingEntity target){
+        double x=self.getX()-target.getX(),z=self.getZ()-target.getZ();
+        double own=Math.hypot(x,z);
+        for(PathfinderMob ally:self.level().getEntitiesOfClass(PathfinderMob.class,target.getBoundingBox().inflate(3.5),
+                t->t!=self&&t.isAlive()&&t.getTarget()==target&&t instanceof FactionCombatant partner&&partner.faction()==npc.faction())){
+            var partner=(FactionCombatant)ally;
+            double ax=ally.getX()-target.getX(),az=ally.getZ()-target.getZ();
+            if(!DuelChoreography.yieldLane(x*ax+z*az,own,Math.hypot(ax,az),partner.strike()>0||BladeBind.active(ally),self.getId(),ally.getId()))continue;
+            double cross=x*az-z*ax;
+            orbit=Math.abs(cross)<.01?(self.getId()<ally.getId()?1:-1):cross>0?-1:1;
+            orbitUntil=age+10;nextAction=age+3;
+            strafe(self,new DuelChoreography.Step(own<2?-.25F:.04F,.63F*orbit));return true;
+        }
+        return false;
+    }
     void tick(PathfinderMob self,FactionCombatant npc,LivingEntity target){
         if(!FactionCombatant.enemy(self,target)){idle(self,npc);return;}
         boolean maul=npc instanceof DarthMaul;
@@ -222,6 +237,13 @@ final class FactionDuel {
             return;
         }
         self.getNavigation().stop();
+        if(!riposte&&makeRoom(self,npc,target))return;
+        if(!riposte&&CombatTechnique.claimLanding(self)){
+            npc.setCombatForm(CombatForm.ATARU);cut=7;
+            npc.signalCut(cut);self.swing(InteractionHand.MAIN_HAND);
+            attackStart=age;hitAt=age+CombatForm.ATARU.impact(cut);
+            finishAt=age+CombatForm.ATARU.duration(cut);nextAction=finishAt+5;return;
+        }
         boolean incoming=target instanceof FactionCombatant opponent&&opponent.strike()>0&&opponent.attackEvent()!=lastThreat;
         if(incoming)lastThreat=((FactionCombatant)target).attackEvent();
         if(!riposte&&npc.stamina()>15&&(chainCount>=npc.combatForm().burst()||self.getRandom().nextFloat()<style.guardChance(incoming))){

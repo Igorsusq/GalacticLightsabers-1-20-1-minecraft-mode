@@ -164,6 +164,8 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     }
     @Override protected void customServerAiStep() {
         super.customServerAiStep();
+        if(com.igorsusq.galacticlightsabers.combat.BladeBind.active(this)){getNavigation().stop();return;}
+        
         var enemy=duel.enemy(this);
         if(enemy!=null){if(student!=null)finish();duel.tick(this,this,enemy);return;}
         if(duel.engaged()){duel.idle(this,this);return;}

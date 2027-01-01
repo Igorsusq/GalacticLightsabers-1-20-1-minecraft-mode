@@ -18,6 +18,7 @@ public final class SaberVanillaPose {
         FRAMES.remove(model);
         ArticulatedModel.clear(model);
         if(!(entity instanceof AbstractClientPlayer player))return;
+        if(!ClientModEvents.animationsEnabled)model.body.zRot=0;
         if(ForceClient.saberThrow(player)){
             if(!ClientModEvents.animationsEnabled){
                 int sign=player.getMainArm()==HumanoidArm.RIGHT?1:-1;

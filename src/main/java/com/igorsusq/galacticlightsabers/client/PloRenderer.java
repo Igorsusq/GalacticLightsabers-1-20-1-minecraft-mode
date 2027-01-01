@@ -32,6 +32,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(T trainer, float walk, float amount, float age, float yaw, float pitch) {
             ArticulatedModel.clear(this);
+            body.zRot=0;
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             var state = ClientForgeEvents.trainerPose(trainer);

@@ -2,6 +2,18 @@ package com.igorsusq.galacticlightsabers.combat;
 
 final class GuardRules {
     private GuardRules() {}
+    static final int BIND_TICKS=16, BIND_COOLDOWN=55;
+    static boolean bindRange(double squaredDistance,int a,int b){
+        return squaredDistance>=.64 && squaredDistance<=3.1*3.1 && Math.min(a,b)>=15;
+    }
+    static int pressure(int tick){
+        if(tick<3||tick>14)return 0;
+        return 12+Math.max(0,20-5*Math.abs(9-tick));
+    }
+    static int outcome(int energyA,int bonusA,int energyB,int bonusB){
+        int difference=(energyA-energyB)/3+bonusA-bonusB;
+        return Math.abs(difference)<5?0:Integer.signum(difference);
+    }
 
     // Horizontal 120-degree sector, so looking up/down does not expose a player's front.
     static boolean inFront(float yawDegrees, double dx, double dz) {

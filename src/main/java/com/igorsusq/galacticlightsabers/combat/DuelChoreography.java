@@ -44,6 +44,15 @@ public final class DuelChoreography {
         // A clash requires overlapping blade contact, not merely an entire attack animation.
         return elapsed>=Math.max(0,impact-2)&&elapsed<=Math.min(form.duration(cut)-1,impact+2);
     }
+    /** Separate nearby allies sharing the same attack lane. A fighter already
+     * striking keeps priority. Ties at rest are broken by entity id. */
+    public static boolean yieldLane(double dot,double ownDistance,double otherDistance,
+                                    boolean otherAttacking,int ownId,int otherId){
+        if(ownDistance<.01||otherDistance<.01||otherDistance>3.5)return false;
+        if(dot<=.50*ownDistance*otherDistance)return false;
+        return otherAttacking||otherDistance<ownDistance-.20
+                ||Math.abs(ownDistance-otherDistance)<=.20&&otherId<ownId;
+    }
     public record Step(float forward,float lateral){
         public static final Step STOP=new Step(0,0);
         public Step toward(Step goal,float rate){

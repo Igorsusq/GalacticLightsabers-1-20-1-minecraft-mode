@@ -56,6 +56,13 @@ public final class TechniqueRulesTest{
    assert TechniqueRules.aerialWindow(TechniqueRules.LEAP,i)==(i>=3&&i<=10);
    assert !TechniqueRules.aerialWindow(TechniqueRules.FLIP,i);
   }
+  for(int t=0;t<=40;t++){
+   assert TechniqueRules.landingWindow(TechniqueRules.FLIP,t)==(t>=18&&t<=25);
+   assert !TechniqueRules.landingWindow(TechniqueRules.LEAP,t);
+  }
+  var landing=new StrikeClock();
+  assert landing.beginLanding(500)==7&&landing.beginLanding(501)==0;
+  assert !landing.consume(501)&&landing.consume(500+CombatForm.ATARU.impact(7))&&!landing.consume(510);
   var aerial=new StrikeClock();
   assert aerial.beginAerial(100)==3&&aerial.beginAerial(101)==0;
   assert !aerial.consume(100)&&aerial.consume(100+CombatForm.ATARU.impact(3));
