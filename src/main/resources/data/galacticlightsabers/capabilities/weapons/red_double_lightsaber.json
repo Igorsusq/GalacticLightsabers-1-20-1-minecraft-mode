@@ -1,0 +1,12 @@
+{
+  "type": "epicfight:greatsword",
+  "attributes": {
+    "common": {
+      "impact": 1.65,
+      "armor_negation": 8,
+      "max_strikes": 2
+    }
+  },
+  "can_lead_from_offhand": false,
+  "usable_in_offhand": true
+}

@@ -201,3 +201,14 @@ For normal gameplay, use the articulated procedural renderer (the default). It i
 The earlier GeckoLib renderers are experimental model previews only. Do **not** enable the old JVM flags `-Dgalacticlightsabers.experimentalGeoPlo=true` or `-Dgalacticlightsabers.experimentalGeoSith=true` for realistic combat testing: those previews do not yet reproduce the full procedural combat rig. Remove both flags if they were previously added.
 
 GeckoLib 4.8.6 remains a supported dependency and is retained for authored NPC/model animation work. PlayerAnimator remains the player animation layer.
+
+
+## Epic Fight 20.15.5 integration (0.4.0-preview)
+
+Epic Fight 20.15.5 for Forge 1.20.1 is a required runtime dependency. The mod now ships Epic Fight item-capability datapack entries for all five saber items under `data/galacticlightsabers/capabilities/weapons/`:
+
+- Blue, green and purple single sabers use Epic Fight's one-handed sword moveset.
+- Red single saber uses the longsword moveset.
+- Red double saber uses the two-handed greatsword moveset with a higher impact profile.
+
+The capability entries also enable offhand use where appropriate. This is the first gameplay integration layer; bespoke lightsaber combo animations, blade-specific skills and NPC combat animation migration are separate follow-up work and are not yet claimed as complete. Existing vanilla combat behavior and the mod's own damage/state logic remain intact outside Epic Fight combat mode.
