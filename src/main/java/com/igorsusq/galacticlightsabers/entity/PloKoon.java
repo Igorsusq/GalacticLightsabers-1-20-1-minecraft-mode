@@ -5,12 +5,8 @@ import com.igorsusq.galacticlightsabers.combat.ForcePower;
 import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.registry.ModItems;
-import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -68,18 +64,6 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant, so
     private TrainingPlan plan;
     private int elapsed, lastApproach, igniteAfter;
     private boolean ignited;
-
-    @Override public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "gl_locomotion", 4, state ->
-                state.setAndContinue(state.isMoving()?GEO_WALK:GEO_IDLE)));
-        controllers.add(new AnimationController<>(this, "gl_combat", 1, state -> {
-            if (pushing()) return state.setAndContinue(GEO_PUSH);
-            if (isUsingItem()) return state.setAndContinue(GEO_GUARD);
-            if (strike()!=0) return state.setAndContinue(GEO_ATTACK);
-            return PlayState.STOP;
-        }));
-    }
-    @Override public AnimatableInstanceCache getAnimatableInstanceCache(){return geoCache;}
 
     public PloKoon(EntityType<? extends PloKoon> type, Level level) {
         super(type, level);
