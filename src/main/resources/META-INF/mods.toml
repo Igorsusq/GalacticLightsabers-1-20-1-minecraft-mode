@@ -24,6 +24,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
+modId="geckolib"
+mandatory=true
+versionRange="[4.8.6,4.9)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
 modId="playeranimator"
 mandatory=false
 versionRange="[0,)"
