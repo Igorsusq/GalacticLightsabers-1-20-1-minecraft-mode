@@ -38,6 +38,9 @@ abstract class BladeRenderMixin {
     private void galacticlightsabers$blade(ItemStack stack, ItemDisplayContext view, boolean left,
             PoseStack poses, MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci){
         if(!(stack.getItem() instanceof LightsaberItem saber))return;
+        var heldOwner=galacticlightsabers$owners.peek();
+        if((view==ItemDisplayContext.THIRD_PERSON_LEFT_HAND||view==ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
+                &&heldOwner!=null&&com.igorsusq.galacticlightsabers.client.SaberHolster.hideHand(heldOwner.orElse(null),stack,left)){ci.cancel();return;}
         if(!view.firstPerson() && view!=ItemDisplayContext.THIRD_PERSON_LEFT_HAND
                 && view!=ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && view!=ItemDisplayContext.GROUND)return;
         if(LightsaberItem.inFlight(stack)&&view!=ItemDisplayContext.GROUND){ci.cancel();return;}

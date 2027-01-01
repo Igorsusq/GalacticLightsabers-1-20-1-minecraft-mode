@@ -28,7 +28,7 @@ public final class ForcePose {
             State s=entry.getValue();
             return e.isRemoved()||!e.isAlive()||e.level()!=Minecraft.getInstance().level||now-s.start>=(s.kind==PUSH?5:60);
         });
-        states.forEach((e,s)->{if(s.kind!=PUSH)draw.accept(e,s.kind==STASIS);});
+        states.forEach((e,s)->{if(s.kind==STASIS||s.kind==CHOKE)draw.accept(e,s.kind==STASIS);});
     }
     public static void apply(LivingEntity e,EntityModel<?> model,float partial){
         State s=states.get(e);

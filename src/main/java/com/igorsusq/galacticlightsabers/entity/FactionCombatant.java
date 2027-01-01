@@ -12,6 +12,8 @@ public interface FactionCombatant {
     int strike();
     int stamina();
     void syncStamina(int value);
+    boolean saberDrawn();
+    void setSaberDrawn(boolean drawn);
     boolean pushing();
     void setPushing(boolean value);
     void signalCut(int cut);

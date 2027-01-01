@@ -18,7 +18,10 @@ public final class DarthSidious extends PathfinderMob implements FactionCombatan
     private static final EntityDataAccessor<Integer> FORM=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STAMINA=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PUSH=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(DarthSidious.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
+    public boolean saberDrawn(){return entityData.get(DRAWN);}
+    public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public DarthSidious(EntityType<? extends DarthSidious> type,Level level){
         super(type,level);setPersistenceRequired();setCustomNameVisible(true);
         var sword=new ItemStack(ModItems.RED_LIGHTSABER.get());
@@ -31,7 +34,7 @@ public final class DarthSidious extends PathfinderMob implements FactionCombatan
     @Override public HumanoidArm getMainArm(){return HumanoidArm.RIGHT;}
     @Override protected void registerGoals(){goalSelector.addGoal(0,new FloatGoal(this));goalSelector.addGoal(2,new LookAtPlayerGoal(this,Player.class,10));}
     @Override protected void defineSynchedData(){
-        super.defineSynchedData();entityData.define(STRIKE,0);entityData.define(FORM,CombatForm.VAAPAD.ordinal());
+        super.defineSynchedData();entityData.define(DRAWN,false);entityData.define(STRIKE,0);entityData.define(FORM,CombatForm.VAAPAD.ordinal());
         entityData.define(STAMINA,100);entityData.define(PUSH,false);
     }
     public int faction(){return ForceSelection.SITH;}

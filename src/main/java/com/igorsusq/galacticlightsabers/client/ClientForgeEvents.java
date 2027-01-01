@@ -179,6 +179,7 @@ public class ClientForgeEvents {
             POSES.clear();
             CUES.clear();
             TRAINERS.clear();
+            SaberHolster.clear();
             IMPACTS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
@@ -206,6 +207,7 @@ public class ClientForgeEvents {
         for (var entity : minecraft.level.entitiesForRendering())
             if (entity instanceof LivingEntity trainer && trainer instanceof FactionCombatant && !trainer.isRemoved()) wielders.add(trainer);
         for (var player : wielders) {
+            SaberHolster.tick(player);
             var stack = player.getMainHandItem();
             boolean active = player.isAlive() && !player.isSpectator()
                     && stack.getItem() instanceof LightsaberItem && LightsaberItem.heldActive(stack);

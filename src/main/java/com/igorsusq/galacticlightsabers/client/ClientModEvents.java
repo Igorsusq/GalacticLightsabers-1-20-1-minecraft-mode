@@ -27,6 +27,13 @@ public class ClientModEvents {
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
         e.registerEntityRenderer(ModEntities.THROWN_SABER.get(),ThrownSaberRenderer::new);
     }
+    @SubscribeEvent public static void addLayers(EntityRenderersEvent.AddLayers event){
+        for(String skin:event.getSkins()){
+            var renderer=event.getSkin(skin);
+            if(renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer player)
+                player.addLayer(new SaberBeltLayer<>(player));
+        }
+    }
     static final KeyMapping KASI_GUARD=new KeyMapping("key.galacticlightsabers.kasi_guard",GLFW.GLFW_KEY_V,"key.categories.galacticlightsabers");
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
     static final KeyMapping ABILITIES=new KeyMapping("key.galacticlightsabers.abilities",GLFW.GLFW_KEY_J,"key.categories.galacticlightsabers");

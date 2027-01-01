@@ -17,7 +17,10 @@ public final class DarthMaul extends PathfinderMob implements FactionCombatant {
     private static final EntityDataAccessor<Integer> FORM=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> STAMINA=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PUSH=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
+    public boolean saberDrawn(){return entityData.get(DRAWN);}
+    public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public DarthMaul(EntityType<? extends DarthMaul> type,Level level){
         super(type,level);setPersistenceRequired();setCustomNameVisible(true);
         var sword=new ItemStack(ModItems.RED_DOUBLE_LIGHTSABER.get());
@@ -29,7 +32,7 @@ public final class DarthMaul extends PathfinderMob implements FactionCombatant {
     @Override public HumanoidArm getMainArm(){return HumanoidArm.RIGHT;}
     @Override protected void registerGoals(){goalSelector.addGoal(0,new FloatGoal(this));goalSelector.addGoal(2,new LookAtPlayerGoal(this,Player.class,7));}
     @Override protected void defineSynchedData(){
-        super.defineSynchedData();entityData.define(STRIKE,0);entityData.define(FORM,CombatForm.JUYO.ordinal());
+        super.defineSynchedData();entityData.define(DRAWN,false);entityData.define(STRIKE,0);entityData.define(FORM,CombatForm.JUYO.ordinal());
         entityData.define(STAMINA,100);entityData.define(PUSH,false);
     }
     public int faction(){return ForceSelection.SITH;}

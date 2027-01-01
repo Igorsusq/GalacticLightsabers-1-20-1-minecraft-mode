@@ -21,6 +21,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
     private static final ResourceLocation SIDIOUS_SKIN=new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_sidious.png");
     PloRenderer(EntityRendererProvider.Context context) {
         super(context, new Model<T>(context.bakeLayer(ModelLayers.PLAYER)), .5F);
+        addLayer(new SaberBeltLayer<>(this));
     }
     @Override public ResourceLocation getTextureLocation(T entity) { return entity instanceof DarthSidious?SIDIOUS_SKIN:entity instanceof DarthMaul?new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/darth_maul.png"):SKIN; }
 
@@ -38,7 +39,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             second=state!=null&&state.dualWeight(partial)>.01F?state.offhandFrame(partial,age,yaw,pitch):null;
             weight = ClientForgeEvents.trainerWeight(trainer, partial);
             if(LightsaberItem.inFlight(trainer.getMainHandItem())){blend(rightArm,new CombatPose.Angles(-85+pitch,0,8),1);rightSleeve.copyFrom(rightArm);return;}
-            if (frame == null || weight == 0) return;
+            if (frame == null || weight == 0) {SaberHolster.arm(this,trainer,partial);return;}
             shoulders(rightArm, frame.shoulder(), weight);
             shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));
             blend(rightArm, frame.main(), weight);
@@ -59,6 +60,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
             jacket.copyFrom(body);
+            SaberHolster.arm(this,trainer,partial);
         }
         @Override public void translateToHand(HumanoidArm arm, PoseStack stack) {
             super.translateToHand(arm, stack);

@@ -109,6 +109,26 @@ public final class SaberHand implements IClientItemExtensions {
             }
             return;
         }
+        float draw=SaberHolster.phase(player,event.getPartialTick());
+        if(main&&SaberHolster.saber(player.getMainHandItem())&&draw<1&&!ForceClient.active(player)
+                &&mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer){
+            event.setCanceled(true);
+            int side=arm==HumanoidArm.RIGHT?1:-1;
+            float lift=CombatPose.smooth(Math.max(0,(draw-.5F)*2));
+            Vector3f grip=new Vector3f(side*(.50F-.18F*lift),-.88F+.56F*lift,-.31F-.36F*lift);
+            if(!player.isInvisible())drawArm(event,renderer,player,side,grip,side*12*(1-lift));
+            if(draw>=.5F){
+                var pose=event.getPoseStack();pose.pushPose();
+                try{
+                    var v=new View(grip.x,grip.y,grip.z,side*.12F,.15F+.55F*lift,0,0);
+                    var held=player.getMainHandItem();
+                    transform(pose,v,side,LightsaberItem.staff(held));
+                    mc.getItemRenderer().renderStatic(player,held,side==1?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                        side==-1,pose,event.getMultiBufferSource(),player.level(),event.getPackedLight(),OverlayTexture.NO_OVERLAY,player.getId());
+                }finally{pose.popPose();}
+            }
+            return;
+        }
         // Keep the existing Force casting presentation and avoid duplicate casting hands.
         if(state==null||!eligible(player,arm,stack)||!main&&state.dualWeight(event.getPartialTick())<.01F||ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
         if(!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer))return;

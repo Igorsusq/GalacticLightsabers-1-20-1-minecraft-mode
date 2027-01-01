@@ -67,8 +67,8 @@ final class SaberRig {
                 +33*a.lift()+19*a.overhead()+23*reactionLift+2*focus-.50*elevation,-31,76);
         if(staff){
             // Staff blocks brace the hilt; a parry rotates both blades across the incoming strike.
-            bearing=clamp(bearing+19*deflect+8*guard*recoil,-67,67);
-            rise=clamp(rise+12*reactionLift-10*guard*recoil,-31,76);
+            bearing=clamp(bearing+19*deflect+8*guard*recoil+covered*32,-72,72);
+            rise=clamp(rise+12*reactionLift-10*guard*recoil-covered*27,-31,70);
         }
         float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
                 +12*deflect+.35*look,-32,32);

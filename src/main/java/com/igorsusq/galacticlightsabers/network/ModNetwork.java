@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="24";
+    private static final String PROTOCOL="25";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -50,7 +50,15 @@ public final class ModNetwork {
     public static void pose(net.minecraft.world.entity.LivingEntity e,int kind,long start){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->e),new Pose(e.getId(),kind,start));
     }
+    private record Belt(int id,ItemStack first,ItemStack second){}
+    public static void belt(ServerPlayer player,ItemStack first,ItemStack second){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->player),new Belt(player.getId(),first,second));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(Belt.class,14,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeVarInt(p.id).writeItem(p.first).writeItem(p.second))
+                .decoder(b->new Belt(b.readVarInt(),b.readItem(),b.readItem()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.SaberHolster.remote(p.id,p.first,p.second)).add();
         CHANNEL.messageBuilder(Pose.class,13,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeInt(p.id).writeInt(p.kind).writeLong(p.start))
                 .decoder(b->new Pose(b.readInt(),b.readInt(),b.readLong()))

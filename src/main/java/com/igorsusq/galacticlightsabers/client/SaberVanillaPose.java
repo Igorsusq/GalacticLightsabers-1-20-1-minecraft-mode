@@ -28,6 +28,8 @@ public final class SaberVanillaPose {
             return;
         }
         if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
+        float drawPartial=Math.max(0,Math.min(1,age-player.tickCount));
+        if(SaberHolster.reach(SaberHolster.phase(player,drawPartial))>0){if(!ClientModEvents.animationsEnabled)SaberHolster.arm(model,player,drawPartial);return;}
         var state=ClientForgeEvents.pose(player);
         if(state==null){
             if(ClientModEvents.animationsEnabled)return;
