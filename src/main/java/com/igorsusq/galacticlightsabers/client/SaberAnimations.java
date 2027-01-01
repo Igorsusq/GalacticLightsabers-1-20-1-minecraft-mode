@@ -110,7 +110,7 @@ final class SaberAnimations {
                 // playerAnimator uses absolute model pixels for limbs, local offsets for held items.
                 SaberRig.Point p;
                 if (weapon) p = itemFrame.itemOffset();
-                else if (main || support) p = frame.shoulder().mul(main ? 1 : -1);
+                else if (main || support) p = main?frame.shoulder():frame.supportShoulder();
                 else return base;
                 var target = new Vec3f(sign*(float)p.x(), weapon ? (float)p.y() : base.getY(), (float)p.z());
                 return base.scale(1-blend).add(target.scale(blend));
@@ -119,7 +119,7 @@ final class SaberAnimations {
             if (main) a = frame.main();
             else if (support) a = frame.support();
             else if (weapon) a = itemFrame.blade();
-            else if (name.equals("torso")) a = new CombatPose.Angles(frame.lean(), frame.turn(), 0);
+            else if (name.equals("torso")) a = pose.body(partial,frame);
             else return base;
             float rad = (float)Math.PI/180;
             return base.scale(1-blend).add(new Vec3f(a.pitch()*rad, sign*a.yaw()*rad, sign*a.roll()*rad).scale(blend));

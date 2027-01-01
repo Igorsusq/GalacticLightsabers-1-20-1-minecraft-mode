@@ -21,18 +21,20 @@ public final class ArticulatedModel {
         for(ModelPart p:new ModelPart[]{m.rightArm,m.leftArm,m.rightSleeve,m.leftSleeve,
                 m.rightLeg,m.leftLeg,m.rightPants,m.leftPants}) LIMBS.remove(p);
     }
-    static void configure(PlayerModel<?> m,CombatPose.Frame f,CombatPose.Footwork feet,CombatPose.JointStyle style,
+    static void configure(PlayerModel<?> m,CombatPose.Frame f,CombatPose.Frame second,float dual,CombatPose.Footwork feet,CombatPose.JointStyle style,
                           int sign,boolean slim,float weight,float support,float plant){
         clear(m);
         if(weight<=.001f)return;
         // Express the elbow positions in the corresponding original arm frame.
         var main=f.elbowMain().sub(f.shoulder()).undo(f.main());
-        var other=f.elbowSupport().add(f.shoulder()).undo(f.support());
+        var other=f.elbowSupport().sub(f.supportShoulder()).undo(f.support());
         float mx=(float)(main.x()+.5)*sign,mz=(float)main.z();
         float sx=(float)(other.x()-.5)*sign,sz=(float)other.z();
         float armW=slim?3:4;
         arm(m,sign==1,armW,mx*weight*style.elbow(),mz*weight*style.elbow(),(f.blade().roll()*.012f*style.wrist()+f.turn()*.005f*style.followThrough())*sign*weight);
-        if(support>.001f)arm(m,sign!=1,armW,sx*weight*support*style.elbow(),sz*weight*support*style.elbow(),-f.blade().roll()*.008f*style.wrist()*sign*weight*support);
+        float supportRoll=-f.blade().roll()*.006f+f.support().roll()*.004f;
+        if(second!=null)supportRoll=supportRoll*(1-dual)-second.blade().roll()*.012f*dual;
+        if(support>.001f)arm(m,sign!=1,armW,sx*weight*support*style.elbow(),sz*weight*support*style.elbow(),supportRoll*style.wrist()*sign*weight*support);
         float mainKnee=(.65f+Math.abs(feet.main().pitch())*.052f)*plant*style.knee()
                 +walkKnee(sign==1?m.rightLeg:m.leftLeg)*(1-plant);
         float otherKnee=(.55f+Math.abs(feet.support().pitch())*.052f)*plant*style.knee()

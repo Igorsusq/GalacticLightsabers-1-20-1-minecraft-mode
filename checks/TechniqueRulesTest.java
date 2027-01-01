@@ -27,10 +27,16 @@ public final class TechniqueRulesTest{
    double previous=0,total=0;
    for(int t=0;t<=TechniqueRules.duration(kind);t++){
     double speed=TechniqueRules.speed(kind,t);
-    assert speed>=0&&speed<=.31&&Math.abs(speed-previous)<.08;
+    assert speed>=0&&speed<=(kind==TechniqueRules.LEAP?.611:.31)&&Math.abs(speed-previous)<(kind==TechniqueRules.LEAP?.27:.08);
     previous=speed;total+=speed;
    }
-   assert total>1&&total<3&&previous==0;
+   assert previous==0;
+   assert kind==TechniqueRules.LEAP?total>4&&total<8:total>1&&total<3;
+   if(kind==TechniqueRules.LEAP){
+    assert TechniqueRules.speed(kind,3)>.50&&TechniqueRules.leapLift()>.6;
+    assert TechniqueRules.leapTuck(0)==0&&TechniqueRules.leapTuck(7)>.9&&TechniqueRules.leapTuck(18)==0;
+    assert TechniqueRules.leapLanding(0)==0&&TechniqueRules.leapLanding(15.3F)>.95&&TechniqueRules.leapLanding(18)==0;
+   }
   }
   for(int cut=1;cut<=12;cut++){
    assert DualBladeRules.offhandLeads(cut)==(cut%2==0);

@@ -20,6 +20,26 @@ public final class DuelChoreographyTest {
         assert DuelChoreography.footwork(2.5,20,1,false).forward()<0;
         assert DuelChoreography.footwork(2.5,100,-1,false).lateral()<0;
         assert DuelChoreography.lunge(1,3,2.7)&&!DuelChoreography.lunge(3,3,2.7);
+        var step=DuelChoreography.Step.STOP;
+        for(int i=0;i<60;i++){
+            var target=DuelChoreography.footwork(2.6,100,i<30?1:-1,false);
+            var next=step.toward(target,.14F);
+            assert Math.abs(next.forward()-step.forward())<=.141F;
+            assert Math.abs(next.lateral()-step.lateral())<=.141F;
+            step=next;
+        }
+        assert step.lateral()<0;
+        for(double d=1.0;d<4;d+=.01){
+            var a=DuelChoreography.footwork(d,100,1,false);
+            var b=DuelChoreography.footwork(d+.01,100,1,false);
+            assert Math.abs(a.forward()-b.forward())<.02;
+            assert Math.abs(a.lateral()-b.lateral())<.02;
+        }
+        assert DuelChoreography.recovery(CombatForm.JUYO,1,false,0)<DuelChoreography.recovery(CombatForm.DJEM_SO,1,false,0);
+        assert DuelChoreography.recovery(CombatForm.DJEM_SO,1,true,0)==2;
+        assert DuelChoreography.attackStep(1,3,7,2.7,1).forward()>0;
+        assert DuelChoreography.attackStep(6,3,7,1.4,1).forward()<0;
+        assert DuelChoreography.turningRate(true,false)<DuelChoreography.turningRate(false,false);
         System.out.println("Form-specific chains, contact timing and distance-aware footwork OK.");
     }
 }

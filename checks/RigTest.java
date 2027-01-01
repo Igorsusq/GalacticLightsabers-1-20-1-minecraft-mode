@@ -19,14 +19,14 @@ public class RigTest {
     private static void grips(Frame f,int hand) {
         assert abs(f.elbowMain().sub(f.shoulder()).length()-5.8)<.001;
         assert abs(f.elbowMain().sub(f.hand()).length()-5.8)<.001;
-        Point supportHand=new Point(1,SECOND,0).rotate(f.support()).sub(f.shoulder());
-        assert abs(f.elbowSupport().add(f.shoulder()).length()-5.8)<.001;
+        Point supportHand=new Point(1,SECOND,0).rotate(f.support()).add(f.supportShoulder());
+        assert abs(f.elbowSupport().sub(f.supportShoulder()).length()-5.8)<.001;
         assert abs(f.elbowSupport().sub(supportHand).length()-5.8)<.001;
         Point primary = new Point(-hand,9,0).rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
         assert primary.sub(item(f,hand,-5.3)).length()<.001 : f;
         assert primary.sub(mirror(f.hand(),hand)).length()<.001;
         if(f.grip()==1) {
-            Point support = new Point(hand,8.6,0).rotate(mirror(f.support(),hand)).sub(mirror(f.shoulder(),hand));
+            Point support = new Point(hand,8.6,0).rotate(mirror(f.support(),hand)).add(mirror(f.supportShoulder(),hand));
             assert support.sub(item(f,hand,-10.3)).length()<.001 : f;
         }
         Point tip = item(f,hand,31.8);
@@ -41,7 +41,7 @@ public class RigTest {
     }
     private static void staffGrips(Frame f,int hand){
         Point primary=new Point(-hand,9,0).rotate(mirror(f.main(),hand)).add(mirror(f.shoulder(),hand));
-        Point support=new Point(hand,SECOND,0).rotate(mirror(f.support(),hand)).sub(mirror(f.shoulder(),hand));
+        Point support=new Point(hand,SECOND,0).rotate(mirror(f.support(),hand)).add(mirror(f.supportShoulder(),hand));
         assert primary.sub(staffItem(f,hand,10.5)).length()<.001:f;
         assert support.sub(staffItem(f,hand,5.5)).length()<.001:f;
         Point front=staffItem(f,hand,31.8),rear=staffItem(f,hand,-15.8);
@@ -83,6 +83,23 @@ public class RigTest {
             assert styles.add(style):form;
         }
         assert styles.size()==CombatForm.values().length;
+        var jump=new CombatPose();jump.setForm(CombatForm.ATARU);
+        for(int i=0;i<5;i++)jump.tick(false,-1,true,0);
+        jump.technique(5,0);var start=jump.feet(0);
+        jump.technique(5,7);var apex=jump.feet(0);
+        assert apex.main().pitch()<start.main().pitch()-45;
+        assert apex.support().pitch()<start.support().pitch()-25;
+        Frame aerial=jump.frame(0,0);
+        assert jump.body(0,aerial).pitch()>aerial.lean()+15;
+        jump.technique(5,18);
+        assert abs(jump.feet(0).main().pitch()-start.main().pitch())<.01;
+        for(var form:CombatForm.values())for(int cut=1;cut<=CombatForm.CUTS;cut++){
+            float contact=(float)form.impact(cut)/form.duration(cut);
+            var arc=FormMotion.attack(form,cut,contact,contact);
+            var f=solve(arc,FormMotion.ready(form),form.oneHanded()?0:1,0,0,0,0,0,0,0,false,true);
+            grips(f,1);grips(f,-1);
+            assert f.shoulder().add(f.supportShoulder()).length()>.01;
+        }
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {

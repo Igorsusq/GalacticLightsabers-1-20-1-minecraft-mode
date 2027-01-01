@@ -12,6 +12,23 @@ final class CombatPose {
     private int technique,techniqueAge;
     void technique(int kind,int age){technique=kind;techniqueAge=age;}
     float techniqueWeight(float partial){return com.igorsusq.galacticlightsabers.combat.TechniqueRules.motion(technique,techniqueAge+partial);}
+    private float leapTuck(float partial){
+        return technique==5?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapTuck(techniqueAge+partial):0;
+    }
+    private float leapLanding(float partial){
+        return technique==5?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapLanding(techniqueAge+partial):0;
+    }
+    /** Separate torso weight transfer; shoulders and weapons remain solved by the grip rig. */
+    Angles body(float partial,Frame frame){
+        Arc a=arc(partial);
+        float side=(float)Math.tanh(a.side());
+        float dodge=technique>=2&&technique<=4?techniqueWeight(partial):0;
+        int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
+        float tuck=leapTuck(partial),land=leapLanding(partial);
+        float roll=7*side*(1-.45F*guard(partial))+direction*15*dodge-5*tuck;
+        return new Angles(frame.lean()+17*tuck+15*land-8*(technique==4?dodge:0),
+                frame.turn(),Math.max(-20,Math.min(20,roll)));
+    }
     private float oldDual,dual;
     void setDual(boolean value){dualRequested=value;}
     void setStaff(boolean value){staff=value;}
@@ -136,6 +153,7 @@ final class CombatPose {
         if(w<=0)return base;
         int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
         if(technique==1)return base.plus(new Arc(.68F,.52F,.13F,.55F,.20F,0,.2F),w);
+        if(technique==5)return base.plus(new Arc(.35F,.56F,.25F,.38F,.32F),leapTuck(partial)).plus(new Arc(-.25F,-.42F,.08F,-.3F,0),leapLanding(partial));
         return base.plus(new Arc(direction*.70F,technique==5?.85F:-.23F,-.15F,direction*.60F,.1F),w);
     }
     record JointStyle(float elbow,float wrist,float knee,float followThrough){}
@@ -157,7 +175,7 @@ final class CombatPose {
         Arc a=arc(partial);
         float drive=Math.min(1,Math.max(0,a.reach()));
         return new JointStyle(base.elbow*(1-.16F*drive+.12F*guard(partial)),
-                base.wrist,base.knee*(1+.18F*drive),base.followThrough);
+                base.wrist,base.knee*(1+.18F*drive+.38F*leapTuck(partial)+.3F*leapLanding(partial)),base.followThrough);
     }
 
     record Footwork(Angles main,Angles support){}
@@ -176,9 +194,11 @@ final class CombatPose {
         float kick=(form==CombatForm.TERAS_KASI&&clip()!=IDLE&&clip()!=BLOCK&&cut%3==0)?48*drive:0;
         float move=technique==1?0:techniqueWeight(partial);
         float side=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique)*move;
-        float jump=technique==5?move:0;
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-38*jump-12*move,6*lateral-4*g,-5-4*g-4*lateral+22*side),
-                new Angles(10*drive-4*load-5*g-5*r-22*jump+10*move,-7*lateral+5*g,5+4*g-4*lateral+14*side));
+
+        float tuck=leapTuck(partial),land=leapLanding(partial);
+        if(technique==5)move=0;
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck,-5-4*g-4*lateral+22*side-7*tuck),
+                new Angles(10*drive-4*load-5*g-5*r-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck,5+4*g-4*lateral+14*side+5*tuck));
     }
 
     record Angles(float pitch, float yaw, float roll) {
@@ -193,22 +213,23 @@ final class CombatPose {
         }
     }
     record Frame(Angles main, Angles support, Angles blade, float grip, float turn, float lean,
-                 SaberRig.Point shoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis,
+                 SaberRig.Point shoulder, SaberRig.Point supportShoulder, SaberRig.Point itemOffset, SaberRig.Point hand, SaberRig.Point axis,
                  SaberRig.Point elbowMain, SaberRig.Point elbowSupport) {}
     Frame frame(float partial, float age) {
         return frame(partial,age,0,0);
     }
     Frame frame(float partial, float age, float yaw, float pitch) {
         Frame main=SaberRig.solve(arc(partial), stance(partial), grip(partial), guard(partial), recoil(partial), age, yaw, pitch,
-                oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift),staff);
+                oldDeflect+smooth(partial)*(deflect-oldDeflect), oldLift+smooth(partial)*(reactionLift-oldLift),staff,true);
         float mix=dualWeight(partial);
         if(mix<=0)return main;
         Frame second=offhandFrame(partial,age,yaw,pitch);
         Angles other=main.support.toward(new Angles(second.main.pitch,-second.main.yaw,-second.main.roll),mix);
-        var root=main.shoulder.mul(-1);
-        var hand=new SaberRig.Point(1,SaberRig.MAIN,0).rotate(other).add(root);
+        var opposite=new SaberRig.Point(-second.shoulder.x(),second.shoulder.y(),second.shoulder.z());
+        var root=main.supportShoulder.mul(1-mix).add(opposite.mul(mix));
+        var hand=new SaberRig.Point(1,SaberRig.SECOND+(SaberRig.MAIN-SaberRig.SECOND)*mix,0).rotate(other).add(root);
         var elbow=ArticulatedRig.solve(root,hand,5.8,5.8,new SaberRig.Point(1,.1,.35)).joint();
-        return new Frame(main.main,other,main.blade,main.grip,main.turn,main.lean,main.shoulder,main.itemOffset,
+        return new Frame(main.main,other,main.blade,main.grip,main.turn,main.lean,main.shoulder,root,main.itemOffset,
                 main.hand,main.axis,main.elbowMain,elbow);
     }
     Frame offhandFrame(float partial,float age,float yaw,float pitch){
@@ -220,7 +241,7 @@ final class CombatPose {
         Arc a=new Arc(primary.side()*lead,-primary.lift()*.72F,primary.reach()*lead,
                 -primary.wrist()*.82F*lead,primary.overhead()*.65F*lead,primary.focus()*lead,primary.stroke()*lead);
         Stance off=FormMotion.ready(CombatForm.JAR_KAI).toward(FormMotion.guard(CombatForm.JAR_KAI),g);
-        return SaberRig.solve(a,off,0,g,recoil(partial),age,-yaw,pitch,-deflect*.85F,reactionLift*.65F);
+        return SaberRig.solve(a,off,0,g,recoil(partial),age,-yaw,pitch,-deflect*.85F,reactionLift*.65F,false,true);
     }
 }
 

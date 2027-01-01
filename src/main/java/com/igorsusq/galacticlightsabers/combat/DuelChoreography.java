@@ -27,14 +27,48 @@ public final class DuelChoreography {
         // A clash requires overlapping blade contact, not merely an entire attack animation.
         return elapsed>=Math.max(0,impact-2)&&elapsed<=Math.min(form.duration(cut)-1,impact+2);
     }
-    public record Step(float forward,float lateral){}
+    public record Step(float forward,float lateral){
+        public static final Step STOP=new Step(0,0);
+        public Step toward(Step goal,float rate){
+            return new Step(approach(forward,goal.forward,rate),approach(lateral,goal.lateral,rate));
+        }
+    }
+    private static float approach(float a,float b,float limit){return a+Math.max(-limit,Math.min(limit,b-a));}
+    private static float unit(double a){return (float)Math.max(0,Math.min(1,a));}
     public static Step footwork(double distance,int stamina,int direction,boolean defensive){
         float side=direction<0?-1:1;
-        if(distance<1.6)return new Step(-.55F,side*.28F);
-        if(distance>3.1)return new Step(.52F,side*.20F);
-        if(stamina<25)return new Step(-.44F,side*.46F);
-        return new Step(defensive?-.18F:.08F,side*(defensive?.42F:.57F));
+        float close=unit((2.25-distance)/.75),far=unit((distance-2.65)/.75);
+        float tired=unit((30-stamina)/15.0);
+        float advance=defensive?-.15F:.10F;
+        float forward=advance*(1-close)*(1-far)-.55F*close+.52F*far;
+        forward=forward*(1-tired*(1-far))-.44F*tired*(1-far);
+        float lateral=(defensive?.42F:.53F)*(1-close)*(1-far)+.25F*close+.20F*far;
+        return new Step(forward,side*lateral);
     }
+    public static Step attackStep(int elapsed,int impact,int duration,double distance,int direction){
+        float side=direction<0?-1:1;
+        if(elapsed<0||elapsed>=duration)return Step.STOP;
+        if(lunge(elapsed,impact,distance)){
+            float build=unit((elapsed+1)/(double)Math.max(1,impact));
+            return new Step(.42F*build,side*.07F);
+        }
+        if(elapsed>=impact){
+            float recover=unit((elapsed-impact)/(double)Math.max(1,duration-impact));
+            return new Step(distance<1.9?-.32F*recover:0,side*.20F*recover);
+        }
+        return new Step(0,side*.08F);
+    }
+    /** Keep recovery time for heavy cuts, while successive light cuts can flow together. */
+    public static int recovery(CombatForm form,int chain,boolean riposte,int variation){
+        if(riposte)return 2;
+        if(chain<form.burst())return switch(form){
+            case JUYO,VAAPAD,JAR_KAI -> 2;
+            case DJEM_SO,SORESU -> 5;
+            default -> 3;
+        };
+        return (form==CombatForm.JUYO||form==CombatForm.VAAPAD?5:7)+Math.floorMod(variation,4);
+    }
+    public static float turningRate(boolean attacking,boolean guarding){return attacking?12:guarding?16:21;}
     public static boolean lunge(int elapsed,int impact,double distance){
         return elapsed>=0&&elapsed<impact&&distance>=2.1&&distance<=3.35;
     }

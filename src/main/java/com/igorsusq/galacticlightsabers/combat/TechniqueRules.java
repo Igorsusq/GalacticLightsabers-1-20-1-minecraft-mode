@@ -5,7 +5,7 @@ public final class TechniqueRules {
     public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6;
     private TechniqueRules(){}
     public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP;}
-    public static int duration(int kind){return kind==FEINT?7:kind==LEAP?16:valid(kind)?14:0;}
+    public static int duration(int kind){return kind==FEINT?7:kind==LEAP?18:valid(kind)?14:0;}
     public static int cost(int kind){return kind==FEINT?7:kind==LEAP?24:valid(kind)?15:0;}
     public static int cooldown(int kind){return kind==FEINT?18:kind==LEAP?48:valid(kind)?30:0;}
     public static int side(int kind){return kind==LEFT?-1:kind==RIGHT?1:0;}
@@ -20,9 +20,27 @@ public final class TechniqueRules {
     public static double speed(int kind,float elapsed){
         if(kind!=LEFT&&kind!=RIGHT&&kind!=BACK&&kind!=LEAP)return 0;
         float w=motion(kind,elapsed);
-        return (kind==LEAP?.31:kind==BACK?.25:.28)*w;
+        if(kind==LEAP){
+            float t=elapsed/duration(kind);
+            // Fast takeoff then a long, controlled brake; keep normal evades unchanged.
+            return .61*smooth(t/.19F)*smooth((1-t)/.55F);
+        }
+        return (kind==BACK?.25:.28)*w;
     }
 
+    private static float smooth(float t){
+        t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);
+    }
+    /** Tuck at takeoff/apex and a separate compression on landing. */
+    public static float leapTuck(float elapsed){
+        float t=elapsed/duration(LEAP);
+        return smooth(t/.20F)*smooth((.82F-t)/.34F);
+    }
+    public static float leapLanding(float elapsed){
+        float t=elapsed/duration(LEAP);
+        return smooth((t-.68F)/.17F)*smooth((1-t)/.15F);
+    }
+    public static double leapLift(){return .66;}
     /** One action per Z press. Accept a direction already held or arriving within three ticks. */
     public static final class EvadeInput {
         private boolean held, pending;

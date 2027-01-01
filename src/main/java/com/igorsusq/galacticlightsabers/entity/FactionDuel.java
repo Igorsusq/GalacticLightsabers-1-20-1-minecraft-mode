@@ -17,6 +17,13 @@ final class FactionDuel {
     private int forceKind=ForceSelection.PUSH;
     private boolean engaged, riposte, lightning;
     private int drawAt, meleeUntil, lastThreat=-1, attackStart, chain, chainCount, orbit=1, orbitUntil;
+    private DuelChoreography.Step footstep=DuelChoreography.Step.STOP;
+    private void strafe(PathfinderMob self,DuelChoreography.Step desired){
+        self.getNavigation().stop();
+        footstep=footstep.toward(desired,.14F);
+        self.getMoveControl().strafe(footstep.forward(),footstep.lateral());
+    }
+    private void resetStep(){footstep=DuelChoreography.Step.STOP;}
     LivingEntity enemy(PathfinderMob self){
         if(enemy!=null&&(!FactionCombatant.enemy(self,enemy)||self.distanceToSqr(enemy)>32*32))enemy=null;
         if(enemy==null||self.tickCount%10==0){
@@ -39,7 +46,7 @@ final class FactionDuel {
             self.stopUsingItem();self.getNavigation().stop();self.setAggressive(false);self.setTarget(null);
             npc.signalCut(0);npc.setPushing(false);
         }
-        engaged=false;enemy=null;age=0;nextAction=0;hitAt=-1;finishAt=-1;guardUntil=0;forceAt=0;nextForce=35;riposte=false;drawAt=0;meleeUntil=0;lastThreat=-1;chain=chainCount=0;orbitUntil=0;
+        engaged=false;enemy=null;age=0;nextAction=0;hitAt=-1;finishAt=-1;guardUntil=0;forceAt=0;nextForce=35;riposte=false;drawAt=0;meleeUntil=0;lastThreat=-1;chain=chainCount=0;orbitUntil=0;resetStep();
     }
     private void retract(PathfinderMob self){
         var stack=self.getMainHandItem();
@@ -59,10 +66,12 @@ final class FactionDuel {
         ++age;
         if(age>=orbitUntil){orbit=self.getRandom().nextBoolean()?1:-1;orbitUntil=age+17+self.getRandom().nextInt(19);}
         self.setTarget(target);
-        self.getLookControl().setLookAt(target,40,40);self.lookAt(target,40,40);self.setYBodyRot(self.getYRot());
+        float turn=DuelChoreography.turningRate(finishAt>=0,guardUntil>age);
+        self.getLookControl().setLookAt(target,turn,20);self.lookAt(target,turn,20);
+        self.setYBodyRot(self.yBodyRot+net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(self.getYRot()-self.yBodyRot),-turn,turn));
         var stack=self.getMainHandItem();
         if(!(stack.getItem() instanceof LightsaberItem item))return;
-        if(SaberThrow.active(self)||CombatTechnique.active(self)){self.getNavigation().stop();return;}
+        if(SaberThrow.active(self)||CombatTechnique.active(self)){resetStep();self.getNavigation().stop();return;}
         long now=self.level().getGameTime();
         double distance=self.distanceTo(target);
         boolean visible=self.hasLineOfSight(target);
@@ -71,6 +80,7 @@ final class FactionDuel {
         if(sidious&&distance<=4.2)meleeUntil=age+95;
         boolean ranged=sidious&&age>=meleeUntil&&distance>4.2;
         if(ranged){
+            resetStep();
             if(npc.saberDrawn()){npc.setSaberDrawn(false);retract(self);npc.signalCut(0);}
             hitAt=finishAt=-1;guardUntil=forceAt=0;npc.setPushing(false);self.stopUsingItem();
             boolean cast=visible&&distance<=12&&age%100<58;
@@ -103,6 +113,7 @@ final class FactionDuel {
         if(LightsaberItem.getBladeProgress(stack,now,0)<1
                 ||LightsaberItem.rearActive(stack)&&LightsaberItem.getRearProgress(stack,now,0)<1)return;
         if(forceAt>0){
+            resetStep();
             self.getNavigation().stop();
             if(age>=forceAt){
                 if(visible&&distance<=9){
@@ -116,8 +127,9 @@ final class FactionDuel {
             }
             return;
         }
-        if(hitAt>=0&&age<hitAt&&visible&&DuelChoreography.lunge(age-attackStart,npc.combatForm().impact(cut),distance)){
-            self.getNavigation().stop();self.getMoveControl().strafe(.48F,0);return;
+        if(hitAt>=0&&age<hitAt){
+            strafe(self,visible?DuelChoreography.attackStep(age-attackStart,npc.combatForm().impact(cut),npc.combatForm().duration(cut),distance,orbit):DuelChoreography.Step.STOP);
+            return;
         }
         if(hitAt>=0&&age>=hitAt){
             hitAt=-1;
@@ -133,9 +145,9 @@ final class FactionDuel {
                         other.hurt(self.damageSources().mobAttack(self),3.5F);
             }
         }
-        if(finishAt>=0){self.getNavigation().stop();if(age<finishAt)return;finishAt=-1;npc.signalCut(0);}
+        if(finishAt>=0){if(age<finishAt){strafe(self,visible?DuelChoreography.attackStep(age-attackStart,npc.combatForm().impact(cut),npc.combatForm().duration(cut),distance,orbit):DuelChoreography.Step.STOP);return;}finishAt=-1;npc.signalCut(0);}
         if(guardUntil>age){self.getNavigation().stop();
-            if(visible&&distance<3.1){var step=DuelChoreography.footwork(distance,npc.stamina(),orbit,true);self.getMoveControl().strafe(step.forward(),step.lateral());}
+            strafe(self,visible&&distance<3.6?DuelChoreography.footwork(distance,npc.stamina(),orbit,true):DuelChoreography.Step.STOP);
             return;
         }
         if(self.isUsingItem())self.stopUsingItem();
@@ -148,13 +160,13 @@ final class FactionDuel {
             }
         }
         if(age<nextAction){
-            if(distance>3.0&&visible)self.getNavigation().moveTo(target,1.03);
-            else if(visible){self.getNavigation().stop();var step=DuelChoreography.footwork(distance,npc.stamina(),orbit,false);self.getMoveControl().strafe(step.forward(),step.lateral());}
+            if(distance>3.7&&visible){resetStep();self.getNavigation().moveTo(target,1.03);}
+            else strafe(self,visible?DuelChoreography.footwork(distance,npc.stamina(),orbit,false):DuelChoreography.Step.STOP);
             return;
         }
         // Use the physical blade state after the ignition/guard checks.
         rear=LightsaberItem.activeBladeCount(stack)==2;
-        if(distance>9||!visible){self.getNavigation().moveTo(target,1.15);return;}
+        if(distance>9||!visible){resetStep();self.getNavigation().moveTo(target,1.15);return;}
         if(age>=nextForce&&distance>=1.8&&(!(target instanceof FactionCombatant)||distance>3.5)){
             self.getNavigation().stop();nextForce=age+85+self.getRandom().nextInt(55);
             if(self.getHealth()>self.getMaxHealth()*.6F&&distance>=5&&self.getRandom().nextFloat()<.28F&&SaberThrow.launch(self)){
@@ -176,7 +188,15 @@ final class FactionDuel {
             nextForce=Math.max(nextForce,age+7+ForceSelection.cooldown(forceKind));
             npc.setPushing(true);npc.signalCut(0);forceAt=age+7;return;
         }
-        if(distance>2.9){self.getNavigation().moveTo(target,maul?1.2:1.04);return;}
+        if(distance>2.9){
+            if(!sidious&&!maul&&distance>=3.7&&distance<=5.2&&npc.stamina()>=35&&self.getRandom().nextFloat()<.06F
+                    &&CombatTechnique.npc(self,TechniqueRules.LEAP,CombatForm.ATARU)){
+                npc.setCombatForm(CombatForm.ATARU);resetStep();nextAction=age+TechniqueRules.duration(TechniqueRules.LEAP);return;
+            }
+            if(distance<=3.7)strafe(self,DuelChoreography.footwork(distance,npc.stamina(),orbit,false));
+            else{resetStep();self.getNavigation().moveTo(target,maul?1.2:1.04);}
+            return;
+        }
         self.getNavigation().stop();
         boolean incoming=target instanceof FactionCombatant opponent&&opponent.strike()>0&&opponent.attackEvent()!=lastThreat;
         if(incoming)lastThreat=((FactionCombatant)target).attackEvent();
@@ -193,10 +213,11 @@ final class FactionDuel {
         CombatForm form=sidious?CombatForm.VAAPAD:maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
                 rear?CombatForm.STAFF:CombatForm.JUYO):(self.getRandom().nextFloat()<.32F?CombatForm.SHIEN:CombatForm.DJEM_SO);
         npc.setCombatForm(form);
+        boolean counter=riposte;
         cut=DuelChoreography.nextCut(form,cut,chain++,riposte);riposte=false;chainCount++;
         npc.signalCut(cut);self.swing(InteractionHand.MAIN_HAND);
         attackStart=age;hitAt=age+form.impact(cut);finishAt=age+form.duration(cut);
-        int pause=chainCount<form.burst()?3:7+self.getRandom().nextInt(5);
-        nextAction=Math.max(finishAt+pause,age+form.interval()-2);
+        int pause=DuelChoreography.recovery(form,chainCount,counter,self.getRandom().nextInt(4));
+        nextAction=Math.max(finishAt+pause,counter?finishAt+2:age+form.interval()-2);
     }
 }

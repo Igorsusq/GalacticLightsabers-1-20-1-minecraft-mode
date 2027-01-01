@@ -42,11 +42,13 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             if(LightsaberItem.inFlight(trainer.getMainHandItem())){blend(rightArm,new CombatPose.Angles(-85+pitch,0,8),1);rightSleeve.copyFrom(rightArm);return;}
             if (frame == null || weight == 0) {if(!trainer.isPassenger()&&!trainer.isSwimming()&&!trainer.isFallFlying())ArticulatedModel.walk(this,false,amount);SaberHolster.arm(this,trainer,partial);return;}
             shoulders(rightArm, frame.shoulder(), weight);
-            shoulders(leftArm, frame.shoulder().mul(-1), weight*state.supportWeight(partial));
+            shoulders(leftArm, frame.supportShoulder(), weight*state.supportWeight(partial));
             blend(rightArm, frame.main(), weight);
             blend(leftArm, frame.support(), weight*state.supportWeight(partial));
-            body.yRot += (rad(frame.turn())-body.yRot)*weight;
-            body.xRot += (rad(frame.lean())-body.xRot)*weight;
+            var torso=state.body(partial,frame);
+            body.yRot += (rad(torso.yaw())-body.yRot)*weight;
+            body.xRot += (rad(torso.pitch())-body.xRot)*weight;
+            body.zRot += (rad(torso.roll())-body.zRot)*weight;
             float push=ClientForgeEvents.trainerPush(trainer,partial);
             if(push>0){
                 blend(leftArm,new CombatPose.Angles(-94+pitch+34*(1-push),12, -9),weight*push);
@@ -54,7 +56,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             }
             var feet=state.feet(partial);
             float plant=weight*Math.max(state.techniqueWeight(partial),1-Math.min(1,amount*1.6F));
-            ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            ArticulatedModel.configure(this,frame,second,state.dualWeight(partial),feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
             // Keep a subtle torso response to actual strafing, independent of the swing.
             float heading=trainer.yBodyRot*(float)Math.PI/180;
             float lateral=(float)((trainer.getX()-trainer.xo)*Math.cos(heading)+(trainer.getZ()-trainer.zo)*Math.sin(heading));

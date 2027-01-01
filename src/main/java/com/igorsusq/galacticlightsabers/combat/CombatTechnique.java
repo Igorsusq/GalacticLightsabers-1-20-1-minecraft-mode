@@ -64,8 +64,8 @@ public final class CombatTechnique {
         }
         Vec3 current=e.getDeltaMovement();
         double v=speed(s.kind,elapsed);
-        // Keep vertical gravity/knockback; only the Ataru jump uses a normal jump-sized lift.
-        double y=s.kind==LEAP&&elapsed==2&&e.onGround()?Math.max(current.y,.40):current.y;
+        // Preserve gravity; the Ataru leap has a single stronger takeoff, never repeated in midair.
+        double y=s.kind==LEAP&&elapsed==1&&e.onGround()?Math.max(current.y,leapLift()):current.y;
         double x=current.x+(s.direction.x*v-current.x)*.65;
         double z=current.z+(s.direction.z*v-current.z)*.65;
         e.setDeltaMovement(x,y,z);
