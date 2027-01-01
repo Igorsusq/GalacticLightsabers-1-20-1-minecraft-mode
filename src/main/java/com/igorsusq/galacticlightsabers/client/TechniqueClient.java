@@ -23,7 +23,7 @@ public final class TechniqueClient {
         if(angle<=0||angle>=360)return;
         // Already in model space after vanilla setupAnim. Rotate all layers around the hips.
         stack.translate(0,.76,0);
-        stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-angle));
+        stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle));
         stack.translate(0,-.76,0);
     }
     static void clear(){CUES.clear();}
