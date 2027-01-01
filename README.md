@@ -187,3 +187,10 @@ Faster procedural multi-scale arcs, travelling thickness pulses, intermittent br
 - Плавнее затухание отменённой атаки и вход в блок; ротация равноприоритетных NPC в одной линии атаки, без прерывания уже начатой атаки союзника.
 
 Проверка в игре перед продвижением из preview: Пло Кун в обычном и экспериментальном вариантах, ходьба/стойка/блок/все виды ударов, повторный удар, меч на поясе/в руке, offhand, бросок, дуэль с Молом и Сидиусом, F5 и отдельный сервер. Контроллеры и ресурсы — первый прототип, не финальная хореография.
+
+
+## GeckoLib 4.8.6 — NPC controller prototype
+
+Plo Koon, Darth Maul and Darth Sidious now implement GeckoLib's `GeoEntity` contract and own independent animation caches. Each NPC registers a locomotion controller (idle/walk) and a combat controller (guard/attack/Force push). Matching GeoModel and animation JSON assets are included under `assets/galacticlightsabers/geo/entity` and `animations/entity`.
+
+**Renderer migration is intentionally not enabled yet.** The current `PloRenderer` contains the procedural articulated rig, hand-held saber transforms, robe layer and belt layer. Replacing it before a GeckoLib renderer adapter is ready would remove working visuals and equipment behavior. The current vanilla renderer therefore remains active; these GeckoLib controllers/assets are the integration prototype and will become visible after the renderer adapter is completed and tested.
