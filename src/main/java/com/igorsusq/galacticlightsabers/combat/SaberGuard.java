@@ -30,6 +30,10 @@ import java.util.WeakHashMap;
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID)
 public final class SaberGuard {
     private static final WeakHashMap<LivingEntity, Long> LAST_PARRY = new WeakHashMap<>();
+    static boolean canRiposte(ServerPlayer player, long now) {
+        Long tick = LAST_PARRY.get(player);
+        return tick != null && TechniqueRules.riposteWindow(now - tick);
+    }
     private record Clash(int opponent, long time) {}
     private static final WeakHashMap<LivingEntity, Clash> LAST_CLASH = new WeakHashMap<>();
     private SaberGuard() {}
@@ -118,6 +122,11 @@ public final class SaberGuard {
     public static void parry(LivingAttackEvent event) {
         var defender = event.getEntity();
         if (event.getAmount() <= 0) return;
+        // Stop remaining phases of a multi-hit special once the attacker is in a bind.
+        if (event.getSource().getDirectEntity() instanceof ServerPlayer source && BladeBind.active(source)) {
+            event.setCanceled(true);
+            return;
+        }
         LivingEntity attacker = threat(defender, event.getSource());
         if (attacker == null) return;
         long tick = defender.level().getGameTime();

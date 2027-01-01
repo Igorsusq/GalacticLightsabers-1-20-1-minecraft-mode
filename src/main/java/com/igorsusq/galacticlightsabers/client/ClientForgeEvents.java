@@ -228,6 +228,7 @@ public class ClientForgeEvents {
         }
 
         if (minecraft.isPaused()) {
+            while(ClientModEvents.SPECIAL.consumeClick()){}
             while(ClientModEvents.EVADE.consumeClick()){}
             while(ClientModEvents.FLIP.consumeClick()){}
             EVADE_INPUT.suppress(down(minecraft,ClientModEvents.EVADE));return;
@@ -236,6 +237,11 @@ public class ClientForgeEvents {
             long age=minecraft.level.getGameTime()-BINDS.get(minecraft.player);
             if(age==2)minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                     "combat.galacticlightsabers.bind",minecraft.options.keyAttack.getTranslatedKeyMessage()),true);
+        }
+        while(ClientModEvents.SPECIAL.consumeClick()) {
+            if(minecraft.screen==null && minecraft.isWindowActive() && !bound(minecraft.player)
+                    && com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(minecraft.player))
+                ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.SPECIAL);
         }
         while(ClientModEvents.FEINT.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FEINT);
         boolean evadeClick=false;

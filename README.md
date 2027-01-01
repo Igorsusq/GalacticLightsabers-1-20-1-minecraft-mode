@@ -1,4 +1,4 @@
-# Galactic Lightsabers 0.4.0-preview.2
+# Galactic Lightsabers 0.4.0-preview.3
 
 Тестовая версия для Minecraft Java 1.20.1, Forge 47.4.4, Java 17.
 Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит a39c3d1.
@@ -6,7 +6,7 @@
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй актуальный `galacticlightsabers-0.4.0-preview.2.jar` в `mods`.
+2. Скопируй актуальный `galacticlightsabers-0.4.0-preview.3.jar` в `mods`.
 3. Установи [PlayerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar) для анимаций рук игрока от третьего лица.
 4. Установи GeckoLib 4.8.6 для Forge 1.20.1: [версия 4.8.6](https://modrinth.com/mod/geckolib/version/l8N3pwg6). Он объявлен обязательной зависимостью сборки 0.3.1-preview.
 5. Установи Epic Fight 20.15.5 для Forge 1.20.1.
@@ -206,23 +206,33 @@ GeckoLib 4.8.6 remains a supported dependency and is retained for authored NPC/m
 
 ## Серии Epic Fight 20.15.5
 
-Включи боевой режим Epic Fight и зажги меч. Выбери форму в меню Galactic Lightsabers. Проверь три обычных удара подряд, затем атаку на спринте и удар в прыжке. Серии собраны из штатных анимаций Epic Fight. Некоторые движения повторяются между формами.
+Включи боевой режим Epic Fight и зажги меч. Выбери форму в меню Galactic Lightsabers. Проверь пять обычных ударов подряд, затем атаку на спринте и удар в прыжке. Серии собраны из штатных анимаций Epic Fight. Некоторые движения повторяются между формами.
 
-| Форма | Последовательность обычных ударов |
-| --- | --- |
-| Шии-Чо | SWORD_AUTO1 → SWORD_AUTO2 → SWORD_AUTO3 |
-| Макаши | SPEAR_ONEHAND_AUTO → SWORD_AUTO2 → LONGSWORD_LIECHTENAUER_AUTO3 |
-| Соресу | LONGSWORD_LIECHTENAUER_AUTO1 → LONGSWORD_LIECHTENAUER_AUTO2 → SWORD_AUTO3 |
-| Атару | UCHIGATANA_AUTO1 → TACHI_AUTO2 → UCHIGATANA_AUTO3 |
-| Шиен | TACHI_AUTO1 → SWORD_AUTO2 → TACHI_AUTO3 |
-| Джем Со | GREATSWORD_AUTO1 → GREATSWORD_AUTO2 → LONGSWORD_AUTO3 |
-| Ниман | LONGSWORD_AUTO1 → LONGSWORD_AUTO2 → LONGSWORD_AUTO3 |
-| Джуйо | UCHIGATANA_AUTO1 → UCHIGATANA_AUTO2 → UCHIGATANA_AUTO3 |
-| Ваапад | TACHI_AUTO1 → UCHIGATANA_AUTO2 → TACHI_AUTO3 |
-| Джар’Кай | SWORD_DUAL_AUTO1 → SWORD_DUAL_AUTO2 → SWORD_DUAL_AUTO3 |
-| Саберстафф | SPEAR_TWOHAND_AUTO1 → SPEAR_TWOHAND_AUTO2 → TACHI_AUTO3 |
-| Терас Каси | FIST_AUTO1 → FIST_AUTO2 → FIST_AUTO3 |
+| Форма | Последовательность обычных ударов | H |
+| --- | --- | --- |
+| Шии-Чо | SWORD_AUTO1 → SWORD_AUTO2 → SWORD_AUTO3 → LONGSWORD_AUTO2 → TACHI_AUTO3 | Размашистый удар |
+| Макаши | SPEAR_ONEHAND_AUTO → SWORD_AUTO2 → LONGSWORD_LIECHTENAUER_AUTO3 → SWORD_AUTO1 → SPEAR_ONEHAND_AUTO | Тройной выпад |
+| Соресу | LONGSWORD_LIECHTENAUER_AUTO1 → LONGSWORD_LIECHTENAUER_AUTO2 → SWORD_AUTO3 → SWORD_AUTO1 → LONGSWORD_LIECHTENAUER_AUTO3 | Ответ двумя руками |
+| Атару | UCHIGATANA_AUTO1 → TACHI_AUTO2 → UCHIGATANA_AUTO3 → TACHI_AUTO1 → TACHI_AUTO3 | Рывок клинком / удар после сальто |
+| Шиен | TACHI_AUTO1 → SWORD_AUTO2 → TACHI_AUTO3 → LONGSWORD_AUTO2 → UCHIGATANA_AUTO3 | Смена направления |
+| Джем Со | GREATSWORD_AUTO1 → GREATSWORD_AUTO2 → LONGSWORD_AUTO3 → TACHI_AUTO2 → GREATSWORD_AUTO1 | Гильотина |
+| Ниман | LONGSWORD_AUTO1 → LONGSWORD_AUTO2 → LONGSWORD_AUTO3 → SWORD_AUTO2 → LONGSWORD_LIECHTENAUER_AUTO3 | Быстрый срез |
+| Джуйо | UCHIGATANA_AUTO1 → UCHIGATANA_AUTO2 → UCHIGATANA_AUTO3 → SWORD_AUTO2 → TACHI_AUTO3 | Ускоренный финиш |
+| Ваапад | TACHI_AUTO1 → UCHIGATANA_AUTO2 → TACHI_AUTO3 → UCHIGATANA_AUTO1 → UCHIGATANA_AUTO3 | Круговой разрез |
+| Джар’Кай | SWORD_DUAL_AUTO1 → SWORD_DUAL_AUTO2 → SWORD_DUAL_AUTO3 → DAGGER_DUAL_AUTO3 → DAGGER_DUAL_AUTO4 | Танец двух клинков |
+| Саберстафф | SPEAR_TWOHAND_AUTO1 → SPEAR_TWOHAND_AUTO2 → TACHI_AUTO3 → TACHI_AUTO2 → SPEAR_TWOHAND_AUTO1 | Вихрь |
+| Терас Каси | FIST_AUTO1 → FIST_AUTO2 → FIST_AUTO3 → FIST_AUTO2 → FIST_AUTO3 | Серия рукопашных ударов |
 
 Для Джар’Кай зажги два отдельных меча. С одним клинком включается Макаши. Двусторонняя рукоять автоматически выбирает саберстафф, кроме режима Терас Каси. Для выключенной рукояти предусмотрены движения кулаками. Набор Терас Каси здесь относится к предмету в основной руке. Пустую руку по-прежнему обрабатывает базовая система.
 
 Для проверки в мультиплеере смени форму с тем же мечом и проверь стойку со второго клиента. При сцеплении нажатие атаки должно давать давление без нового удара. Проверь смену режима во время замаха, бросок меча и возврат. NPC пока используют прежнюю систему анимаций.
+
+### Управление 0.4.0-preview.3 в режиме Epic Fight
+
+- H запускает приём текущей формы на земле. Расход составляет 22, 28 или 34 единицы выносливости Galactic Lightsabers, восстановление занимает 2,2–3,4 секунды. Перед ударом отпусти блок.
+- В первые 14 тиков после парирования H даёт контрудар за 12 единиц с восстановлением 1,2 секунды, если общий таймер уже истёк. Для Терас Каси остаётся рукопашная серия.
+- Z даёт перекат назад, W + Z вперёд, A/D + Z шаг в сторону. В Атару W + Z запускает прыжок, C даёт сальто. Нажми H на земле с 18-го по 25-й тик от начала сальто для добивания. Для обеих акробатических техник используется анимация Phantom Ascent.
+- X даёт короткий отход. Во время сцепления нажимай атаку. Приёмы и перекаты во время сцепления заблокированы.
+- При активном мече горизонтальный сдвиг от анимации удара уменьшен до 3,5% и ограничен 0,012 блока за вызов. Ввод движения, падение и отбрасывание этим ограничением не затрагиваются.
+
+Проверка на ровной площадке. Без нажатия направления сравни координаты до и после серии, затем проверь перекаты у стены, парирование и сцепление с другим игроком. Обычный меч Minecraft должен сохранить исходный шаг Epic Fight.

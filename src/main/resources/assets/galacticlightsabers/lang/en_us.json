@@ -1,4 +1,8 @@
 {
+  "key.galacticlightsabers.special": "Form special / riposte",
+  "combat.galacticlightsabers.riposte": "Riposte",
+  "combat.galacticlightsabers.recovery": "Special ready in %s s",
+  "combat.galacticlightsabers.need_energy": "Stamina required — %s",
   "key.galacticlightsabers.side": "Force alignment",
   "key.galacticlightsabers.cast": "Force ability",
   "itemGroup.galacticlightsabers": "Galactic Lightsabers",

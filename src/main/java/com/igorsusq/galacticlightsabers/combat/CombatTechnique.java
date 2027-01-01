@@ -43,6 +43,8 @@ public final class CombatTechnique {
         if(kind==OFFHAND){toggleOffhand(p);return;}
         if(SaberStrikes.busy(p)||ForcePower.casting(p))return;
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
+        if(kind==SPECIAL){SaberSpecials.strike(p,form);return;}
+        if(kind==FORWARD&&!EpicSaberCombat.controls(p))kind=BACK;
         if(begin(p,kind,form)&&kind==FEINT)SaberStrikes.primeFeint(p);
     }
     public static boolean npc(PathfinderMob p,int kind,CombatForm form){return begin(p,kind,form);}
@@ -50,6 +52,9 @@ public final class CombatTechnique {
         if(!valid(kind)||!e.isAlive()||e.isSpectator()||e.isPassenger()||!e.onGround()||e.isInWaterOrBubble()
                 ||e.isFallFlying()||e.isUsingItem()||ForceEffects.restrained(e)
                 ||SaberThrow.active(e)||!LightsaberItem.heldActive(e.getMainHandItem())||isLeap(kind)&&!canLeap(form))return false;
+        var epic = e instanceof ServerPlayer player && EpicSaberCombat.controls(player);
+        var patch = epic ? SaberSpecials.available((ServerPlayer)e) : null;
+        if(epic && (patch==null || e.horizontalCollision && isLeap(kind)))return false;
         long now=e.level().getGameTime();
         State old=STATES.get(e);
         if(old!=null&&old.level==e.level()&&now<old.ready||!SaberGuard.spendTechnique(e,cost(kind)))return false;
@@ -57,9 +62,12 @@ public final class CombatTechnique {
         Vec3 forward=new Vec3(-Math.sin(yaw),0,Math.cos(yaw));
         Vec3 right=new Vec3(-Math.cos(yaw),0,-Math.sin(yaw));
         Vec3 direction=isLeap(kind)?forward:kind==BACK?forward.scale(-1):right.scale(side(kind));
+        // Native dodges already move the player. Only the leap needs a launch impulse.
+        if(epic&&!isLeap(kind))direction=Vec3.ZERO;
         STATES.put(e,new State(now,now+duration(kind),now+cooldown(kind),kind,direction,e.level(),false,e.getMainHandItem()));
         if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
-        ModNetwork.techniqueCue(e,kind);
+        if(epic)SaberSpecials.evade(patch,kind);
+        else ModNetwork.techniqueCue(e,kind);
         return true;
     }
     @net.minecraftforge.eventbus.api.SubscribeEvent
@@ -80,6 +88,7 @@ public final class CombatTechnique {
                 ||ForceEffects.restrained(e)||!LightsaberItem.heldActive(e.getMainHandItem())){
             STATES.put(e,new State(s.start,now,s.ready,FEINT,Vec3.ZERO,s.level,true,net.minecraft.world.item.ItemStack.EMPTY));ModNetwork.techniqueCue(e,NONE);return;
         }
+        if(s.direction==Vec3.ZERO)return;
         int elapsed=(int)(now-s.start);
         if(elapsed<=0)return;
         if(e instanceof PathfinderMob mob)mob.getNavigation().stop();
@@ -88,6 +97,7 @@ public final class CombatTechnique {
         }
         Vec3 current=e.getDeltaMovement();
         double v=speed(s.kind,elapsed);
+        if(e instanceof ServerPlayer p && EpicSaberCombat.controls(p))v*=.55;
         // Preserve gravity; the Ataru leap has a single stronger takeoff, never repeated in midair.
         double y=isLeap(s.kind)&&elapsed==1&&e.onGround()?Math.max(current.y,leapLift()):current.y;
         double x=current.x+(s.direction.x*v-current.x)*.65;

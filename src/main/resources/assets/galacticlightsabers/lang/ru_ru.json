@@ -1,4 +1,8 @@
 {
+  "key.galacticlightsabers.special": "Спецприём формы / контрудар",
+  "combat.galacticlightsabers.riposte": "Контрудар",
+  "combat.galacticlightsabers.recovery": "Приём готов через %s с",
+  "combat.galacticlightsabers.need_energy": "Требуется выносливость — %s",
   "key.galacticlightsabers.side": "Выбор стороны Силы",
   "key.galacticlightsabers.cast": "Способность Силы",
   "itemGroup.galacticlightsabers": "Galactic Lightsabers",

@@ -2,9 +2,24 @@ package com.igorsusq.galacticlightsabers.combat;
 
 /** Stable network IDs and bounded motion for the optional tactical actions. */
 public final class TechniqueRules {
-    public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6, FLIP=7;
+    public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6, FLIP=7, FORWARD=8, SPECIAL=9;
     private TechniqueRules(){}
-    public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP||kind==FLIP;}
+    public static double attackScale(double horizontal){
+        return horizontal > 0 ? Math.min(.035, .012 / horizontal) : 0;
+    }
+    public static int specialCost(CombatForm form, boolean counter){
+        if(counter)return 12;
+        return switch(form){
+            case STAFF, DJEM_SO, JAR_KAI, TERAS_KASI -> 34;
+            case MAKASHI, VAAPAD, ATARU -> 28;
+            default -> 22;
+        };
+    }
+    public static int specialCooldown(CombatForm form, boolean counter){
+        return counter ? 24 : specialCost(form,false)*2;
+    }
+    public static boolean riposteWindow(long elapsed){return elapsed>=0&&elapsed<14;}
+    public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP||kind==FLIP||kind==FORWARD;}
     public static int duration(int kind){return kind==FEINT?7:isLeap(kind)?18:valid(kind)?14:0;}
     public static int cost(int kind){return kind==FEINT?7:kind==FLIP?28:kind==LEAP?24:valid(kind)?15:0;}
     public static int cooldown(int kind){return kind==FEINT?18:isLeap(kind)?48:valid(kind)?30:0;}
@@ -62,7 +77,7 @@ public final class TechniqueRules {
             held=down;
             if(pressed&&!pending){pending=true;remaining=3;}
             if(!pending)return NONE;
-            int direction=left!=right?(left?LEFT:RIGHT):forward&&ataru?LEAP:NONE;
+            int direction=left!=right?(left?LEFT:RIGHT):forward?(ataru?LEAP:FORWARD):NONE;
             if(direction!=NONE){pending=false;return direction;}
             if(remaining--==0){pending=false;return BACK;}
             return NONE;

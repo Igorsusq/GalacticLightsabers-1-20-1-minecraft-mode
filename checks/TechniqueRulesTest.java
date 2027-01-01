@@ -7,6 +7,22 @@ public final class TechniqueRulesTest{
    assert TechniqueRules.motion(kind,TechniqueRules.duration(kind)*.5F)>.99F;
   }
   assert !TechniqueRules.valid(0)&&!TechniqueRules.valid(6)&&TechniqueRules.canLeap(CombatForm.ATARU)&&!TechniqueRules.canLeap(CombatForm.SORESU);
+  for(double step:new double[]{0,.01,.25,1,16}){
+   double scaled=step*TechniqueRules.attackScale(step);
+   assert scaled>=0 && scaled<=.012001 && scaled<=step*.035001;
+  }
+  assert TechniqueRules.attackScale(.1)==.035;
+  assert TechniqueRules.riposteWindow(0)&&TechniqueRules.riposteWindow(13);
+  assert !TechniqueRules.riposteWindow(-1)&&!TechniqueRules.riposteWindow(14);
+  for(var form:CombatForm.values()){
+   assert TechniqueRules.specialCost(form,true)<TechniqueRules.specialCost(form,false);
+   assert TechniqueRules.specialCooldown(form,true)>14;
+   assert TechniqueRules.specialCooldown(form,false)>TechniqueRules.specialCooldown(form,true);
+  }
+  assert !TechniqueRules.valid(TechniqueRules.SPECIAL);
+  var roll=new TechniqueRules.EvadeInput();
+  assert roll.tick(true,true,false,false,true,false)==TechniqueRules.FORWARD;
+  assert roll.tick(true,false,false,false,true,false)==0;
   var input=new TechniqueRules.EvadeInput();
   assert input.tick(true,true,true,false,false,false)==TechniqueRules.LEFT;
   assert input.tick(true,false,true,false,false,false)==0;

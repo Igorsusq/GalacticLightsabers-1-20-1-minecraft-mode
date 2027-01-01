@@ -368,9 +368,9 @@ tasks.register('verifyEpicFightCapabilities') {
         def source = file('src/main/java/com/igorsusq/galacticlightsabers/combat/EpicSaberCombat.java').text
         (source =~ /builder\.newStyleCombo\(GL_([A-Z_]+), ([A-Z0-9_, ]+)\)/).each { match, form, moves ->
             def chain = moves.split(', ').toList()
-            assert chain.size() == 5 && chain[3].endsWith('DASH') && chain[4].contains('AIR')
+            assert chain.size() == 7 && chain[5].endsWith('DASH') && chain[6].contains('AIR')
             assert !combos.containsKey(form)
-            combos[form] = chain.take(3)
+            combos[form] = chain.take(5)
         }
         assert forms.size() >= 12 && forms.toSet() == combos.keySet()
         assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
