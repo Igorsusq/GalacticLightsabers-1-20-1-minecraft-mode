@@ -1,12 +1,10 @@
 {
-  "type": "epicfight:sword",
+  "type": "galacticlightsabers:saber",
   "attributes": {
     "common": {
       "impact": 1.15,
       "armor_negation": 4,
       "max_strikes": 1
     }
-  },
-  "can_lead_from_offhand": true,
-  "usable_in_offhand": true
+  }
 }

@@ -70,7 +70,7 @@ public final class SaberStrikes {
 
     public static void begin(ServerPlayer p, int id) {
         if(BladeBind.active(p)){BladeBind.press(p);return;}
-        if (!armed(p)) return;
+        if (EpicSaberCombat.controls(p) || !armed(p)) return;
         State s=states.computeIfAbsent(p, ignored->new State());
         long now=p.level().getGameTime();
         if (s.clock.busy(now)) return;
@@ -94,6 +94,7 @@ public final class SaberStrikes {
     @SubscribeEvent
     public static void vanilla(AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || !(event.getTarget() instanceof LivingEntity target)) return;
+        if (EpicSaberCombat.controls(p)) return;
         State s=states.get(p);
         if (s!=null && s.resolving==target) return;
         if ((s!=null && s.clock.busy(p.level().getGameTime())) ||
@@ -109,7 +110,7 @@ public final class SaberStrikes {
         State s=states.get(p);
         if (s==null || s.weapon==null) return;
         long now=p.level().getGameTime();
-        if (!armed(p) || (s.aerial?!CombatTechnique.aerialActive(p):CombatTechnique.active(p)) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
+        if (EpicSaberCombat.controls(p) || !armed(p) || (s.aerial?!CombatTechnique.aerialActive(p):CombatTechnique.active(p)) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
             s.clock.cancel();
             s.weapon=null;
             if(s.form!=null)ModNetwork.strike(p,s.form,-1);

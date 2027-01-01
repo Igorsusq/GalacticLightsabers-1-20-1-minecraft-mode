@@ -151,6 +151,7 @@ public class ClientForgeEvents {
         if(bound(player)){
             event.setSwingHand(false);event.setCanceled(true);ModNetwork.requestStrike(-1);return;
         }
+        if (com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(player)) return;
         var assisted = com.igorsusq.galacticlightsabers.combat.CombatTargeting.pick(player,
                 com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(player)&&!LightsaberItem.heldActive(player.getMainHandItem())?2.45:player.isCreative()?5:3.5,.42,target->true);
         if (assisted == null && mc.hitResult.getType() == HitResult.Type.BLOCK) return; // still mine blocks
@@ -178,6 +179,7 @@ public class ClientForgeEvents {
     }
 
     private static void animate(AbstractClientPlayer player, boolean active) {
+        if (com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(player)) active = false;
         Cue cue = CUES.remove(player);
         if (active && cue != null && cue.cut() > 0) playSwing(player);
         boolean guarding = active && (SaberGuard.raised(player)||com.igorsusq.galacticlightsabers.combat.TerasKasi.clientGuarding(player));

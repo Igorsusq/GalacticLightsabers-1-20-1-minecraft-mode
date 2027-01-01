@@ -235,6 +235,7 @@ public final class ModNetwork {
             ServerPlayer player=c.get().getSender();
             if(player==null||!player.isAlive()||player.isSpectator()||p.id<0||p.id>=CombatForm.values().length||CombatForm.safe(p.id)==CombatForm.STAFF)return;
             player.getPersistentData().putString(CombatForm.TAG,CombatForm.safe(p.id).name());
+            com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.refresh(player);
             CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->player),
                     new SyncCombatFormPacket(player.getId(),p.id));
         }

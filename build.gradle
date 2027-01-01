@@ -347,11 +347,11 @@ tasks.register('verifyEpicFightCapabilities') {
     doLast {
         def root = new File(processResources.destinationDir, 'data/galacticlightsabers/capabilities/weapons')
         def expected = [
-                blue_lightsaber: 'epicfight:sword',
-                green_lightsaber: 'epicfight:sword',
-                purple_lightsaber: 'epicfight:sword',
-                red_lightsaber: 'epicfight:longsword',
-                red_double_lightsaber: 'epicfight:greatsword'
+                blue_lightsaber: 'galacticlightsabers:saber',
+                green_lightsaber: 'galacticlightsabers:saber',
+                purple_lightsaber: 'galacticlightsabers:saber',
+                red_lightsaber: 'galacticlightsabers:saber',
+                red_double_lightsaber: 'galacticlightsabers:staff'
         ]
         expected.each { name, weaponType ->
             def file = new File(root, name + '.json')
@@ -360,7 +360,7 @@ tasks.register('verifyEpicFightCapabilities') {
             assert data.type == weaponType : "Wrong Epic Fight weapon type for ${name}"
             assert data.attributes?.common?.impact > 0 : "Missing Epic Fight impact for ${name}"
             assert data.attributes.common.max_strikes > 0 : "Missing Epic Fight strike count for ${name}"
-            assert data.containsKey('usable_in_offhand')
+            assert !data.containsKey('usable_in_offhand')
         }
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
     }
