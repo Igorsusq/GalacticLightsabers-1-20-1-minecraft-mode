@@ -206,8 +206,8 @@ public final class BladeEffects {
     private static void emit(Vec3 p,double now,int kind,Vec3 normal){
         if(bursts.size()>=36)bursts.removeFirst();
         Random random=new Random(Double.doubleToLongBits(p.x+p.z*13)^++burstSerial);
-        int count=switch(kind){case CLASH->36;case GUARD->23;case HIT->17;default->8;};
-        double scale=switch(kind){case CLASH->1;case GUARD->.8;case HIT->.69;default->.47;};
+        int count=switch(kind){case CLASH->26;case GUARD->18;case HIT->14;default->7;};
+        double scale=switch(kind){case CLASH->.82;case GUARD->.68;case HIT->.58;default->.42;};
         var sparks=new ArrayList<Spark>(count);
         for(int i=0;i<count;i++){
             Vec3 v=new Vec3(random.nextGaussian(),random.nextGaussian()+.35,random.nextGaussian()).normalize();
@@ -217,9 +217,9 @@ public final class BladeEffects {
                 if(dot<0)v=v.subtract(normal.scale(2*dot));
                 v=v.add(normal.scale(.28)).normalize();
             }
-            v=v.scale((.1+random.nextDouble()*.28)*scale);
+            v=v.scale((.075+random.nextDouble()*.19)*scale);
             sparks.add(new Spark(v,3.8+random.nextDouble()*(kind==SURFACE?4.5:7.8),
-                    (.017+random.nextDouble()*.025)*scale,.45+random.nextDouble()*1.25,
+                    (.012+random.nextDouble()*.018)*scale,.24+random.nextDouble()*.72,
                     random.nextBoolean()?0xff8a30:0xffb94d));
         }
         bursts.addLast(new Burst(p,now,kind,List.copyOf(sparks)));
@@ -248,15 +248,32 @@ public final class BladeEffects {
             double age=Math.max(0,now-burst.time);
             double scale=switch(burst.kind){case CLASH->1;case GUARD->.72;case HIT->.46;default->.19;};
             Vec3 p=transform(matrix,origin);
-            double life=burst.kind==SURFACE?1.1:2.4;
+            double life=burst.kind==CLASH?4.6:burst.kind==GUARD?3.2:burst.kind==SURFACE?1.1:2.4;
             if(age<life){
-                double k=BladeFxMath.fade(age,life),size=scale*(.52+.48*k);
-                ellipse(out,p,.94*size,.94*size,0xff7d27,(int)(210*k));
-                ellipse(out,p,.56*size,.56*size,0xffd48a,(int)(235*k));
-                ellipse(out,p,.23*size,.23*size,0xffffff,(int)(255*k));
-                if(burst.kind<=GUARD){
-                    ellipse(out,p,1.22*size,.059*size,0xfff2d3,(int)(240*k));
-                    ellipse(out,p,.049*size,.8*size,0xfff2d3,(int)(205*k));
+                double k=BladeFxMath.fade(age,life);
+                if(burst.kind==CLASH){
+                    // Brief white-hot contact flash with a fast expanding halo; no lingering lightning scribble.
+                    double pulse=Math.max(0,1-age/1.35);
+                    double ring=.16+age*.24;
+                    ellipse(out,p,ring,ring*.72,0xff8a32,(int)(205*k));
+                    ellipse(out,p,ring*.72,ring*.52,0xffffd0,(int)(185*k));
+                    ellipse(out,p,.22+.12*pulse,.22+.12*pulse,0xffffff,(int)(255*pulse));
+                    ellipse(out,p,.085+.055*pulse,.085+.055*pulse,0xfff7df,(int)(255*pulse));
+                    double ray=.30+.30*pulse;
+                    int rayAlpha=(int)(220*pulse);
+                    ellipse(out,p,ray,.018,0xffffff,rayAlpha);
+                    ellipse(out,p,.018,ray,0xffffff,rayAlpha);
+                    ellipse(out,p,ray*.70,.012,0xffe6ae,(int)(150*pulse));
+                    ellipse(out,p,.012,ray*.70,0xffe6ae,(int)(150*pulse));
+                }else{
+                    double size=scale*(.52+.48*k);
+                    ellipse(out,p,.76*size,.76*size,0xff7d27,(int)(185*k));
+                    ellipse(out,p,.40*size,.40*size,0xffd48a,(int)(215*k));
+                    ellipse(out,p,.16*size,.16*size,0xffffff,(int)(245*k));
+                    if(burst.kind==GUARD){
+                        ellipse(out,p,.92*size,.035*size,0xfff2d3,(int)(180*k));
+                        ellipse(out,p,.03*size,.58*size,0xfff2d3,(int)(160*k));
+                    }
                 }
             }
             for(Spark spark:burst.sparks){
