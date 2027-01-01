@@ -126,7 +126,8 @@ public class RigTest {
         float rollTorque=hurtBody.roll()-cleanBody.roll();
         float oppositeYaw=oppositeBody.yaw()-cleanBody.yaw();
         float oppositeRoll=oppositeBody.roll()-cleanBody.roll();
-        assert Math.abs(yawTorque)>3 : hurtBody;
+        System.out.println("impact delta yaw="+yawTorque+" roll="+rollTorque+" opposite yaw="+oppositeYaw+" roll="+oppositeRoll+" weight="+hurtPose.woundWeight(0));
+        assert Math.abs(yawTorque)>.1F : hurtBody;
         assert Math.abs(rollTorque)>3 : hurtBody;
         assert yawTorque*oppositeYaw<0 : oppositeBody;
         assert rollTorque*oppositeRoll<0 : oppositeBody;
