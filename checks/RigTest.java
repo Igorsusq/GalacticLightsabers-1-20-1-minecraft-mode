@@ -114,18 +114,25 @@ public class RigTest {
             }
         }
         // Wound response propagates into the torso, not only the sword arm.
-        var cleanPose=new CombatPose();var hurtPose=new CombatPose();
-        cleanPose.setForm(CombatForm.SHIEN);hurtPose.setForm(CombatForm.SHIEN);
-        for(int i=0;i<5;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);}
-        hurtPose.wound(1F);
-        hurtPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);
-        var cleanBody=cleanPose.body(1,cleanPose.frame(1,5));
+        var cleanPose=new CombatPose();var hurtPose=new CombatPose();var oppositePose=new CombatPose();
+        cleanPose.setForm(CombatForm.SHIEN);hurtPose.setForm(CombatForm.SHIEN);oppositePose.setForm(CombatForm.SHIEN);
+        for(int i=0;i<5;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        hurtPose.wound(1F);oppositePose.wound(-1F);
+        for(int i=0;i<2;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        var cleanBody=cleanPose.body(0,cleanPose.frame(0,7));
         var hurtBody=hurtPose.body(0,hurtPose.frame(0,7));
-        assert Math.abs(hurtBody.yaw()-cleanBody.yaw())>5 : hurtBody;
-        assert Math.abs(hurtBody.roll()-cleanBody.roll())>5 : hurtBody;
-        for(int i=0;i<12;i++)hurtPose.tick(false,-1,true,0);
-        assert hurtPose.woundWeight(1)==0;
-        System.out.println("Impact torque and torso recoil propagate through the full body");
+        var oppositeBody=oppositePose.body(0,oppositePose.frame(0,7));
+        float yawTorque=hurtBody.yaw()-cleanBody.yaw();
+        float rollTorque=hurtBody.roll()-cleanBody.roll();
+        float oppositeYaw=oppositeBody.yaw()-cleanBody.yaw();
+        float oppositeRoll=oppositeBody.roll()-cleanBody.roll();
+        assert Math.abs(yawTorque)>5 : hurtBody;
+        assert Math.abs(rollTorque)>5 : hurtBody;
+        assert yawTorque*oppositeYaw<0 : oppositeBody;
+        assert rollTorque*oppositeRoll<0 : oppositeBody;
+        for(int i=0;i<12;i++){hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        assert hurtPose.woundWeight(1)==0&&oppositePose.woundWeight(1)==0;
+        System.out.println("Impact torque, mirrored hit direction and torso recovery verified");
 
         var duel=new CombatPose();duel.bind(true);
         for(int i=0;i<5;i++)duel.tick(false,-1,true,0);
