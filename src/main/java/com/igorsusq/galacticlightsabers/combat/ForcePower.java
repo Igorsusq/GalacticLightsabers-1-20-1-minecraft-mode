@@ -173,7 +173,7 @@ public final class ForcePower {
                 Vec3 offset=bolt.position().subtract(w.origin);double d=offset.length();
                 if(d>radius||w.hit.contains(bolt.getUUID())||bolt.getOwner()==w.caster)continue;
                 double power=w.radial?ForceConeRules.radialStrength(d,offset.y):GuardRules.pushStrength(d,offset.normalize().dot(w.axis));
-                if(power>0&&bolt.reflect(w.caster,true))w.hit.add(bolt.getUUID());
+                if(power>0&&level.clip(new net.minecraft.world.level.ClipContext(w.origin,bolt.position(),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,w.caster)).getType()==net.minecraft.world.phys.HitResult.Type.MISS&&bolt.reflect(w.caster,true))w.hit.add(bolt.getUUID());
             }
             for(var t:level.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(w.origin,w.origin).inflate(radius+1))){
                 if(t==w.caster||w.hit.contains(t.getUUID()))continue;

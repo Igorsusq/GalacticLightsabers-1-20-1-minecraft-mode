@@ -23,6 +23,14 @@ public final class TechniqueRulesTest{
   var roll=new TechniqueRules.EvadeInput();
   assert roll.tick(true,true,false,false,true,false)==TechniqueRules.FORWARD;
   assert roll.tick(true,false,false,false,true,false)==0;
+  int aimed=0;
+  for(int i=0;i<10000;i++)if(TechniqueRules.aimedReflection(i/10000F))aimed++;
+  assert aimed==7000;
+  assert TechniqueRules.bindPressure(35,100,0,30,0)==36;
+  assert TechniqueRules.bindPressure(-35,0,100,0,30)==-36;
+  assert TechniqueRules.bindPressure(0,100,100,0,0)==0;
+  for(int a=0;a<=100;a++)for(int b=0;b<=100;b++)
+    assert TechniqueRules.bindPressure(0,a,b,0,0)==-TechniqueRules.bindPressure(0,b,a,0,0);
   var input=new TechniqueRules.EvadeInput();
   assert input.tick(true,true,true,false,false,false)==TechniqueRules.LEFT;
   assert input.tick(true,false,true,false,false,false)==0;

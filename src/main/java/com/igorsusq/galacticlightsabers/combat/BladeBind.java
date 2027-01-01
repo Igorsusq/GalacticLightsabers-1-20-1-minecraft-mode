@@ -49,7 +49,11 @@ public final class BladeBind {
         if(!duel.intact())return false;
         for(var e:List.of(a,b)){
             PAIRS.put(e,duel);NEXT.put(e,now+GuardRules.BIND_COOLDOWN);
-            if(e instanceof ServerPlayer p)SaberStrikes.interrupt(p);
+            if(e instanceof ServerPlayer p){
+                SaberStrikes.interrupt(p);
+                var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(p,yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+                if(patch!=null&&EpicSaberCombat.controls(p))patch.playAnimationSynchronized(SaberChoreography.BIND,0);
+            }
             if(e instanceof FactionCombatant npc)npc.stagger();
             SaberGuard.spendTechnique(e,8);
             ModNetwork.bind(e,true);
@@ -72,7 +76,7 @@ public final class BladeBind {
             var position=a.getEyePosition().lerp(b.getEyePosition(),.5).add(0,-.35,0);
             if(a.level() instanceof net.minecraft.server.level.ServerLevel level)
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,position.x,position.y,position.z,6,.12,.12,.12,.04);
-            pressure=Math.max(-36,Math.min(36,pressure+(SaberGuard.energy(a)-SaberGuard.energy(b))/15+(bonusA-bonusB)/8));
+            pressure=TechniqueRules.bindPressure(pressure,SaberGuard.energy(a),SaberGuard.energy(b),bonusA,bonusB);
             if(Math.abs(pressure)>=5){
                 LivingEntity loser=pressure>0?b:a,winner=pressure>0?a:b;
                 var away=loser.position().subtract(winner.position()).multiply(1,0,1).normalize();

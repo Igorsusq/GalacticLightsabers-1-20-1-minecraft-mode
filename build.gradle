@@ -375,7 +375,7 @@ tasks.register('verifyEpicFightCapabilities') {
         assert forms.size() >= 12 && forms.toSet() == combos.keySet()
         assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
         def animationRoot = new File(processResources.destinationDir, 'assets/galacticlightsabers/animmodels/animations/saber')
-        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect'].each { name ->
+        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect','bind'].each { name ->
             def clip = new groovy.json.JsonSlurper().parse(new File(animationRoot,name+'.json'))
             assert clip.animation.size()==20
             clip.animation.each { joint ->
@@ -383,7 +383,7 @@ tasks.register('verifyEpicFightCapabilities') {
                 assert joint.transform.every { it.size()==16 && it.every { v -> v instanceof Number } }
             }
         }
-        logger.lifecycle("Verified 7 authored saber animation tracks.")
+        logger.lifecycle("Verified 8 authored saber animation tracks.")
         logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
     }

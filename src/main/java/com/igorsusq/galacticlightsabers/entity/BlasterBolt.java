@@ -52,9 +52,9 @@ public final class BlasterBolt extends ThrowableProjectile {
         if(!(level() instanceof ServerLevel level)||isRemoved()||getOwner()==defender||rebounds>=4)return false;
         Vec3 origin=position();
         Vec3 aim=getOwner() instanceof LivingEntity old&&old.isAlive()?old.getEyePosition().subtract(origin):getDeltaMovement().scale(-1);
-        if(defender.getRandom().nextFloat()>=.70F){
+        if(!com.igorsusq.galacticlightsabers.combat.TechniqueRules.aimedReflection(defender.getRandom().nextFloat())){
             // Deliberate angular miss, independent of the selected target's distance.
-            aim=aim.normalize().yRot((defender.getRandom().nextBoolean()?1:-1)*.62F).add(0,.15,0);
+            aim=aim.normalize().yRot((defender.getRandom().nextBoolean()?1:-1)*1.12F).add(0,.15,0);
         }
         if(aim.lengthSqr()<1e-8)aim=defender.getLookAngle();
         aim=aim.normalize();
@@ -68,6 +68,7 @@ public final class BlasterBolt extends ThrowableProjectile {
     }
     @Override protected void onHitEntity(EntityHitResult hit){
         if(!(level() instanceof ServerLevel level)||isRemoved())return;
+        setPos(hit.getLocation().x,hit.getLocation().y,hit.getLocation().z);
         if(hit.getEntity() instanceof LivingEntity target){
             if(SaberGuard.reflectBolt(target,this))return;
             target.hurt(damageSources().thrown(this,getOwner()),5F);

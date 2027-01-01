@@ -43,7 +43,7 @@ public final class EpicSaberCombat {
     private static final java.util.WeakHashMap<ServerPlayer,Long> DODGED=new java.util.WeakHashMap<>();
     private static final java.util.WeakHashMap<ServerPlayer,Integer> DIRECTION=new java.util.WeakHashMap<>();
     static void direction(ServerPlayer p,int direction){DIRECTION.put(p,direction);}
-    static boolean perfectDodge(ServerPlayer p){long now=p.level().getGameTime();return DODGED.getOrDefault(p,-100L)+14>now;}
+    static boolean perfectDodge(ServerPlayer p){long now=p.level().getGameTime();return DODGED.getOrDefault(p,-100L)+24>now;}
     static void consumeDodge(ServerPlayer p){DODGED.remove(p);}
     private static final java.util.UUID ATTACK_GATE =
             java.util.UUID.fromString("5b06991e-787f-448e-88ad-07d2e7fb97ac");
@@ -78,8 +78,8 @@ public final class EpicSaberCombat {
                     } else if(LightsaberItem.heldActive(p.getMainHandItem())&&controls(p)&&patch.getEntityState().canBasicAttack()){
                         int direction=DIRECTION.getOrDefault(p,0);
                         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
-                        if(direction!=0&&p.onGround()&&!p.isSprinting()&&form!=CombatForm.JAR_KAI&&form!=CombatForm.STAFF&&form!=CombatForm.TERAS_KASI){
-                            patch.playAnimationSynchronized(SaberChoreography.directional(direction),0);
+                        if(direction!=0&&p.onGround()&&!p.isSprinting()){
+                            patch.playAnimationSynchronized(SaberChoreography.directional(form,direction),0);
                             attack.setCanceled(true);
                         }
                     }

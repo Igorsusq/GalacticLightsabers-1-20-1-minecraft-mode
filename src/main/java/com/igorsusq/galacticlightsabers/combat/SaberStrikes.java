@@ -39,7 +39,7 @@ public final class SaberStrikes {
         var s=states.get(p);return s!=null&&s.clock.bladeContact(p.level().getGameTime())&&p.getInventory().selected==s.slot&&LightsaberItem.heldActive(p.getMainHandItem())&&(s.form!=CombatForm.JAR_KAI||LightsaberItem.dual(p));}
     static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
-        return !ForceEffects.restrained(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
+        return !SaberGuard.broken(p) && !ForceEffects.restrained(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
                 && (LightsaberItem.heldActive(p.getMainHandItem())||TerasKasi.selected(p))
                 && !TerasKasi.guarding(p)&&!SaberThrow.active(p);
     }

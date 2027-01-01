@@ -32,11 +32,12 @@ final class SaberSpecials {
         if (patch == null) return;
         long now = player.level().getGameTime();
         long remaining = READY.getOrDefault(player, 0L) - now;
-        if (remaining > 0) {
+        boolean dodge = EpicSaberCombat.perfectDodge(player) && form != CombatForm.TERAS_KASI;
+        if (remaining > 0 && !dodge) {
             player.displayClientMessage(Component.translatable("combat.galacticlightsabers.recovery", (remaining+19)/20), true);
             return;
         }
-        boolean counter = (SaberGuard.canRiposte(player, now)||EpicSaberCombat.perfectDodge(player)) && form != CombatForm.TERAS_KASI;
+        boolean counter = (SaberGuard.canRiposte(player, now)||dodge) && form != CombatForm.TERAS_KASI;
         int cost = specialCost(form, counter);
         if (!SaberGuard.spendTechnique(player, cost)) {
             player.displayClientMessage(Component.translatable("combat.galacticlightsabers.need_energy", cost), true);

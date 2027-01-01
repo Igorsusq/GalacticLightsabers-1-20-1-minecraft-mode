@@ -222,6 +222,7 @@ public class ClientForgeEvents {
             SaberHolster.clear();
             NpcClothLayer.clear();
             TechniqueClient.clear();
+            lastDirection=-1;
             EVADE_INPUT.reset();
             IMPACTS.clear();BINDS.clear();
             BladeLights.update(null, java.util.List.of());

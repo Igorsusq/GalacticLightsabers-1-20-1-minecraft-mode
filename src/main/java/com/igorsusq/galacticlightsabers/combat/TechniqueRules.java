@@ -4,6 +4,10 @@ package com.igorsusq.galacticlightsabers.combat;
 public final class TechniqueRules {
     public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6, FLIP=7, FORWARD=8, SPECIAL=9;
     private TechniqueRules(){}
+    public static boolean aimedReflection(float roll){return roll>=0 && roll<.70F;}
+    public static int bindPressure(int previous,int a,int b,int bonusA,int bonusB){
+        return Math.max(-36,Math.min(36,previous+(a-b)/15+(bonusA-bonusB)/8));
+    }
     public static double attackScale(double horizontal){
         return horizontal > 0 ? Math.min(.035, .012 / horizontal) : 0;
     }

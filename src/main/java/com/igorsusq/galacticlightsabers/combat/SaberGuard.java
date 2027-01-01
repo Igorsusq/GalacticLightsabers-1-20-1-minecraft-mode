@@ -72,8 +72,9 @@ public final class SaberGuard {
     public static boolean spendTechnique(LivingEntity e,int cost){if(cost<=0||energy(e)<cost)return false;set(e,energy(e)-cost);return true;}
     private static final WeakHashMap<LivingEntity,Long> BROKEN=new WeakHashMap<>();
     public static boolean broken(LivingEntity e){return BROKEN.getOrDefault(e,Long.MIN_VALUE)>e.level().getGameTime();}
-    private static void spend(LivingEntity e){
-        int before=energy(e);set(e,Math.max(0,before-GuardRules.cost(style(e))));
+    private static void spend(LivingEntity e){spendGuard(e,GuardRules.cost(style(e)));}
+    private static void spendGuard(LivingEntity e,int cost){
+        int before=energy(e);set(e,Math.max(0,before-cost));
         if(before>0&&energy(e)==0){
             BROKEN.put(e,e.level().getGameTime()+20);e.stopUsingItem();BladeBind.cancel(e);
             e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,20,2,false,false));
@@ -269,10 +270,10 @@ public final class SaberGuard {
         if(!contact&&defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant
                 &&defender.getRandom().nextFloat()<.65F)contact=true;
         if(!contact||energy(defender)<12||!bolt.reflect(defender,false))return false;
-        spendTechnique(defender,12);feedback(defender,true,true);
+        spendGuard(defender,12);feedback(defender,true,true);
         if(defender instanceof ServerPlayer p&&EpicSaberCombat.controls(p)){
             var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(p,yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
-            if(patch!=null)patch.playAnimationSynchronized(SaberChoreography.DEFLECT,0);
+            if(patch!=null&&!broken(defender))patch.playAnimationSynchronized(SaberChoreography.DEFLECT,0);
         }else if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc)npc.parry();
         return true;
     }
