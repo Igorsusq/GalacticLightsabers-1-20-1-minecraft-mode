@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.HumanoidArm;
+import java.util.WeakHashMap;
 
 final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends HumanoidMobRenderer<T, PloRenderer.Model<T>> {
     private static final ResourceLocation SKIN = new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/entity/plo_koon.png");
@@ -29,12 +30,45 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
     static final class Model<T extends PathfinderMob & FactionCombatant> extends PlayerModel<T> {
         private CombatPose.Frame frame,second;
         private float weight;
+        private final WeakHashMap<T, MotionState> motionStates=new WeakHashMap<>();
+        private static final class MotionState {
+            int tick=Integer.MIN_VALUE;
+            float lastForward,lastLateral,pitch,roll,pitchVelocity,rollVelocity;
+            void update(PathfinderMob entity) {
+                if(tick==entity.tickCount)return;
+                tick=entity.tickCount;
+                float dx=(float)(entity.getX()-entity.xo),dz=(float)(entity.getZ()-entity.zo);
+                float heading=entity.yBodyRot*(float)Math.PI/180F;
+                float lateral=dx*(float)Math.cos(heading)+dz*(float)Math.sin(heading);
+                float forward=-dx*(float)Math.sin(heading)+dz*(float)Math.cos(heading);
+                float targetPitch=clamp(-forward*52F-(forward-lastForward)*24F,-10F,10F);
+                float targetRoll=clamp(lateral*48F+(lateral-lastLateral)*22F,-9F,9F);
+                lastForward=forward;lastLateral=lateral;
+                // A damped spring gives the torso a little follow-through after
+                // stopping or changing direction instead of snapping upright.
+                pitchVelocity+=(targetPitch-pitch)*.22F;
+                rollVelocity+=(targetRoll-roll)*.22F;
+                pitchVelocity*=.68F;rollVelocity*=.68F;
+                pitch+=pitchVelocity;roll+=rollVelocity;
+            }
+            private static float clamp(float value,float min,float max){return Math.max(min,Math.min(max,value));}
+        }
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(T trainer, float walk, float amount, float age, float yaw, float pitch) {
             ArticulatedModel.clear(this);
-            body.zRot=0;
+            body.zRot=head.zRot=0;
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
+            // Low-amplitude idle motion prevents a perfectly rigid mannequin stance.
+            // It is faded out by locomotion and combat pose weights, never layered over a strike.
+            float idle = 1F - Math.min(1F, amount * 2.2F);
+            float breath = (float)Math.sin(age * .075F);
+            float settle = (float)Math.sin(age * .037F + .8F);
+            body.xRot += breath * .012F * idle;
+            body.yRot += settle * .008F * idle;
+            head.yRot += settle * .012F * idle;
+            rightArm.zRot += breath * .006F * idle;
+            leftArm.zRot -= breath * .006F * idle;
             var state = ClientForgeEvents.trainerPose(trainer);
             float partial = Math.max(0, Math.min(1, age-trainer.tickCount));
             frame = state == null ? null : state.frame(partial, age, yaw, pitch);
@@ -57,13 +91,20 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             }
             var feet=state.feet(partial);
             float plant=weight*Math.max(state.techniqueWeight(partial),1-Math.min(1,amount*1.6F));
-            ArticulatedModel.configure(this,frame,second,state.dualWeight(partial),feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
-            // Keep a subtle torso response to actual strafing, independent of the swing.
-            float heading=trainer.yBodyRot*(float)Math.PI/180;
-            float lateral=(float)((trainer.getX()-trainer.xo)*Math.cos(heading)+(trainer.getZ()-trainer.zo)*Math.sin(heading));
-            body.zRot+=Math.max(-.13F,Math.min(.13F,lateral*.60F))*weight;
             blend(rightLeg,feet.main(),plant);
             blend(leftLeg,feet.support(),plant);
+            ArticulatedModel.configure(this,frame,second,state.dualWeight(partial),feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
+            // Movement inertia is tracked per NPC, not per shared renderer model.
+            // It affects both travel and combat, but combat poses retain priority.
+            MotionState motion=motionStates.computeIfAbsent(trainer,ignored->new MotionState());
+            motion.update(trainer);
+            float motionBlend=1F-.78F*weight;
+            body.xRot+=rad(motion.pitch)*motionBlend;
+            body.zRot+=rad(motion.roll)*motionBlend;
+            head.zRot-=rad(motion.roll*.12F)*motionBlend;
+            // Keep solved arm rotations intact so both grips stay on one rigid hilt.
+
+
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
@@ -101,6 +142,3 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
-
-
-

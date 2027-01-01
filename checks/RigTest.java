@@ -113,6 +113,35 @@ public class RigTest {
                 }
             }
         }
+        // Wound response propagates into the torso, not only the sword arm.
+        var cleanPose=new CombatPose();var hurtPose=new CombatPose();var oppositePose=new CombatPose();
+        cleanPose.setForm(CombatForm.SHIEN);hurtPose.setForm(CombatForm.SHIEN);oppositePose.setForm(CombatForm.SHIEN);
+        for(int i=0;i<5;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        hurtPose.wound(1F);oppositePose.wound(-1F);
+        for(int i=0;i<2;i++){cleanPose.tick(false,-1,true,0);hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        var cleanBody=cleanPose.body(0,cleanPose.frame(0,7));
+        var hurtBody=hurtPose.body(0,hurtPose.frame(0,7));
+        var oppositeBody=oppositePose.body(0,oppositePose.frame(0,7));
+        float yawTorque=hurtBody.yaw()-cleanBody.yaw();
+        float rollTorque=hurtBody.roll()-cleanBody.roll();
+        float oppositeYaw=oppositeBody.yaw()-cleanBody.yaw();
+        float oppositeRoll=oppositeBody.roll()-cleanBody.roll();
+        var cleanFeet=cleanPose.feet(0);var hurtFeet=hurtPose.feet(0);var oppositeFeet=oppositePose.feet(0);
+        float mainBrace=hurtFeet.main().yaw()-cleanFeet.main().yaw();
+        float oppositeMainBrace=oppositeFeet.main().yaw()-cleanFeet.main().yaw();
+        float supportBrace=hurtFeet.support().yaw()-cleanFeet.support().yaw();
+        float oppositeSupportBrace=oppositeFeet.support().yaw()-cleanFeet.support().yaw();
+        assert mainBrace*oppositeMainBrace<0 : hurtFeet;
+        assert supportBrace*oppositeSupportBrace<0 : hurtFeet;
+        System.out.println("impact delta yaw="+yawTorque+" roll="+rollTorque+" opposite yaw="+oppositeYaw+" roll="+oppositeRoll+" foot brace="+mainBrace+"/"+supportBrace);
+        assert Math.abs(yawTorque)>.1F : hurtBody;
+        assert Math.abs(rollTorque)>3 : hurtBody;
+        assert yawTorque*oppositeYaw<0 : oppositeBody;
+        assert rollTorque*oppositeRoll<0 : oppositeBody;
+        for(int i=0;i<12;i++){hurtPose.tick(false,-1,true,0);oppositePose.tick(false,-1,true,0);}
+        assert hurtPose.woundWeight(1)==0&&oppositePose.woundWeight(1)==0;
+        System.out.println("Impact torque, mirrored hit direction and torso recovery verified");
+
         var duel=new CombatPose();duel.bind(true);
         for(int i=0;i<5;i++)duel.tick(false,-1,true,0);
         assert duel.pressure(1)==1;grips(duel.frame(1,5),1);
@@ -124,6 +153,30 @@ public class RigTest {
         }
         assert duel.pressure(1)==0&&duel.woundWeight(1)==0;
         System.out.println("Spine anchors, bind recovery and wound reaction OK");
+        Point ankle=new Point(0,10,0),toe=new Point(0,12,-2);
+        assert ArticulatedRig.ankle(ankle,10,15,-9).sub(ankle).length()<1e-6;
+        assert ArticulatedRig.ankle(toe,8,15,-9).sub(toe).length()<1e-6;
+        assert ArticulatedRig.ankle(toe,12,15,0).sub(ankle).rx(15).add(ankle).sub(toe).length()<1e-6;
+        var staffPose=new CombatPose();
+        staffPose.setForm(CombatForm.STAFF);
+        staffPose.setStaff(true);
+        for(int i=0;i<8;i++)staffPose.tick(false,-1,true,0);
+        var readyStaff=staffPose.frame(1,8);
+        assert staffItem(readyStaff,1,-15.8).z()<0 : readyStaff;
+        for(int cut=1;cut<=CombatForm.CUTS;cut++){
+            Arc previous=staffPose.arc(1);
+            staffPose.tick(false,-1,true,cut);
+            assert abs(previous.side()-staffPose.arc(0).side())<.0001;
+            for(int i=0;i<=CombatForm.STAFF.impact(cut);i++){
+                if(i>0)staffPose.tick(false,-1,true,0);
+                for(float pt:new float[]{0,.25F,.5F,.75F,1}){
+                    var pose=staffPose.frame(pt,i+pt);
+                    staffGrips(pose,1);staffGrips(pose,-1);
+                }
+            }
+            assert staffPose.arc(0).focus()>.999F;
+        }
+        System.out.println("Ankle pivot, staff clearance and chained contact verified");
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {
@@ -167,5 +220,3 @@ public class RigTest {
         assert back< -1.95;
     }
 }
-
-

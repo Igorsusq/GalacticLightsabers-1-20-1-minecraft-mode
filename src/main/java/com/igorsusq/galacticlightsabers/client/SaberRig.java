@@ -71,8 +71,10 @@ final class SaberRig {
                 +33*a.lift()+19*a.overhead()+23*reactionLift+2*focus-.50*elevation,-31,76);
         if(staff){
             // Staff blocks brace the hilt; a parry rotates both blades across the incoming strike.
-            bearing=clamp(bearing+19*deflect+8*guard*recoil+covered*32,-72,72);
-            rise=clamp(rise+12*reactionLift-10*guard*recoil-covered*27,-31,70);
+            // Keep the rear blade across the front of the body at rest.
+            double brace=covered*covered*(3-2*covered);
+            bearing=clamp(bearing*(1-brace)+brace*(72-9*guard+.18*look)+34*deflect,-79,79);
+            rise=clamp(rise*(1-brace)+brace*(22+23*guard-.32*elevation)+36*reactionLift,-31,73);
         }
         float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
                 +12*deflect+.35*look,-32,32);
@@ -87,6 +89,7 @@ final class SaberRig {
         }
         double dip=clamp(25+covered*.55*s.arm().pitch()-30*reach-30*a.lift()-14*guard+12*recoil
                 +breath+.45*elevation,-42,31);
+        if(staff)dip=clamp(dip-14*covered-9*reach,-42,18);
         double shoulderSweep=clamp(25*a.side()+9*a.wrist()+covered*.65*s.arm().yaw()+18*deflect,-24-14*grip,24+14*grip);
         Point preferred=FORWARD.rx(dip).ry(shoulderSweep);
         Point axis=FORWARD.rx(-rise).ry(bearing);
@@ -149,4 +152,3 @@ final class SaberRig {
                 deg(atan2(-v.x*v.y,k-v.x*v.x)));
     }
 }
-

@@ -120,11 +120,23 @@ final class FormMotion {
         float w = envelope(t, 0, contact-span, contact+span);
         float f = envelope(t, contact-span, contact+span, 1);
         float v = envelope(t, 0, contact, 1);
+        // Offset shoulder preparation and wrist recovery from the blade sweep.
+        // Both offsets vanish at contact and at the clip boundaries.
+        float load=envelope(t,0,contact*.38F,contact);
+        float release=envelope(t,contact,contact+(1-contact)*.42F,1);
+        w+=.12F*load*(1-w);
+        f+=.14F*release*(1-f);
         float e = w-f;
         if (form == CombatForm.ATARU || form == CombatForm.VAAPAD)
             e += .52F * envelope(t, contact+span, contact+span+(1-contact-span)*.52F, 1);
         float q = envelope(t, 0, contact*.33F, contact*.78F);
-        if(form==CombatForm.STAFF)return staffPath(cut,t,contact,w,f,v,q);
+        if(form==CombatForm.STAFF){
+            Arc line=staffPath(cut,t,contact,w,f,v,q);
+            float lead=(cut%2==0?-1:1);
+            return new Arc(.78F*line.side(),.84F*line.lift(),line.reach(),
+                    .68F*line.wrist()+lead*(.26F*load-.38F*release),
+                    .76F*line.overhead());
+        }
         if (cut >= 7) return finish(form,cut,t,contact,w,f,v,q);
         if (cut >= 4) return secondPhrase(form, cut, t, contact, w, f, v, q);
         return switch(form) {
@@ -326,4 +338,3 @@ final class FormMotion {
         };
     }
 }
-

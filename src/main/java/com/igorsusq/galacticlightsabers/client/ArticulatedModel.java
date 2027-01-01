@@ -84,12 +84,17 @@ public final class ArticulatedModel {
         try{
             part.translateAndRotate(stack);
             var pose=stack.last();
-            float[] rings=l.arm?new float[]{0,2,4,5,6,7,8,9.5f,11,12}:new float[]{0,2,4,5,6,7,8,10,12};
+            float[] rings=l.arm?new float[]{0,2,4,5,6,7,8,9.5f,11,12}:new float[]{0,2,4,5,6,7,8,9,10,11,12};
             float[][][] p=new float[rings.length][][];
             CombatPose.Angles chest=l.width==8?new CombatPose.Angles((float)Math.toDegrees(part.xRot),
                     (float)Math.toDegrees(part.yRot),(float)Math.toDegrees(part.zRot)):null;
             for(int i=0;i<rings.length;i++){
                 p[i]=ring(l,rings[i]);
+                if(!l.arm && chest==null && rings[i]>8.5F)for(float[] xyz:p[i]){
+                    var v=ArticulatedRig.ankle(new SaberRig.Point(xyz[0],xyz[1],xyz[2]),rings[i],
+                            (float)Math.toDegrees(part.xRot),(float)Math.toDegrees(part.zRot));
+                    xyz[0]=(float)v.x();xyz[1]=(float)v.y();xyz[2]=(float)v.z();
+                }
                 if(chest!=null)for(float[] xyz:p[i]){
                     var v=ArticulatedRig.spine(new SaberRig.Point(xyz[0],xyz[1],xyz[2]),chest,rings[i]);
                     xyz[0]=(float)v.x();xyz[1]=(float)v.y();xyz[2]=(float)v.z();

@@ -21,9 +21,9 @@ import org.lwjgl.glfw.GLFW;
 public class ClientModEvents {
     static boolean animationsEnabled;
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
-        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),ctx->Boolean.getBoolean("galacticlightsabers.experimentalGeoPlo")?new PloGeoRenderer(ctx):new PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>(ctx));
-        e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),ctx->Boolean.getBoolean("galacticlightsabers.experimentalGeoSith")?new SithGeoRenderer<>(ctx,"geo/entity/maul.geo.json","textures/entity/darth_maul.png","animations/entity/maul.animation.json"):new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>(ctx));
-        e.registerEntityRenderer(ModEntities.DARTH_SIDIOUS.get(),ctx->Boolean.getBoolean("galacticlightsabers.experimentalGeoSith")?new SithGeoRenderer<>(ctx,"geo/entity/sidious.geo.json","textures/entity/darth_sidious.png","animations/entity/sidious.animation.json"):new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthSidious>(ctx));
+        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>::new);
+        e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>::new);
+        e.registerEntityRenderer(ModEntities.DARTH_SIDIOUS.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthSidious>::new);
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
         e.registerEntityRenderer(ModEntities.THROWN_SABER.get(),ThrownSaberRenderer::new);
     }
