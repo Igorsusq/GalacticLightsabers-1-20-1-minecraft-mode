@@ -73,8 +73,8 @@ final class SaberRig {
             // Staff blocks brace the hilt; a parry rotates both blades across the incoming strike.
             // Keep the rear blade across the front of the body at rest.
             double brace=covered*covered*(3-2*covered);
-            bearing=clamp(bearing*(1-brace)+brace*(72-9*guard+.18*look)+16*deflect,-79,79);
-            rise=clamp(rise*(1-brace)+brace*(22+23*guard-.32*elevation)+12*reactionLift,-31,70);
+            bearing=clamp(bearing*(1-brace)+brace*(72-9*guard+.18*look)+34*deflect,-79,79);
+            rise=clamp(rise*(1-brace)+brace*(22+23*guard-.32*elevation)+36*reactionLift,-31,73);
         }
         float turn=(float)clamp(covered*s.torso()*.94+(17+5*grip)*a.side()-15*reach-5*guard
                 +12*deflect+.35*look,-32,32);
