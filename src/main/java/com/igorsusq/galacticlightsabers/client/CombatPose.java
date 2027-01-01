@@ -43,7 +43,7 @@ final class CombatPose {
         counterTurn-=hitSide*hit*10F;
         // The chest briefly folds under impact, then the recoil envelope restores the guard.
         float impactFold=hit*(8F+4F*Math.abs(hitSide))+impact*2.5F;
-        float lean=frame.lean()+9*brace-16*hit+17*tuck+15*land-8*(technique==4?dodge:0)-impactFold;
+        float lean=3.5F*transfer(partial)+frame.lean()+9*brace-16*hit+17*tuck+15*land-8*(technique==4?dodge:0)-impactFold;
         return new Angles(lean,frame.turn()+counterTurn,
                 Math.max(-20,Math.min(20,roll)));
     }
@@ -102,7 +102,7 @@ final class CombatPose {
         oldFree = free;
         free = approach(free, freeHand, 1F/3);
         oldGrip = grip;
-        grip = approach(grip, freeHand && !form.oneHanded(), 1F/3);
+        grip = approach(grip, freeHand && (staff || !form.oneHanded()), 1F/3);
         oldGuard = guard;
         guard = approach(guard, raised, .5F);
         oldRecoil = recoil;
@@ -164,8 +164,11 @@ final class CombatPose {
             return carryAge >= carryDuration ? Arc.REST : Arc.REST.plus(carry, 1-smooth((carryAge+partial)/carryDuration));
         float t = progress(partial);
         float contact = (float)attackForm.impact(cut)/attackForm.duration(cut);
-        return FormMotion.attack(attackForm, cut, t, contact, attackVariant)
-                .plus(carry, 1-smooth(t/.20F));
+        Arc next=FormMotion.attack(attackForm, cut, t, contact, attackVariant);
+        if(carryAge>=carryDuration || carry.equals(Arc.REST))return next;
+        // Interrupted strokes share one motion budget. Finish blending before impact.
+        float mix=smooth(t/Math.min(contact*.72F, (float)carryDuration/attackForm.duration(cut)));
+        return Arc.REST.plus(carry,1-mix).plus(next,mix);
     }
 
     Arc arc(float partial){
@@ -213,6 +216,14 @@ final class CombatPose {
                 base.wrist,base.knee*(1+.24F*pressure(partial)+.32F*woundWeight(partial)+.18F*drive+.38F*leapTuck(partial)+.3F*leapLanding(partial)),base.followThrough);
     }
 
+    // Load the back leg before the weapon moves through centre, then settle
+    // over the lead foot while the wrists finish the cut.
+    private float transfer(float partial){
+        if(blocking||clip()==IDLE)return 0;
+        float t=progress(partial),c=(float)attackForm.impact(cut)/attackForm.duration(cut);
+        return envelope(t,c*.38F,c+(1-c)*.13F,1)-.62F*envelope(t,0,c*.32F,c);
+    }
+
     record Footwork(Angles main,Angles support){}
     Footwork feet(float partial){
         Arc a=arc(partial);
@@ -222,6 +233,7 @@ final class CombatPose {
             case ATARU -> 1.18F;case SHIEN -> .86F;case DJEM_SO -> 1.04F;
             case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;case JAR_KAI -> .92F;case STAFF -> 1.10F;case TERAS_KASI -> 1.28F;
         };
+        float step=transfer(partial)*weight*(1-pressure(partial));
         float lateral=(float)Math.tanh(a.side())*weight;
         // The pelvis counter-rotates against the shoulder line. Each hip drives
         // its own leg, while the independent hand/hilt solver keeps its anchors.
@@ -241,10 +253,10 @@ final class CombatPose {
         float impactSide=hitSide*stumble;
         // The struck-side foot braces while the opposite foot makes a small
         // counter-step. Mirroring the hit direction mirrors the recovery.
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-12*brace+14*stumble-66*tuck-22*land-12*move,
+        return new Footwork(new Angles(-6*step-13*drive+5*load+5*g+7*r-kick-12*brace+14*stumble-66*tuck-22*land-12*move,
                         6*lateral-4*g+11*tuck-hipTurn+8*impactSide,
                         -5-4*g-4*lateral+22*side-7*tuck-5*stumble),
-                new Angles(10*drive-4*load-5*g-5*r+11*brace-10*stumble-39*tuck+17*land+10*move,
+                new Angles(4*step+10*drive-4*load-5*g-5*r+11*brace-10*stumble-39*tuck+17*land+10*move,
                         -7*lateral+5*g-8*tuck-hipTurn-6*impactSide,
                         5+4*g-4*lateral+14*side+5*tuck+8*stumble));
     }
@@ -292,5 +304,3 @@ final class CombatPose {
         return SaberRig.solve(a,off,0,g,recoil(partial),age,-yaw,pitch,-deflect*.85F,reactionLift*.65F,false,true);
     }
 }
-
-

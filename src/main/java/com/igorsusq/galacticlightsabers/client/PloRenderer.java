@@ -56,7 +56,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
         Model(ModelPart root) { super(root, false); }
         @Override public void setupAnim(T trainer, float walk, float amount, float age, float yaw, float pitch) {
             ArticulatedModel.clear(this);
-            body.zRot=0;
+            body.zRot=head.zRot=0;
             attackTime = 0;
             super.setupAnim(trainer,walk,amount,age,yaw,pitch);
             // Low-amplitude idle motion prevents a perfectly rigid mannequin stance.
@@ -91,6 +91,8 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             }
             var feet=state.feet(partial);
             float plant=weight*Math.max(state.techniqueWeight(partial),1-Math.min(1,amount*1.6F));
+            blend(rightLeg,feet.main(),plant);
+            blend(leftLeg,feet.support(),plant);
             ArticulatedModel.configure(this,frame,second,state.dualWeight(partial),feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
             // Movement inertia is tracked per NPC, not per shared renderer model.
             // It affects both travel and combat, but combat poses retain priority.
@@ -100,10 +102,9 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
             body.xRot+=rad(motion.pitch)*motionBlend;
             body.zRot+=rad(motion.roll)*motionBlend;
             head.zRot-=rad(motion.roll*.12F)*motionBlend;
-            rightArm.zRot-=rad(motion.roll*.18F)*motionBlend;
-            leftArm.zRot-=rad(motion.roll*.18F)*motionBlend;
-            blend(rightLeg,feet.main(),plant);
-            blend(leftLeg,feet.support(),plant);
+            // Keep solved arm rotations intact so both grips stay on one rigid hilt.
+
+
             rightPants.copyFrom(rightLeg);leftPants.copyFrom(leftLeg);
             rightSleeve.copyFrom(rightArm);
             leftSleeve.copyFrom(leftArm);
@@ -141,6 +142,3 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
         private static float rad(float value) { return (float)Math.toRadians(value); }
     }
 }
-
-
-

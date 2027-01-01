@@ -15,6 +15,15 @@ final class ArticulatedRig {
         float u=t<=6?t/6:(end-t)/(end-6);
         return 6*u*(1-u)*(t<=6?1f/6:-1f/(end-6));
     }
+    // Rotate the shoe round the ankle, gradually countering shin tilt.
+    // The ankle centre stays fixed and the toe follows the leg during a kick.
+    static SaberRig.Point ankle(SaberRig.Point point,float t,float pitch,float roll){
+        float w=CombatPose.smooth((t-8.5F)/3.5F);
+        var pivot=new SaberRig.Point(0,10,0);
+        return point.sub(pivot).rz(-w*Math.max(-16,Math.min(16,roll)))
+                .rx(-w*Math.max(-22,Math.min(22,pitch))).add(pivot);
+    }
+
     static float twist(float t){
         float u=Math.max(0,Math.min(1,(t-7.5f)/3.5f));
         return u*u*(3-2*u);
@@ -60,4 +69,3 @@ final class ArticulatedRig {
         return new Limb(root, joint, end);
     }
 }
-

@@ -153,6 +153,30 @@ public class RigTest {
         }
         assert duel.pressure(1)==0&&duel.woundWeight(1)==0;
         System.out.println("Spine anchors, bind recovery and wound reaction OK");
+        Point ankle=new Point(0,10,0),toe=new Point(0,12,-2);
+        assert ArticulatedRig.ankle(ankle,10,15,-9).sub(ankle).length()<1e-6;
+        assert ArticulatedRig.ankle(toe,8,15,-9).sub(toe).length()<1e-6;
+        assert ArticulatedRig.ankle(toe,12,15,0).sub(ankle).rx(15).add(ankle).sub(toe).length()<1e-6;
+        var staffPose=new CombatPose();
+        staffPose.setForm(CombatForm.STAFF);
+        staffPose.setStaff(true);
+        for(int i=0;i<8;i++)staffPose.tick(false,-1,true,0);
+        var readyStaff=staffPose.frame(1,8);
+        assert staffItem(readyStaff,1,-15.8).z()<0 : readyStaff;
+        for(int cut=1;cut<=CombatForm.CUTS;cut++){
+            Arc previous=staffPose.arc(1);
+            staffPose.tick(false,-1,true,cut);
+            assert abs(previous.side()-staffPose.arc(0).side())<.0001;
+            for(int i=0;i<=CombatForm.STAFF.impact(cut);i++){
+                if(i>0)staffPose.tick(false,-1,true,0);
+                for(float pt:new float[]{0,.25F,.5F,.75F,1}){
+                    var pose=staffPose.frame(pt,i+pt);
+                    staffGrips(pose,1);staffGrips(pose,-1);
+                }
+            }
+            assert staffPose.arc(0).focus()>.999F;
+        }
+        System.out.println("Ankle pivot, staff clearance and chained contact verified");
         int count=0;
         double miss=0,back=-99;
         for(var form:CombatForm.values()) {
@@ -196,5 +220,3 @@ public class RigTest {
         assert back< -1.95;
     }
 }
-
-
