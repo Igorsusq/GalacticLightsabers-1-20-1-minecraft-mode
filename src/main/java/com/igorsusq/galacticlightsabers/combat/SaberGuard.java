@@ -65,6 +65,7 @@ public final class SaberGuard {
     private static CombatForm style(LivingEntity e){
         return e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc?npc.combatForm():LightsaberItem.effective(e,CombatForm.fromName(e.getPersistentData().getString(CombatForm.TAG)));
     }
+    public static boolean spendTechnique(LivingEntity e,int cost){if(cost<=0||energy(e)<cost)return false;set(e,energy(e)-cost);return true;}
     private static void spend(LivingEntity e){set(e,Math.max(0,energy(e)-GuardRules.cost(style(e))));}
     @SubscribeEvent public static void restore(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event){
         var e=event.getEntity();
@@ -110,7 +111,7 @@ public final class SaberGuard {
     }
     private static void recoil(LivingEntity target, LivingEntity other, double amount) {
         target.knockback(amount, other.getX()-target.getX(), other.getZ()-target.getZ());
-        if (target instanceof ServerPlayer) target.hurtMarked = true;
+        if (target instanceof ServerPlayer p){target.hurtMarked = true;SaberStrikes.interrupt(p);}
         if (target instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer) trainer.stagger();
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -140,9 +141,9 @@ public final class SaberGuard {
         }
         if(defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc){
             if(!npc.bladeContact())return;
-        }else if(!defender.swinging || defender.swingingArm != InteractionHand.MAIN_HAND&&style(defender)!=CombatForm.JAR_KAI
-                || defender.swingTime > 4 || defender.swingTime < -1)return;
-        if(attacker instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc&&npc.combatForm()==CombatForm.TERAS_KASI)return;
+        }else if(defender instanceof ServerPlayer p){if(!SaberStrikes.bladeContact(p))return;}
+        else return;
+        if(attacker instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant npc&&npc.combatForm()==CombatForm.TERAS_KASI||attacker instanceof ServerPlayer p&&!SaberStrikes.bladeContact(p))return;
         event.setCanceled(true);
         if (defender instanceof ServerPlayer player) SaberStrikes.interrupt(player);
         LAST_CLASH.put(defender, new Clash(attacker.getId(), tick));

@@ -94,7 +94,7 @@ final class SaberAnimations {
             if(type==TransformType.ROTATION&&(name.equals("rightLeg")||name.equals("leftLeg"))){
                 var legs=pose.feet(partial);
                 var a=name.equals(left?"leftLeg":"rightLeg")?legs.main():legs.support();
-                float sign=left?-1:1, k=(float)Math.PI/180*plant*CombatPose.smooth(before+(weight-before)*partial);
+                float sign=left?-1:1, k=(float)Math.PI/180*Math.max(plant,pose.techniqueWeight(partial))*CombatPose.smooth(before+(weight-before)*partial);
                 return base.add(new Vec3f(a.pitch()*k,sign*a.yaw()*k,sign*a.roll()*k));
             }
             float blend = CombatPose.smooth(before + (weight-before)*partial);

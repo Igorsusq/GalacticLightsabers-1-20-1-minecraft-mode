@@ -9,6 +9,9 @@ final class CombatPose {
     private int sinceSwing = RESET_AFTER + 1, lastSwing = -1, cut, attackVariant, reactionSerial;
     private final int[] variants=new int[CombatForm.CUTS+1];
     private boolean blocking,dualRequested,staff;
+    private int technique,techniqueAge;
+    void technique(int kind,int age){technique=kind;techniqueAge=age;}
+    float techniqueWeight(float partial){return com.igorsusq.galacticlightsabers.combat.TechniqueRules.motion(technique,techniqueAge+partial);}
     private float oldDual,dual;
     void setDual(boolean value){dualRequested=value;}
     void setStaff(boolean value){staff=value;}
@@ -113,7 +116,7 @@ final class CombatPose {
     float progress(float partial) { return Math.min(1, (sinceSwing + partial) / attackForm.duration(cut)); }
     boolean started() { return sinceSwing == 0; }
 
-    Arc arc(float partial) {
+    private Arc baseArc(float partial) {
         if (blocking || clip()==IDLE)
             return carryAge >= 2 ? Arc.REST : Arc.REST.plus(carry, 1-smooth((carryAge+partial)/2));
         float t = progress(partial);
@@ -122,6 +125,19 @@ final class CombatPose {
                 .plus(carry, 1-smooth(t/.20F));
     }
 
+    Arc arc(float partial){
+        Arc base=baseArc(partial);
+        float dual=dualWeight(partial);
+        if(dual>0&&clip()!=IDLE&&clip()!=BLOCK){
+            float drive=1-dual*(1-com.igorsusq.galacticlightsabers.combat.DualBladeRules.drive(cut,false));
+            base=Arc.REST.plus(base,drive);
+        }
+        float w=techniqueWeight(partial);
+        if(w<=0)return base;
+        int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
+        if(technique==1)return base.plus(new Arc(.68F,.52F,.13F,.55F,.20F,0,.2F),w);
+        return base.plus(new Arc(direction*.70F,technique==5?.85F:-.23F,-.15F,direction*.60F,.1F),w);
+    }
     record JointStyle(float elbow,float wrist,float knee,float followThrough){}
     JointStyle joints(float partial){
         JointStyle base=switch(clip()==IDLE||blocking?form:attackForm){
@@ -158,8 +174,11 @@ final class CombatPose {
         float load=(float)Math.tanh(a.lift())*weight;
         // Pure animation: opposite-foot support and opening of the stance.
         float kick=(form==CombatForm.TERAS_KASI&&clip()!=IDLE&&clip()!=BLOCK&&cut%3==0)?48*drive:0;
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick,6*lateral-4*g,-5-4*g-4*lateral),
-                new Angles(10*drive-4*load-5*g-5*r,-7*lateral+5*g,5+4*g-4*lateral));
+        float move=technique==1?0:techniqueWeight(partial);
+        float side=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique)*move;
+        float jump=technique==5?move:0;
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-38*jump-12*move,6*lateral-4*g,-5-4*g-4*lateral+22*side),
+                new Angles(10*drive-4*load-5*g-5*r-22*jump+10*move,-7*lateral+5*g,5+4*g-4*lateral+14*side));
     }
 
     record Angles(float pitch, float yaw, float roll) {
@@ -193,13 +212,13 @@ final class CombatPose {
                 main.hand,main.axis,main.elbowMain,elbow);
     }
     Frame offhandFrame(float partial,float age,float yaw,float pitch){
-        Arc primary=arc(partial);
+        Arc primary=baseArc(partial);
         // An independent mirrored attack: odd cuts lead with the main blade,
         // even cuts lead with the support blade; every third cut crosses.
-        float lead=cut%2==0?1F:.60F;
+        float lead=com.igorsusq.galacticlightsabers.combat.DualBladeRules.drive(cut,true);
         float g=guard(partial);
         Arc a=new Arc(primary.side()*lead,-primary.lift()*.72F,primary.reach()*lead,
-                -primary.wrist()*.82F,primary.overhead()*.65F,0,primary.stroke());
+                -primary.wrist()*.82F*lead,primary.overhead()*.65F*lead,primary.focus()*lead,primary.stroke()*lead);
         Stance off=FormMotion.ready(CombatForm.JAR_KAI).toward(FormMotion.guard(CombatForm.JAR_KAI),g);
         return SaberRig.solve(a,off,0,g,recoil(partial),age,-yaw,pitch,-deflect*.85F,reactionLift*.65F);
     }

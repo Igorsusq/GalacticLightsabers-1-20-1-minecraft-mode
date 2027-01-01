@@ -53,7 +53,7 @@ final class PloRenderer<T extends PathfinderMob & FactionCombatant> extends Huma
                 body.xRot+=rad(7)*push*weight;
             }
             var feet=state.feet(partial);
-            float plant=weight*(1-Math.min(1,amount*1.6F));
+            float plant=weight*Math.max(state.techniqueWeight(partial),1-Math.min(1,amount*1.6F));
             ArticulatedModel.configure(this,frame,feet,state.joints(partial),1,false,weight,state.supportWeight(partial)*(1-push),plant);
             // Keep a subtle torso response to actual strafing, independent of the swing.
             float heading=trainer.yBodyRot*(float)Math.PI/180;

@@ -67,5 +67,12 @@
   "gui.galacticlightsabers.abilities.heal": "Force Heal",
   "gui.galacticlightsabers.abilities.choke": "Force Choke",
   "gui.galacticlightsabers.abilities.super_jump": "Force Jump",
-  "gui.galacticlightsabers.abilities.locked_jedi": "Jedi only"
+  "gui.galacticlightsabers.abilities.locked_jedi": "Jedi only",
+  "item.galacticlightsabers.sand_cloak": "Sand cloak",
+  "item.galacticlightsabers.dark_cloak": "Dark cloak",
+  "item.galacticlightsabers.grey_cloak": "Grey cloak",
+  "tooltip.galacticlightsabers.cloak": "Animated cloak • cosmetic chest equipment",
+  "key.galacticlightsabers.feint": "Saber feint",
+  "key.galacticlightsabers.evade": "Combat evade / Ataru leap",
+  "key.galacticlightsabers.offhand": "Toggle offhand saber"
 }

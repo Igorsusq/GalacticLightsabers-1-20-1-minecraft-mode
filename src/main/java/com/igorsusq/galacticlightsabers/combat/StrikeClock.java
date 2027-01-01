@@ -24,6 +24,7 @@ public final class StrikeClock {
         ready=now+form.duration(cut);
         return cut;
     }
+    public boolean bladeContact(long now){return last!=null&&now>=previous&&DuelChoreography.bladeContact(last,cut,(int)(now-previous));}
     public boolean busy(long now) { return now<ready; }
     public boolean consume(long now) {
         if (contact<0 || now<contact) return false;

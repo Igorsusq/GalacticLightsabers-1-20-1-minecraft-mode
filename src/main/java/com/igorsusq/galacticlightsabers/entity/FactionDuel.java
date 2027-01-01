@@ -62,7 +62,7 @@ final class FactionDuel {
         self.getLookControl().setLookAt(target,40,40);self.lookAt(target,40,40);self.setYBodyRot(self.getYRot());
         var stack=self.getMainHandItem();
         if(!(stack.getItem() instanceof LightsaberItem item))return;
-        if(SaberThrow.active(self)){self.getNavigation().stop();return;}
+        if(SaberThrow.active(self)||CombatTechnique.active(self)){self.getNavigation().stop();return;}
         long now=self.level().getGameTime();
         double distance=self.distanceTo(target);
         boolean visible=self.hasLineOfSight(target);
@@ -185,6 +185,10 @@ final class FactionDuel {
             npc.setCombatForm(sidious?CombatForm.VAAPAD:maul?(rear?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
             self.startUsingItem(InteractionHand.MAIN_HAND);guardUntil=age+npc.combatForm().guardTicks();nextAction=guardUntil;
             return;
+        }
+        if(!riposte&&distance>=1.8&&self.getRandom().nextFloat()<.12F){
+            int kind=self.getRandom().nextBoolean()?TechniqueRules.FEINT:orbit>0?TechniqueRules.RIGHT:TechniqueRules.LEFT;
+            if(CombatTechnique.npc(self,kind,npc.combatForm())){nextAction=age+TechniqueRules.duration(kind);return;}
         }
         CombatForm form=sidious?CombatForm.VAAPAD:maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
                 rear?CombatForm.STAFF:CombatForm.JUYO):(self.getRandom().nextFloat()<.32F?CombatForm.SHIEN:CombatForm.DJEM_SO);

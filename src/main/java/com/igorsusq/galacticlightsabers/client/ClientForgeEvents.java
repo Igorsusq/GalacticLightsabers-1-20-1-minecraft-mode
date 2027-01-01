@@ -181,12 +181,20 @@ public class ClientForgeEvents {
             TRAINERS.clear();
             SaberHolster.clear();
             NpcClothLayer.clear();
+            TechniqueClient.clear();
             IMPACTS.clear();
             BladeLights.update(null, java.util.List.of());
             return;
         }
 
         if (minecraft.isPaused()) return;
+        while(ClientModEvents.FEINT.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FEINT);
+        while(ClientModEvents.EVADE.consumeClick())if(minecraft.screen==null){
+            var opt=minecraft.options;
+            int kind=opt.keyLeft.isDown()?2:opt.keyRight.isDown()?3:opt.keyUp.isDown()&&CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG))==CombatForm.ATARU?5:4;
+            ModNetwork.technique(kind);
+        }
+        while(ClientModEvents.OFFHAND.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.OFFHAND);
         while (ClientModEvents.OPEN_COMBAT_FORMS.consumeClick()) {
             if (minecraft.screen == null) minecraft.setScreen(new CombatFormScreen(CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG))));
         }
@@ -209,11 +217,14 @@ public class ClientForgeEvents {
             if (entity instanceof LivingEntity trainer && trainer instanceof FactionCombatant && !trainer.isRemoved()) wielders.add(trainer);
         for (var player : wielders) {
             SaberHolster.tick(player);
+            NpcClothLayer.tick(player);
             var stack = player.getMainHandItem();
             boolean active = player.isAlive() && !player.isSpectator()
                     && stack.getItem() instanceof LightsaberItem && LightsaberItem.heldActive(stack);
             if (player instanceof AbstractClientPlayer client) animate(client, active||com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client));
-            else if (player instanceof FactionCombatant) {NpcClothLayer.tick(player);animateTrainer(player, active);}
+            else if (player instanceof FactionCombatant) animateTrainer(player, active);
+            if(player instanceof AbstractClientPlayer client)TechniqueClient.apply(player,pose(client));
+            else if(player instanceof FactionCombatant)TechniqueClient.apply(player,trainerPose(player));
             if (!active) {
                 if(!(player instanceof AbstractClientPlayer client&&com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client)))IMPACTS.remove(player);
                 HumSound old = HUMS.remove(player.getUUID());

@@ -67,5 +67,12 @@
   "gui.galacticlightsabers.abilities.heal": "Исцеление Силой",
   "gui.galacticlightsabers.abilities.choke": "Удушение Силой",
   "gui.galacticlightsabers.abilities.super_jump": "Прыжок Силы",
-  "gui.galacticlightsabers.abilities.locked_jedi": "Только джедаи"
+  "gui.galacticlightsabers.abilities.locked_jedi": "Только джедаи",
+  "item.galacticlightsabers.sand_cloak": "Песочный плащ",
+  "item.galacticlightsabers.dark_cloak": "Тёмный плащ",
+  "item.galacticlightsabers.grey_cloak": "Серый плащ",
+  "tooltip.galacticlightsabers.cloak": "Подвижный плащ • косметический нагрудный слот",
+  "key.galacticlightsabers.feint": "Финт световым мечом",
+  "key.galacticlightsabers.evade": "Боевой уворот / прыжок Атару",
+  "key.galacticlightsabers.offhand": "Второй меч: включить / выключить"
 }

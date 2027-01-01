@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.function.Supplier;
 
 public final class ModNetwork {
-    private static final String PROTOCOL="25";
+    private static final String PROTOCOL="26";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"main"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     private record Contact(double x,double y,double z,int kind,int attacker,int defender){}
@@ -54,7 +54,19 @@ public final class ModNetwork {
     public static void belt(ServerPlayer player,ItemStack first,ItemStack second){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->player),new Belt(player.getId(),first,second));
     }
+    private record TechniqueInput(int kind){}
+    private record TechniqueCue(int entity,int kind){}
+    public static void technique(int kind){CHANNEL.sendToServer(new TechniqueInput(kind));}
+    public static void techniqueCue(net.minecraft.world.entity.LivingEntity e,int kind){
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->e),new TechniqueCue(e.getId(),kind));
+    }
     public static void register(){
+        CHANNEL.messageBuilder(TechniqueInput.class,15,NetworkDirection.PLAY_TO_SERVER)
+                .encoder((p,b)->b.writeByte(p.kind)).decoder(b->new TechniqueInput(b.readUnsignedByte()))
+                .consumerMainThread((p,c)->{var player=c.get().getSender();if(player!=null)com.igorsusq.galacticlightsabers.combat.CombatTechnique.request(player,p.kind);}).add();
+        CHANNEL.messageBuilder(TechniqueCue.class,16,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((p,b)->b.writeVarInt(p.entity).writeByte(p.kind)).decoder(b->new TechniqueCue(b.readVarInt(),b.readUnsignedByte()))
+                .consumerMainThread((p,c)->com.igorsusq.galacticlightsabers.client.TechniqueClient.receive(p.entity,p.kind)).add();
         CHANNEL.messageBuilder(Belt.class,14,NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((p,b)->b.writeVarInt(p.id).writeItem(p.first).writeItem(p.second))
                 .decoder(b->new Belt(b.readVarInt(),b.readItem(),b.readItem()))

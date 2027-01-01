@@ -39,16 +39,23 @@ final class NpcClothLayer<T extends LivingEntity,M extends HumanoidModel<T>> ext
     NpcClothLayer(RenderLayerParent<T,M> parent){super(parent);}
     @Override public void render(PoseStack pose,MultiBufferSource buffers,int light,T e,float walk,float amount,
             float partial,float age,float yaw,float pitch){
-        if(e.isInvisible()||e.isSpectator())return;
+        if(e.isInvisible()||e.isSpectator()||e.isFallFlying()||e.isSwimming())return;
+        int playerColor=-1;
+        if(e instanceof net.minecraft.world.entity.player.Player){
+            if(!(e.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).getItem() instanceof com.igorsusq.galacticlightsabers.item.CloakItem cloak))return;
+            playerColor=cloak.color();
+        }
         State s=STATES.computeIfAbsent(e,State::new);
         boolean sidious=e instanceof DarthSidious,maul=e instanceof DarthMaul;
-        float length=sidious?1.35F:maul?.91F:1.04F;
-        float width=sidious?.64F:maul?.50F:.55F;
+        float length=playerColor>=0?1.32F:sidious?1.35F:maul?.91F:1.04F;
+        float width=playerColor>=0?.64F:sidious?.64F:maul?.50F:.55F;
         float flare=sidious?.18F:.13F;
         int red=sidious?46:maul?57:96,green=sidious?44:maul?39:73,blue=sidious?51:maul?40:48;
+        if(playerColor>=0){red=playerColor>>16&255;green=playerColor>>8&255;blue=playerColor&255;}
         pose.pushPose();
         try{
             getParentModel().body.translateAndRotate(pose);
+            if(e.isCrouching())pose.translate(0,.04,.055);
             var matrix=pose.last();
             var out=buffers.getBuffer(CLOTH);
             for(int row=0;row<ClothMotion.ROWS;row++)for(int col=0;col<ClothMotion.COLS;col++){
