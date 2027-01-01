@@ -12,8 +12,8 @@ final class CloneRenderer extends HumanoidMobRenderer<CloneTrooper,PlayerModel<C
             @Override public void setupAnim(CloneTrooper e,float limb,float amount,float age,float yaw,float pitch){
                 super.setupAnim(e,limb,amount,age,yaw,pitch);
                 if(e.isAggressive()){
-                    rightArm.xRot=-1.52F+head.xRot;rightArm.yRot=-.10F+head.yRot;
-                    leftArm.xRot=-1.37F+head.xRot;leftArm.yRot=.43F+head.yRot;
+                    rightArm.xRot=-1.52F+head.xRot-.15F*attackTime;rightArm.yRot=-.10F+head.yRot;
+                    leftArm.xRot=-1.37F+head.xRot-.09F*attackTime;leftArm.yRot=.43F+head.yRot;
                 }
                 rightSleeve.copyFrom(rightArm);leftSleeve.copyFrom(leftArm);
             }

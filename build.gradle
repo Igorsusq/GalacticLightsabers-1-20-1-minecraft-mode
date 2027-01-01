@@ -383,6 +383,17 @@ tasks.register('verifyEpicFightCapabilities') {
                 assert joint.transform.every { it.size()==16 && it.every { v -> v instanceof Number } }
             }
         }
+        def assets = new File(processResources.destinationDir, 'assets/galacticlightsabers')
+        def cloneSkin = javax.imageio.ImageIO.read(new File(assets,'textures/entity/clone_trooper.png'))
+        assert cloneSkin.width==64 && cloneSkin.height==64
+        def blasterModel = new groovy.json.JsonSlurper().parse(new File(assets,'models/item/blaster.json'))
+        assert blasterModel.elements.size()>=12 && !blasterModel.parent
+        blasterModel.elements.each { el ->
+            assert el.from.size()==3 && el.to.size()==3
+            assert (0..2).every { i -> el.from[i]>=0 && el.to[i]<=16 && el.from[i]<el.to[i] }
+            assert el.faces.size()==6
+        }
+        logger.lifecycle("Verified clone skin and blaster geometry.")
         logger.lifecycle("Verified 8 authored saber animation tracks.")
         logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")

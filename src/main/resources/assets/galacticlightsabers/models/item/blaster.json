@@ -1,5 +1,4 @@
 {
-  "parent": "minecraft:item/generated",
   "textures": {
     "particle": "minecraft:block/gray_concrete",
     "body": "minecraft:block/gray_concrete",
@@ -663,5 +662,7 @@
         0.9
       ]
     }
-  }
+  },
+  "gui_light": "front",
+  "ambientocclusion": false
 }
