@@ -30,11 +30,13 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.minecraftforge.net/' }
     maven { url 'https://maven.kosmx.dev/' }
+    maven { url 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:${player_animator_version}")
+    implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:${geckolib_version}")
 }
 
 
@@ -84,6 +86,20 @@ tasks.register('verifySaberAssets') {
         }
         def skin = javax.imageio.ImageIO.read(new File(assets, 'textures/entity/plo_koon.png'))
         assert skin.width == 64 && skin.height == 64
+        def ploGeometry = readJson('geo/plo_koon.geo.json')['minecraft:geometry'][0]
+        def ploBones = ploGeometry.bones.collect { it.name } as Set
+        assert ploBones.size() == ploGeometry.bones.size() && ploBones.size() >= 16
+        assert ploGeometry.bones.every { !it.parent || ploBones.contains(it.parent) }
+        assert ['right_hand_item','left_hand_item','right_belt','left_belt','head'].every { ploBones.contains(it) }
+        def ploAnimations = readJson('animations/plo_koon.animation.json').animations
+        def expectedClips = ['idle','walk','ready','ready_walk','guard','push'] + (1..12).collect { "cut_${it}" }
+        assert expectedClips.every { ploAnimations.containsKey("animation.plo_koon.${it}".toString()) }
+        ploAnimations.each { name, animation ->
+            assert animation.animation_length > 0 && ploBones.containsAll(animation.bones.keySet())
+            animation.bones.each { bone, tracks -> tracks.each { channel, keys ->
+                assert keys.keySet().every { t -> t.toDouble() >= 0 && t.toDouble() <= animation.animation_length.toDouble() }
+            } }
+        }
         def maulSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_maul.png'))
         assert maulSkin.width==64 && maulSkin.height==64
         def sidiousSkin=javax.imageio.ImageIO.read(new File(assets,'textures/entity/darth_sidious.png'))

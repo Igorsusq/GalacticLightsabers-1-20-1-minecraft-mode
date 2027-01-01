@@ -1,4 +1,4 @@
-# Galactic Lightsabers 0.2.9-preview
+# Galactic Lightsabers 0.3.1-preview
 
 Тестовая версия для Minecraft Java 1.20.1, Forge 47.2.0, Java 17.
 Основа проекта — Igorsusq/GalacticLightsabers-1-20-1-minecraft-mode, коммит a39c3d1.
@@ -6,9 +6,10 @@
 ## Установка
 
 1. Убери предыдущий JAR Galactic Lightsabers из папки mods тестового профиля. Оставь только одну версию.
-2. Скопируй galacticlightsabers-0.2.9-preview.jar в mods.
-3. Для стойки, блока и двенадцати ударов от третьего лица добавь туда же [playerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar). Без библиотеки от третьего лица используются стандартные движения игрока. Анимации от первого лица работают через Forge независимо от библиотеки.
-4. Запусти игру через профиль Forge. В сетевой игре установи одинаковую версию Galactic Lightsabers на клиент и сервер.
+2. Скопируй актуальный `galacticlightsabers-0.3.1-preview.jar` в `mods`.
+3. Установи [PlayerAnimator для Forge 1.20.1](https://maven.kosmx.dev/dev/kosmx/player-anim/player-animation-lib-forge/1.0.2-rc1+1.20/player-animation-lib-forge-1.0.2-rc1+1.20.jar) для анимаций рук игрока от третьего лица.
+4. Установи GeckoLib 4.8.6 для Forge 1.20.1: [версия 4.8.6](https://modrinth.com/mod/geckolib/version/l8N3pwg6). Он объявлен обязательной зависимостью сборки 0.3.1-preview.
+5. Запусти игру через профиль Forge. В сетевой игре установи одинаковые версии мода и обеих библиотек на клиент и сервер.
 
 ## Выносливость и Сила
 
@@ -156,3 +157,54 @@ Faster procedural multi-scale arcs, travelling thickness pulses, intermittent br
 - R toggles the primary blade; Shift+R toggles the staff rear blade independently. T selects Teräs Käsi; V guards while unarmed or holding an inactive/non-saber item. G throws/recalls an active saber after choosing the ability in J.
 - Spawn eggs in the mod tab; commands: `/summon galacticlightsabers:plo_koon` and `/summon galacticlightsabers:darth_maul`.
 - Faction hostility and form checks are automated; gameplay, shaders, decal occlusion and NPC animation appearance require a real client test.
+
+
+## Анимационный стек 0.3.1
+
+- **PlayerAnimator** остаётся слоем анимации игрока: стойки, руки, корпус и переходы в F5.
+- **GeckoLib 4.8.6** — основной инструмент для keyframe-анимаций отдельных NPC/моделей, предметов и будущих анимированных частей экипировки.
+- **Blockbench** — редактор моделей и ключевых кадров, не runtime-зависимость. Экспорт моделей выполняется в GeckoLib/Bedrock JSON.
+- **Собственная процедурная система** остаётся для IK рук, точек хвата, ног, переноса веса, тайминга попаданий и серверной логики. Не переносить серверную боевую механику в клиентские анимации.
+- **AzureLib не подключать вместе с GeckoLib**: это альтернативный движок на основе GeckoLib, а не обязательное дополнение. Два параллельных animation runtime увеличат риск конфликтов и не дадут пользы текущему ригу.
+
+### План интеграции GeckoLib
+
+1. Сначала подтвердить разрешение зависимости и успешную Forge-сборку с GeckoLib 4.8.6.
+2. Создать отдельные Blockbench geo/animation assets для NPC, не удаляя существующие текстуры и PlayerModel.
+3. Подключать GeckoLib по одному визуальному слою за раз; сначала тестовая модель/плащ, затем боевые NPC.
+4. Перенести синхронизацию в уже существующие серверные события удара/блока/парирования. Клиент воспроизводит анимацию, сервер остаётся источником истины.
+5. Проверить dedicated server, F5, сетевую задержку и производительность при нескольких NPC.
+
+Другие runtime-библиотеки пока не добавлять. Для текущей задачи достаточно GeckoLib + PlayerAnimator + существующих процедурных IK/анимаций. Дополнительный движок (AzureLib/Epic Fight) дублировал бы уже имеющуюся систему.
+
+### 0.3.1-preview.1 — экспериментальный GeckoLib renderer Пло Куна
+
+- GeckoLib 4.8.6 и PlayerAnimator сохраняются. Модель использует исходный скин, 16 костей, отдельные локти/колени и точки крепления двух мечей. Добавлены циклы покоя, ходьбы, боевой ходьбы, стойки, блока и толчка, а также 12 тестовых клипов ударов.
+- В обычном запуске сохраняется прежний `PloRenderer`. Для визуальной проверки добавьте `-Dgalacticlightsabers.experimentalGeoPlo=true` в аргументы JVM клиента и перезапустите игру. Чтобы вернуться к прежнему рендереру, удалите аргумент. Эксперимент ещё не имеет проверенной точности двуручного IK, процедурных плащей и всех спецприёмов.
+- Время начала NPC-удара теперь синхронизировано с сервером для всех трёх NPC; клиент не начинает просроченный удар сначала. Протокол обновлён до 28: клиент и сервер должны использовать одну сборку.
+- Вспышки парирования/столкновения используют ближайшие отрезки свежих клинков после кадра, когда есть надёжные визуальные данные; fallback — серверная точка. Это не изменение правила нанесения урона.
+- Плавнее затухание отменённой атаки и вход в блок; ротация равноприоритетных NPC в одной линии атаки, без прерывания уже начатой атаки союзника.
+
+Проверка в игре перед продвижением из preview: Пло Кун в обычном и экспериментальном вариантах, ходьба/стойка/блок/все виды ударов, повторный удар, меч на поясе/в руке, offhand, бросок, дуэль с Молом и Сидиусом, F5 и отдельный сервер. Контроллеры и ресурсы — первый прототип, не финальная хореография.
+
+
+## GeckoLib 4.8.6 — NPC controller prototype
+
+Plo Koon, Darth Maul and Darth Sidious now implement GeckoLib's `GeoEntity` contract and own independent animation caches. Each NPC registers a locomotion controller (idle/walk) and a combat controller (guard/attack/Force push). Matching GeoModel and animation JSON assets are included under `assets/galacticlightsabers/geo/entity` and `animations/entity`.
+
+**Renderer migration is opt-in for Plo Koon.** The experimental `PloGeoRenderer` is available with JVM argument `-Dgalacticlightsabers.experimentalGeoPlo=true`; without it, the established `PloRenderer` remains the default. The opt-in renderer preserves the current skin and sword/belt attachment points, while the old renderer retains its procedural robe and articulated layers. Darth Maul and Darth Sidious have controller/animation groundwork, but still use the established renderer until their dedicated GeckoLib models are authored and tested.
+
+### Experimental GeckoLib renderers
+
+The legacy articulated renderers remain the default. To preview the GeckoLib NPC renderers, add this JVM argument to the Minecraft launcher:
+
+```text
+-Dgalacticlightsabers.experimentalGeoPlo=true
+-Dgalacticlightsabers.experimentalGeoSith=true
+```
+
+- `experimentalGeoPlo` enables the Plo Koon prototype.
+- `experimentalGeoSith` enables the GeckoLib renderers for Darth Maul and Darth Sidious.
+- Remove either argument to return that NPC to the established renderer.
+
+These are experimental visual previews. Verify held-saber alignment, belt holsters, model proportions, and multiplayer rendering in-game before treating them as production-ready. Install the same mod build and GeckoLib 4.8.6 on client and server.

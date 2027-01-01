@@ -23,6 +23,11 @@ public class ComboTest {
         for(int i=0;i<24;i++)p.tick(false,-1);
         p.tick(false,0);assert p.clip()==1;
         p.tick(false,1);p.tick(false,2);p.tick(false,0);assert p.clip()==1 && !p.started();
+        var synced=new CombatPose();
+        synced.tick(false,-1,true,3);
+        synced.synchronizeStrikeAge(3);assert synced.clip()==3 && !synced.started();
+        float phase=synced.progress(0);synced.synchronizeStrikeAge(1);assert synced.progress(0)==phase;
+        synced.synchronizeStrikeAge(100);assert synced.clip()==0;
         System.out.println("Combo order, recovery, timeout and guard reset OK");
     }
 }

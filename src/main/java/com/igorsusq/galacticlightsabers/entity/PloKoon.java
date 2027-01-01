@@ -5,6 +5,9 @@ import com.igorsusq.galacticlightsabers.combat.ForcePower;
 import com.igorsusq.galacticlightsabers.combat.CombatForm;
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import com.igorsusq.galacticlightsabers.registry.ModItems;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.util.GeckoLibUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -26,11 +29,17 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
-public final class PloKoon extends PathfinderMob implements FactionCombatant {
+public final class PloKoon extends PathfinderMob implements FactionCombatant, software.bernie.geckolib.animatable.GeoEntity {
     private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(PloKoon.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
-    private long strikeTick=-1000;
-    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.min(Integer.MAX_VALUE,level().getGameTime()-strikeTick);}
+    private final software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache geoCache =
+            software.bernie.geckolib.util.GeckoLibUtil.createInstanceCache(this);
+    @Override public software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache getAnimatableInstanceCache(){return geoCache;}
+    @Override public void registerControllers(software.bernie.geckolib.core.animation.AnimatableManager.ControllerRegistrar controllers){
+        PloAnimation.register(this,controllers);
+    }
+    private static final EntityDataAccessor<Long> STRIKE_START=SynchedEntityData.defineId(PloKoon.class,EntityDataSerializers.LONG);
+    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.max(0,Math.min(Integer.MAX_VALUE,level().getGameTime()-entityData.get(STRIKE_START)));}
     public boolean saberDrawn(){return entityData.get(DRAWN);}
     public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public int faction(){return com.igorsusq.galacticlightsabers.combat.ForceSelection.JEDI;}
@@ -79,7 +88,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     }
     @Override protected void defineSynchedData() {
         super.defineSynchedData();entityData.define(DRAWN,false);
-        entityData.define(STRIKE, 0);
+        entityData.define(STRIKE, 0);entityData.define(STRIKE_START,0L);
         entityData.define(STAMINA,100);
         entityData.define(STUDENT,-1);
         entityData.define(PUSH,false);
@@ -90,7 +99,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant {
     public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
     public void signalCut(int cut) {
-        if(cut>0)strikeTick=level().getGameTime();
+        if(cut>0)entityData.set(STRIKE_START,level().getGameTime());
         entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
     public boolean trainingWith(Player player) { return student == player; }

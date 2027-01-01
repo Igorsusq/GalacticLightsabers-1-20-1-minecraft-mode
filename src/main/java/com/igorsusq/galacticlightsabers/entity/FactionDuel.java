@@ -78,7 +78,7 @@ final class FactionDuel {
                 t->t!=self&&t.isAlive()&&t.getTarget()==target&&t instanceof FactionCombatant partner&&partner.faction()==npc.faction())){
             var partner=(FactionCombatant)ally;
             double ax=ally.getX()-target.getX(),az=ally.getZ()-target.getZ();
-            if(!DuelChoreography.yieldLane(x*ax+z*az,own,Math.hypot(ax,az),partner.strike()>0||BladeBind.active(ally),self.getId(),ally.getId()))continue;
+            if(!DuelChoreography.yieldLane(x*ax+z*az,own,Math.hypot(ax,az),(partner.strike()>0&&partner.strikeAge()<partner.combatForm().duration(partner.strike()))||BladeBind.active(ally),self.getId(),ally.getId(),self.level().getGameTime()))continue;
             double cross=x*az-z*ax;
             orbit=Math.abs(cross)<.01?(self.getId()<ally.getId()?1:-1):cross>0?-1:1;
             orbitUntil=age+10;nextAction=age+3;
