@@ -19,8 +19,8 @@ public final class DarthMaul extends PathfinderMob implements FactionCombatant {
     private static final EntityDataAccessor<Boolean> PUSH=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DRAWN=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.BOOLEAN);
     private final FactionDuel duel=new FactionDuel();
-    private long strikeTick=-1000;
-    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.min(Integer.MAX_VALUE,level().getGameTime()-strikeTick);}
+    private static final EntityDataAccessor<Long> STRIKE_START=SynchedEntityData.defineId(DarthMaul.class,EntityDataSerializers.LONG);
+    public int strikeAge(){return strike()==0?Integer.MAX_VALUE:(int)Math.max(0,Math.min(Integer.MAX_VALUE,level().getGameTime()-entityData.get(STRIKE_START)));}
     public boolean saberDrawn(){return entityData.get(DRAWN);}
     public void setSaberDrawn(boolean value){entityData.set(DRAWN,value);}
     public DarthMaul(EntityType<? extends DarthMaul> type,Level level){
@@ -34,7 +34,7 @@ public final class DarthMaul extends PathfinderMob implements FactionCombatant {
     @Override public HumanoidArm getMainArm(){return HumanoidArm.RIGHT;}
     @Override protected void registerGoals(){goalSelector.addGoal(0,new FloatGoal(this));goalSelector.addGoal(2,new LookAtPlayerGoal(this,Player.class,7));}
     @Override protected void defineSynchedData(){
-        super.defineSynchedData();entityData.define(DRAWN,false);entityData.define(STRIKE,0);entityData.define(FORM,CombatForm.JUYO.ordinal());
+        super.defineSynchedData();entityData.define(DRAWN,false);entityData.define(STRIKE,0);entityData.define(STRIKE_START,0L);entityData.define(FORM,CombatForm.JUYO.ordinal());
         entityData.define(STAMINA,100);entityData.define(PUSH,false);
     }
     public int faction(){return ForceSelection.SITH;}
@@ -43,7 +43,7 @@ public final class DarthMaul extends PathfinderMob implements FactionCombatant {
     public int attackEvent(){return entityData.get(STRIKE);}
     public int strike(){return attackEvent()&15;}
     public void signalCut(int cut){
-        if(cut>0)strikeTick=level().getGameTime();entityData.set(STRIKE,((attackEvent()+16)&~15)|cut);}
+        if(cut>0)entityData.set(STRIKE_START,level().getGameTime());entityData.set(STRIKE,((attackEvent()+16)&~15)|cut);}
     public int stamina(){return entityData.get(STAMINA);}
     public void syncStamina(int n){entityData.set(STAMINA,n);}
     public boolean pushing(){return entityData.get(PUSH);}

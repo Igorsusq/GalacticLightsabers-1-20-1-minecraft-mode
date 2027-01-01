@@ -21,6 +21,10 @@ public final class BladeFxMath {
         public double distanceSquared(){ Point d=a.sub(b); return d.dot(d); }
         public Point midpoint(){ return a.add(b).scale(.5); }
     }
+    /** Samples from the same rendered frame are much more reliable than stale crossed trails. */
+    public static boolean contactSamples(double now,double first,double second){
+        return Math.abs(now-first)<=1.25&&Math.abs(now-second)<=1.25&&Math.abs(first-second)<=.75;
+    }
     public static Closest closest(Point p,Point q,Point r,Point s) {
         Point d=q.sub(p), e=s.sub(r), w=p.sub(r);
         double a=d.dot(d), b=d.dot(e), c=e.dot(e), f=d.dot(w), g=e.dot(w);

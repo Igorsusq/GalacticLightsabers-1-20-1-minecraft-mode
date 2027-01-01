@@ -48,10 +48,16 @@ public final class DuelChoreography {
      * striking keeps priority. Ties at rest are broken by entity id. */
     public static boolean yieldLane(double dot,double ownDistance,double otherDistance,
                                     boolean otherAttacking,int ownId,int otherId){
-        if(ownDistance<.01||otherDistance<.01||otherDistance>3.5)return false;
-        if(dot<=.50*ownDistance*otherDistance)return false;
-        return otherAttacking||otherDistance<ownDistance-.20
-                ||Math.abs(ownDistance-otherDistance)<=.20&&otherId<ownId;
+        return yieldLane(dot,ownDistance,otherDistance,otherAttacking,ownId,otherId,0);
+    }
+    /** The target's shared world clock alternates tied allies; an ongoing strike keeps priority. */
+    public static boolean yieldLane(double dot,double ownDistance,double otherDistance,
+                                    boolean otherAttacking,int ownId,int otherId,long gameTick){
+        if(ownDistance<.01||otherDistance<.01||otherDistance>3.5||dot<=.50*ownDistance*otherDistance)return false;
+        if(otherAttacking||otherDistance<ownDistance-.20)return true;
+        if(Math.abs(ownDistance-otherDistance)>.20)return false;
+        boolean lowFirst=(Math.floorDiv(gameTick,20)&1L)==0;
+        return lowFirst?otherId<ownId:otherId>ownId;
     }
     public record Step(float forward,float lateral){
         public static final Step STOP=new Step(0,0);

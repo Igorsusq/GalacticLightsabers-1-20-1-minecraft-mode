@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
 public class ClientModEvents {
     static boolean animationsEnabled;
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
-        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>(ctx));
+        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),ctx->Boolean.getBoolean("galacticlightsabers.experimentalGeoPlo")?new PloGeoRenderer(ctx):new PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>(ctx));
         e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>(ctx));
         e.registerEntityRenderer(ModEntities.DARTH_SIDIOUS.get(),ctx->new PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthSidious>(ctx));
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);

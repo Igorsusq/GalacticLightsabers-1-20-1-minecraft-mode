@@ -31,6 +31,7 @@ public final class BladeEffects {
     record WorldBlade(Vec3 root,Vec3 tip,double time){}
     private record Spark(Vec3 velocity,double life,double width,double tail,int color){}
     private record Burst(Vec3 point,double time,int kind,List<Spark> sparks){}
+    private record PendingContact(Vec3 point,double time,int kind,int attacker,int defender){}
     private static final class Track {
         final Deque<Sample> samples=new ArrayDeque<>();
         final BladeHeat.Trace heat=new BladeHeat.Trace();
@@ -41,13 +42,14 @@ public final class BladeEffects {
     static void flying(net.minecraft.world.entity.Entity entity){flying=entity;}
     private static final Map<Integer,WorldBlade> blades=new HashMap<>(),rearBlades=new HashMap<>(),offBlades=new HashMap<>();
     private static final Deque<Burst> bursts=new ArrayDeque<>();
+    private static final Deque<PendingContact> contacts=new ArrayDeque<>();
     private static java.lang.ref.WeakReference<Object> world=new java.lang.ref.WeakReference<>(null);
     private static Matrix4f worldView,viewWorld;
     private static long burstSerial;
     private static double clock(Minecraft mc){
         if(world.get()!=mc.level){
             world=new java.lang.ref.WeakReference<>(mc.level);
-            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();offBlades.clear();bursts.clear();worldView=null;viewWorld=null;
+            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();offBlades.clear();bursts.clear();contacts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
     }
@@ -175,12 +177,22 @@ public final class BladeEffects {
         if(mc.level==null||kind<GUARD||kind>HIT)return;
         double now=clock(mc);
         Vec3 p=new Vec3(x,y,z);
-        if(kind!=HIT){
+        if(kind==HIT){emit(p,now,kind,null);return;}
+        // Network packets arrive before rendering. Resolve sparks after current-frame blade transforms exist.
+        if(contacts.size()>=36)contacts.removeFirst();
+        contacts.addLast(new PendingContact(p,now,kind,attacker,defender));
+    }
+    private static void flushContacts(double now){
+        while(!contacts.isEmpty()){
+            var contact=contacts.removeFirst();
+            if(now-contact.time>5||now-contact.time< -1)continue;
+            Vec3 p=contact.point;
+            int attacker=contact.attacker,defender=contact.defender;
             Vec3 best=null;
             double distance=.38*.38;
             for(var a:new WorldBlade[]{blades.get(attacker),rearBlades.get(attacker),offBlades.get(attacker)})
                 for(var b:new WorldBlade[]{blades.get(defender),rearBlades.get(defender),offBlades.get(defender)}){
-                    if(a==null||b==null||Math.abs(now-a.time)>=1.9||Math.abs(now-b.time)>=1.9)continue;
+                    if(a==null||b==null||!BladeFxMath.contactSamples(now,a.time,b.time))continue;
                     var closest=BladeFxMath.closest(point(a.root),point(a.tip),point(b.root),point(b.tip));
                     Vec3 mid=vec(closest.midpoint());
                     if(closest.distanceSquared()<distance&&mid.distanceToSqr(p)<1.65*1.65){
@@ -188,8 +200,8 @@ public final class BladeEffects {
                     }
                 }
             if(best!=null)p=best;
+            emit(p,now,contact.kind,null);
         }
-        emit(p,now,kind,null);
     }
     private static void emit(Vec3 p,double now,int kind,Vec3 normal){
         if(bursts.size()>=36)bursts.removeFirst();
@@ -225,6 +237,7 @@ public final class BladeEffects {
         rearBlades.values().removeIf(b->Math.abs(now-b.time)>4);
         offBlades.values().removeIf(b->Math.abs(now-b.time)>4);
         bursts.removeIf(b->now-b.time>12||now-b.time< -1);
+        flushContacts(now);
         if(bursts.isEmpty())return;
         var buffers=mc.renderBuffers().bufferSource();
         var out=buffers.getBuffer(GLOW);

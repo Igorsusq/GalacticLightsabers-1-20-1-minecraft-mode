@@ -52,6 +52,11 @@ public final class DuelChoreographyTest {
         assert !DuelChoreography.yieldLane(4,2,2,false,1,2);
         assert !DuelChoreography.yieldLane(-4,2,2,true,1,2);
         assert !DuelChoreography.yieldLane(0,2,2,true,1,2);
+        assert DuelChoreography.yieldLane(4,2,2,false,2,1,0);
+        assert !DuelChoreography.yieldLane(4,2,2,false,2,1,20);
+        assert DuelChoreography.yieldLane(4,2,2,false,1,2,20);
+        assert DuelChoreography.yieldLane(4,2,2,true,1,2,0);
+        assert !DuelChoreography.yieldLane(-4,2,2,true,1,2,20);
         System.out.println("Form-specific chains, contact timing and distance-aware footwork OK.");
     }
 }

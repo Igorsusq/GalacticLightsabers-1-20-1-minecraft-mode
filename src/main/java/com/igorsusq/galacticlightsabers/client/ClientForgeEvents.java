@@ -101,7 +101,7 @@ public class ClientForgeEvents {
         if (state.event != event) {
             cut = npc.strike() == 0 ? -1 : npc.strike();
             state.event = event;
-            if (active && cut > 0) playSwing(trainer);
+            if (active && cut > 0 && npc.strikeAge()<=2) playSwing(trainer);
         }
         state.pose.setForm(npc.combatForm());
         state.pose.setStaff(LightsaberItem.staff(trainer.getMainHandItem()));
@@ -110,6 +110,7 @@ public class ClientForgeEvents {
         applyImpact(trainer,state.pose);
         state.pose.tick(active && SaberGuard.raised(trainer), -1,
                 state.push==0 && trainer.getOffhandItem().isEmpty(), active ? cut : (state.oldWeight == 1F ? -1 : 0));
+        if(active&&cut>0)state.pose.synchronizeStrikeAge(npc.strikeAge());
     }
 
     /** Called on the client thread by the server's guard-impact packet. */

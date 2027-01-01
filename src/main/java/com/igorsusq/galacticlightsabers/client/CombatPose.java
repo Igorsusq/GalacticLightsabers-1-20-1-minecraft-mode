@@ -45,7 +45,7 @@ final class CombatPose {
     private float oldFree, free;
     private float oldGuard, guard, oldGrip, grip, oldRecoil, recoil, pendingImpact;
     private float oldDeflect, deflect, oldLift, reactionLift, pendingDeflect, pendingLift;
-    private int carryAge = 2;
+    private int carryAge = 3, carryDuration = 3;
     private Arc carry = Arc.REST;
     private CombatForm form = CombatForm.SHII_CHO, attackForm = form;
     private Stance before = FormMotion.ready(form), stance = before;
@@ -86,7 +86,8 @@ final class CombatPose {
         if (start || cancel || (raised && !blocking)) {
             carry = baseArc(1);
             carryAge = 0;
-        } else if (carryAge < 2) carryAge++;
+            carryDuration = cancel ? 4 : raised ? 3 : 2;
+        } else if (carryAge < carryDuration) carryAge++;
 
         oldDual=dual;dual=approach(dual,dualRequested,1F/3);
         oldFree = free;
@@ -144,10 +145,14 @@ final class CombatPose {
     Stance stance(float partial) { return before.toward(stance, smooth(partial)); }
     float progress(float partial) { return Math.min(1, (sinceSwing + partial) / attackForm.duration(cut)); }
     boolean started() { return sinceSwing == 0; }
+    /** Advance a newly observed NPC strike to the replicated server clock; never rewind a clip. */
+    void synchronizeStrikeAge(int elapsed) {
+        if(!blocking&&cut>0&&elapsed>=0)sinceSwing=Math.max(sinceSwing,Math.min(elapsed,attackForm.duration(cut)));
+    }
 
     private Arc baseArc(float partial) {
         if (blocking || clip()==IDLE)
-            return carryAge >= 2 ? Arc.REST : Arc.REST.plus(carry, 1-smooth((carryAge+partial)/2));
+            return carryAge >= carryDuration ? Arc.REST : Arc.REST.plus(carry, 1-smooth((carryAge+partial)/carryDuration));
         float t = progress(partial);
         float contact = (float)attackForm.impact(cut)/attackForm.duration(cut);
         return FormMotion.attack(attackForm, cut, t, contact, attackVariant)

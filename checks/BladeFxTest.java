@@ -21,6 +21,7 @@ public final class BladeFxTest {
         assert fade(1,4)>fade(2,4)&&fade(2,4)>fade(3,4);
         near(sweep(0),0);near(sweep(10),1);
         assert fresh(.4,1)&&!fresh(3,1)&&!fresh(.4,5)&&!fresh(-1,0);
+        assert contactSamples(20,19.5,20) && !contactSamples(20,18,20) && !contactSamples(20,19,20);
         System.out.println("Blade FX geometry and timing checks passed");
     }
 }
