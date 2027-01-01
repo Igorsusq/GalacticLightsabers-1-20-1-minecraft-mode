@@ -335,7 +335,7 @@ public final class ForcePower {
                     .getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
             selected.add(target);
         }
-        selected.sort(java.util.Comparator.comparingDouble(caster::distanceToSqr));
+        selected.sort(java.util.Comparator.comparingDouble(target->caster.distanceToSqr(target)));
         if(selected.size()>6)selected.subList(6,selected.size()).clear();
         var arcs=new java.util.ArrayList<ModNetwork.ArcTarget>();
         boolean pulse=age%10==0;
