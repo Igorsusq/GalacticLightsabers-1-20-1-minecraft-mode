@@ -13,10 +13,10 @@ final class CombatPose {
     void technique(int kind,int age){technique=kind;techniqueAge=age;}
     float techniqueWeight(float partial){return com.igorsusq.galacticlightsabers.combat.TechniqueRules.motion(technique,techniqueAge+partial);}
     private float leapTuck(float partial){
-        return technique==5?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapTuck(techniqueAge+partial):0;
+        return com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique)?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapTuck(techniqueAge+partial):0;
     }
     private float leapLanding(float partial){
-        return technique==5?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapLanding(techniqueAge+partial):0;
+        return com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique)?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapLanding(techniqueAge+partial):0;
     }
     /** Separate torso weight transfer; shoulders and weapons remain solved by the grip rig. */
     Angles body(float partial,Frame frame){
@@ -72,7 +72,7 @@ final class CombatPose {
                 (swing >= 0 && (lastSwing < 0 || swing < lastSwing)));
         if (start && forcedCut == 0 && !blocking && sinceSwing + 1 < attackForm.duration(cut)) start = false;
         if (start || cancel || (raised && !blocking)) {
-            carry = arc(1);
+            carry = baseArc(1);
             carryAge = 0;
         } else if (carryAge < 2) carryAge++;
 
@@ -153,7 +153,12 @@ final class CombatPose {
         if(w<=0)return base;
         int direction=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique);
         if(technique==1)return base.plus(new Arc(.68F,.52F,.13F,.55F,.20F,0,.2F),w);
-        if(technique==5)return base.plus(new Arc(.35F,.56F,.25F,.38F,.32F),leapTuck(partial)).plus(new Arc(-.25F,-.42F,.08F,-.3F,0),leapLanding(partial));
+        if(com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique)){
+            // At blade contact let the aimed cut lead instead of adding the jump's guard arc.
+            float scale=1-.90F*base.focus();
+            return base.plus(new Arc(.35F,.56F,.25F,.38F,.32F),leapTuck(partial)*scale)
+                    .plus(new Arc(-.25F,-.42F,.08F,-.3F,0),leapLanding(partial)*scale);
+        }
         return base.plus(new Arc(direction*.70F,technique==5?.85F:-.23F,-.15F,direction*.60F,.1F),w);
     }
     record JointStyle(float elbow,float wrist,float knee,float followThrough){}
@@ -188,6 +193,10 @@ final class CombatPose {
             case NIMAN -> .60F;case JUYO -> 1.12F;case VAAPAD -> 1.02F;case JAR_KAI -> .92F;case STAFF -> 1.10F;case TERAS_KASI -> 1.28F;
         };
         float lateral=(float)Math.tanh(a.side())*weight;
+        // The pelvis counter-rotates against the shoulder line. Each hip drives
+        // its own leg, while the independent hand/hilt solver keeps its anchors.
+        float pelvis=(float)Math.tanh(a.side()-.45F*a.wrist())*weight;
+        float hipTurn=8*pelvis*(1-.45F*g);
         float drive=Math.min(1,a.reach())*weight;
         float load=(float)Math.tanh(a.lift())*weight;
         // Pure animation: opposite-foot support and opening of the stance.
@@ -196,9 +205,10 @@ final class CombatPose {
         float side=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(technique)*move;
 
         float tuck=leapTuck(partial),land=leapLanding(partial);
-        if(technique==5)move=0;
-        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck,-5-4*g-4*lateral+22*side-7*tuck),
-                new Angles(10*drive-4*load-5*g-5*r-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck,5+4*g-4*lateral+14*side+5*tuck));
+        if(technique==7)tuck=Math.min(1,tuck*1.22F);
+        if(com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique))move=0;
+        return new Footwork(new Angles(-13*drive+5*load+5*g+7*r-kick-66*tuck-22*land-12*move,6*lateral-4*g+11*tuck-hipTurn,-5-4*g-4*lateral+22*side-7*tuck),
+                new Angles(10*drive-4*load-5*g-5*r-39*tuck+17*land+10*move,-7*lateral+5*g-8*tuck-hipTurn,5+4*g-4*lateral+14*side+5*tuck));
     }
 
     record Angles(float pitch, float yaw, float roll) {

@@ -18,5 +18,6 @@ abstract class ForceModelMixin {
                 @At(value="INVOKE",target="Lnet/minecraft/client/model/EntityModel;m_6973_(Lnet/minecraft/world/entity/Entity;FFFFF)V",shift=At.Shift.AFTER)},require=0,remap=false)
     private void galacticlightsabers$forcePose(LivingEntity e,float yaw,float partial,PoseStack pose,MultiBufferSource buffers,int light,CallbackInfo ci){
         ForcePose.apply(e,((LivingEntityRenderer<?,?>)(Object)this).getModel(),partial);
+        com.igorsusq.galacticlightsabers.client.TechniqueClient.flip(e,pose,partial);
     }
 }

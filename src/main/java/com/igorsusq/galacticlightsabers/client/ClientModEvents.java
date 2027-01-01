@@ -38,6 +38,7 @@ public class ClientModEvents {
     }
     static final KeyMapping FEINT=new KeyMapping("key.galacticlightsabers.feint",GLFW.GLFW_KEY_X,"key.categories.galacticlightsabers");
     static final KeyMapping EVADE=new KeyMapping("key.galacticlightsabers.evade",GLFW.GLFW_KEY_Z,"key.categories.galacticlightsabers");
+    static final KeyMapping FLIP=new KeyMapping("key.galacticlightsabers.flip",GLFW.GLFW_KEY_C,"key.categories.galacticlightsabers");
     static final KeyMapping OFFHAND=new KeyMapping("key.galacticlightsabers.offhand",GLFW.GLFW_KEY_B,"key.categories.galacticlightsabers");
     static final KeyMapping KASI_GUARD=new KeyMapping("key.galacticlightsabers.kasi_guard",GLFW.GLFW_KEY_V,"key.categories.galacticlightsabers");
     static final KeyMapping SIDE=new KeyMapping("key.galacticlightsabers.side",GLFW.GLFW_KEY_K,"key.categories.galacticlightsabers");
@@ -48,7 +49,7 @@ public class ClientModEvents {
     public static final KeyMapping OPEN_COMBAT_FORMS=new KeyMapping(
             "key.galacticlightsabers.combat_forms",GLFW.GLFW_KEY_T,"key.categories.galacticlightsabers");
     @SubscribeEvent public static void registerKeys(RegisterKeyMappingsEvent e){
-        e.register(FEINT);e.register(EVADE);e.register(OFFHAND);
+        e.register(FEINT);e.register(EVADE);e.register(FLIP);e.register(OFFHAND);
         e.register(KASI_GUARD);e.register(SIDE); e.register(CAST); e.register(ABILITIES);
         e.register(TOGGLE_LIGHTSABER); e.register(OPEN_COMBAT_FORMS);
     }

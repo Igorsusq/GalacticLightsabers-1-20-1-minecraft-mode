@@ -23,6 +23,7 @@ public final class SaberStrikes {
         final StrikeClock clock = new StrikeClock();
         int slot, target, cut;
         CombatForm form;
+        boolean aerial;
         ItemStack offhand;
         UUID uuid;
         ItemStack weapon;
@@ -36,7 +37,7 @@ public final class SaberStrikes {
     public static boolean bladeContact(ServerPlayer p){var s=states.get(p);return s!=null&&s.clock.bladeContact(p.level().getGameTime())&&p.getInventory().selected==s.slot&&LightsaberItem.heldActive(p.getMainHandItem())&&(s.form!=CombatForm.JAR_KAI||LightsaberItem.dual(p));}
     static boolean busy(ServerPlayer p){var s=states.get(p);return s!=null && s.clock.busy(p.level().getGameTime());}
     private static boolean armed(ServerPlayer p) {
-        return !CombatTechnique.active(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
+        return !ForceEffects.restrained(p) && !ForcePower.casting(p) && p.isAlive() && !p.isSpectator() && !p.isUsingItem()
                 && (LightsaberItem.heldActive(p.getMainHandItem())||TerasKasi.selected(p))
                 && !TerasKasi.guarding(p)&&!SaberThrow.active(p);
     }
@@ -73,7 +74,10 @@ public final class SaberStrikes {
         long now=p.level().getGameTime();
         if (s.clock.busy(now)) return;
         CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
-        int cut=s.clock.begin(now,form);
+        boolean airborne=CombatTechnique.active(p);
+        if(airborne&&(form!=CombatForm.ATARU||!CombatTechnique.claimAerialStrike(p)))return;
+        int cut=airborne?s.clock.beginAerial(now):s.clock.begin(now,form);
+        s.aerial=airborne;
         s.weapon=p.getMainHandItem();
         s.form=form;s.cut=cut;s.offhand=form==CombatForm.JAR_KAI?p.getOffhandItem():ItemStack.EMPTY;
         s.slot=p.getInventory().selected;
@@ -103,9 +107,10 @@ public final class SaberStrikes {
         State s=states.get(p);
         if (s==null || s.weapon==null) return;
         long now=p.level().getGameTime();
-        if (!armed(p) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
+        if (!armed(p) || (s.aerial?!CombatTechnique.aerialActive(p):CombatTechnique.active(p)) || p.getInventory().selected!=s.slot || p.getMainHandItem()!=s.weapon || s.form==CombatForm.JAR_KAI&&(p.getOffhandItem()!=s.offhand||!LightsaberItem.dual(p))) {
             s.clock.cancel();
             s.weapon=null;
+            if(s.form!=null)ModNetwork.strike(p,s.form,-1);
             return;
         }
         if (!s.clock.consume(now)) return;

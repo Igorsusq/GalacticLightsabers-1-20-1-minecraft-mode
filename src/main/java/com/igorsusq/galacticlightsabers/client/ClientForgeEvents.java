@@ -197,6 +197,7 @@ public class ClientForgeEvents {
 
         if (minecraft.isPaused()) {
             while(ClientModEvents.EVADE.consumeClick()){}
+            while(ClientModEvents.FLIP.consumeClick()){}
             EVADE_INPUT.suppress(down(minecraft,ClientModEvents.EVADE));return;
         }
         while(ClientModEvents.FEINT.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FEINT);
@@ -212,6 +213,8 @@ public class ClientForgeEvents {
                     down(minecraft,opt.keyLeft),down(minecraft,opt.keyRight),down(minecraft,opt.keyUp),form==CombatForm.ATARU);
             if(kind!=0)ModNetwork.technique(kind);
         }
+        while(ClientModEvents.FLIP.consumeClick())if(minecraft.screen==null&&minecraft.isWindowActive())
+            ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.FLIP);
         while(ClientModEvents.OFFHAND.consumeClick())if(minecraft.screen==null)ModNetwork.technique(com.igorsusq.galacticlightsabers.combat.TechniqueRules.OFFHAND);
         while (ClientModEvents.OPEN_COMBAT_FORMS.consumeClick()) {
             if (minecraft.screen == null) minecraft.setScreen(new CombatFormScreen(CombatForm.fromName(minecraft.player.getPersistentData().getString(CombatForm.TAG))));

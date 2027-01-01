@@ -2,12 +2,18 @@ package com.igorsusq.galacticlightsabers.combat;
 
 /** Stable network IDs and bounded motion for the optional tactical actions. */
 public final class TechniqueRules {
-    public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6;
+    public static final int NONE=0, FEINT=1, LEFT=2, RIGHT=3, BACK=4, LEAP=5, OFFHAND=6, FLIP=7;
     private TechniqueRules(){}
-    public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP;}
-    public static int duration(int kind){return kind==FEINT?7:kind==LEAP?18:valid(kind)?14:0;}
-    public static int cost(int kind){return kind==FEINT?7:kind==LEAP?24:valid(kind)?15:0;}
-    public static int cooldown(int kind){return kind==FEINT?18:kind==LEAP?48:valid(kind)?30:0;}
+    public static boolean valid(int kind){return kind>=FEINT&&kind<=LEAP||kind==FLIP;}
+    public static int duration(int kind){return kind==FEINT?7:isLeap(kind)?18:valid(kind)?14:0;}
+    public static int cost(int kind){return kind==FEINT?7:kind==FLIP?28:kind==LEAP?24:valid(kind)?15:0;}
+    public static int cooldown(int kind){return kind==FEINT?18:isLeap(kind)?48:valid(kind)?30:0;}
+    public static boolean isLeap(int kind){return kind==LEAP||kind==FLIP;}
+    // A regular leap accepts one attack on the ascent; a flip does not.
+    public static boolean aerialWindow(int kind,int elapsed){return kind==LEAP&&elapsed>=3&&elapsed<=10;}
+    public static float flipAngle(float elapsed){
+        return 360*smooth((elapsed-3)/12F);
+    }
     public static int side(int kind){return kind==LEFT?-1:kind==RIGHT?1:0;}
     public static float motion(int kind,float elapsed){
         int duration=duration(kind);
@@ -18,12 +24,12 @@ public final class TechniqueRules {
     }
     /** Smooth acceleration and braking, in blocks/tick. No impulse on the first or last tick. */
     public static double speed(int kind,float elapsed){
-        if(kind!=LEFT&&kind!=RIGHT&&kind!=BACK&&kind!=LEAP)return 0;
+        if(kind!=LEFT&&kind!=RIGHT&&kind!=BACK&&!isLeap(kind))return 0;
         float w=motion(kind,elapsed);
-        if(kind==LEAP){
+        if(isLeap(kind)){
             float t=elapsed/duration(kind);
             // Fast takeoff then a long, controlled brake; keep normal evades unchanged.
-            return .61*smooth(t/.19F)*smooth((1-t)/.55F);
+            return (kind==FLIP?.52:.61)*smooth(t/.19F)*smooth((1-t)/.55F);
         }
         return (kind==BACK?.25:.28)*w;
     }

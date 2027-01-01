@@ -21,6 +21,23 @@ public final class DuelChoreography {
         if(pattern[i]==previous)i=(i+1)%pattern.length;
         return pattern[i];
     }
+    /** Faction fighters retain their own rhythm, rather than choosing an identical random form. */
+    public enum FighterStyle {
+        JEDI, STAFF, SITH;
+        public CombatForm guard(boolean rear){
+            return switch(this){case JEDI->CombatForm.SORESU;case STAFF->rear?CombatForm.STAFF:CombatForm.JUYO;case SITH->CombatForm.MAKASHI;};
+        }
+        public CombatForm attack(boolean rear,double distance,float variation){
+            return switch(this){
+                case JEDI->variation<.38F?CombatForm.SHIEN:CombatForm.DJEM_SO;
+                case STAFF->distance<2.1&&variation<.24F?CombatForm.TERAS_KASI:rear?CombatForm.STAFF:CombatForm.JUYO;
+                case SITH->variation<.22F?CombatForm.MAKASHI:CombatForm.VAAPAD;
+            };
+        }
+        public float guardChance(boolean incoming){return incoming?switch(this){case JEDI->.86F;case STAFF->.63F;case SITH->.74F;}
+                :switch(this){case JEDI->.39F;case STAFF->.19F;case SITH->.26F;};}
+        public float orbitSpeed(){return switch(this){case JEDI->.86F;case STAFF->1.08F;case SITH->.72F;};}
+    }
     public static boolean bladeContact(CombatForm form,int cut,int elapsed){
         if(form==CombatForm.TERAS_KASI||cut<1||cut>CombatForm.CUTS||elapsed<0)return false;
         int impact=form.impact(cut);

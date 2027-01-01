@@ -15,12 +15,13 @@ final class FactionDuel {
     private LivingEntity enemy;
     private int age, nextAction, hitAt=-1, finishAt=-1, guardUntil, forceAt, nextForce, cut, count=1;
     private int forceKind=ForceSelection.PUSH;
-    private boolean engaged, riposte, lightning;
+    private boolean engaged, riposte, lightning, aerialCut;
     private int drawAt, meleeUntil, lastThreat=-1, attackStart, chain, chainCount, orbit=1, orbitUntil;
+    private DuelChoreography.FighterStyle style=DuelChoreography.FighterStyle.JEDI;
     private DuelChoreography.Step footstep=DuelChoreography.Step.STOP;
     private void strafe(PathfinderMob self,DuelChoreography.Step desired){
         self.getNavigation().stop();
-        footstep=footstep.toward(desired,.14F);
+        footstep=footstep.toward(new DuelChoreography.Step(desired.forward(),desired.lateral()*style.orbitSpeed()),.14F);
         self.getMoveControl().strafe(footstep.forward(),footstep.lateral());
     }
     private void resetStep(){footstep=DuelChoreography.Step.STOP;}
@@ -36,7 +37,7 @@ final class FactionDuel {
     }
     boolean engaged(){return engaged;}
     void parry(){riposte=true;guardUntil=0;nextAction=age+1;}
-    void stagger(){hitAt=-1;finishAt=-1;forceAt=0;guardUntil=0;nextAction=age+12;chainCount=0;riposte=false;}
+    void stagger(){hitAt=-1;finishAt=-1;forceAt=0;guardUntil=0;nextAction=age+12;chainCount=0;riposte=false;aerialCut=false;}
     void idle(PathfinderMob self,FactionCombatant npc){
         if(lightning){ModNetwork.pose(self,ForceSelection.NONE,self.level().getGameTime());lightning=false;}
         npc.setSaberDrawn(false);
@@ -46,7 +47,7 @@ final class FactionDuel {
             self.stopUsingItem();self.getNavigation().stop();self.setAggressive(false);self.setTarget(null);
             npc.signalCut(0);npc.setPushing(false);
         }
-        engaged=false;enemy=null;age=0;nextAction=0;hitAt=-1;finishAt=-1;guardUntil=0;forceAt=0;nextForce=35;riposte=false;drawAt=0;meleeUntil=0;lastThreat=-1;chain=chainCount=0;orbitUntil=0;resetStep();
+        engaged=false;enemy=null;age=0;nextAction=0;hitAt=-1;finishAt=-1;guardUntil=0;forceAt=0;nextForce=35;riposte=false;drawAt=0;meleeUntil=0;lastThreat=-1;chain=chainCount=0;orbitUntil=0;aerialCut=false;resetStep();
     }
     private void retract(PathfinderMob self){
         var stack=self.getMainHandItem();
@@ -56,11 +57,26 @@ final class FactionDuel {
             self.level().playSound(null,self.blockPosition(),item.sounds().retract().get(),SoundSource.PLAYERS,.8F,1F);
         }
     }
+    private void strikeImpact(PathfinderMob self,FactionCombatant npc,LivingEntity target,LightsaberItem item,
+                              net.minecraft.world.item.ItemStack stack,double distance,boolean visible){
+            if(visible&&distance<=(npc.combatForm()==CombatForm.TERAS_KASI?2.45:3.25)&&SaberGuard.facing(self,target)){
+                float damage=npc.combatForm()==CombatForm.DJEM_SO?7:npc.combatForm()==CombatForm.TERAS_KASI?4:6;
+                if(target.hurt(self.damageSources().mobAttack(self),damage)){
+                    if(npc.combatForm()==CombatForm.TERAS_KASI)target.knockback(.7,self.getX()-target.getX(),self.getZ()-target.getZ());
+                    else self.level().playSound(null,target.blockPosition(),item.sounds().hit().get(),SoundSource.PLAYERS,.7F,1F);
+                }
+                if(npc.strike()>0&&LightsaberItem.activeBladeCount(stack)==2&&npc.combatForm()==CombatForm.STAFF)
+                    for(var other:self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(2.6),
+                        t->t!=target&&FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=2.8&&self.hasLineOfSight(t)))
+                        other.hurt(self.damageSources().mobAttack(self),3.5F);
+            }
+    }
     void tick(PathfinderMob self,FactionCombatant npc,LivingEntity target){
         if(!FactionCombatant.enemy(self,target)){idle(self,npc);return;}
         boolean maul=npc instanceof DarthMaul;
         boolean dark=npc.faction()==ForceSelection.SITH;
         boolean sidious=npc instanceof DarthSidious;
+        style=sidious?DuelChoreography.FighterStyle.SITH:maul?DuelChoreography.FighterStyle.STAFF:DuelChoreography.FighterStyle.JEDI;
         if(ForceEffects.restrained(self)){if(lightning){ModNetwork.pose(self,ForceSelection.NONE,self.level().getGameTime());lightning=false;}stagger();self.stopUsingItem();self.getNavigation().stop();npc.signalCut(0);npc.setPushing(false);return;}
         if(!engaged){engaged=true;nextAction=4;nextForce=30;self.setAggressive(true);}
         ++age;
@@ -71,10 +87,28 @@ final class FactionDuel {
         self.setYBodyRot(self.yBodyRot+net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(self.getYRot()-self.yBodyRot),-turn,turn));
         var stack=self.getMainHandItem();
         if(!(stack.getItem() instanceof LightsaberItem item))return;
-        if(SaberThrow.active(self)||CombatTechnique.active(self)){resetStep();self.getNavigation().stop();return;}
         long now=self.level().getGameTime();
         double distance=self.distanceTo(target);
         boolean visible=self.hasLineOfSight(target);
+        if(SaberThrow.active(self)){resetStep();self.getNavigation().stop();return;}
+        if(CombatTechnique.active(self)){
+            resetStep();self.getNavigation().stop();
+            if(CombatTechnique.aerialActive(self)&&visible&&distance<=3.35&&hitAt<0&&finishAt<0
+                    &&CombatTechnique.claimAerialStrike(self)){
+                aerialCut=true;cut=3;npc.setCombatForm(CombatForm.ATARU);
+                npc.signalCut(cut);self.swing(InteractionHand.MAIN_HAND);
+                attackStart=age;hitAt=age+CombatForm.ATARU.impact(cut);
+                finishAt=age+CombatForm.ATARU.duration(cut);
+                nextAction=Math.max(nextAction,finishAt+4);
+            }
+            if(aerialCut&&hitAt>=0&&age>=hitAt){
+                hitAt=-1;
+                if(CombatTechnique.aerialActive(self))strikeImpact(self,npc,target,item,stack,distance,visible);
+            }
+            if(aerialCut&&finishAt>=0&&age>=finishAt){finishAt=-1;aerialCut=false;npc.signalCut(0);}
+            return;
+        }
+        if(aerialCut){aerialCut=false;hitAt=finishAt=-1;npc.signalCut(0);}
         // Keep a melee commitment once close, rather than toggling at every step.
         // Enemy NPCs can reach Sidious; he alternates ranged bursts and real sword duels.
         if(sidious&&distance<=4.2)meleeUntil=age+95;
@@ -133,17 +167,7 @@ final class FactionDuel {
         }
         if(hitAt>=0&&age>=hitAt){
             hitAt=-1;
-            if(visible&&distance<=(npc.combatForm()==CombatForm.TERAS_KASI?2.45:3.25)&&SaberGuard.facing(self,target)){
-                float damage=npc.combatForm()==CombatForm.DJEM_SO?7:npc.combatForm()==CombatForm.TERAS_KASI?4:6;
-                if(target.hurt(self.damageSources().mobAttack(self),damage)){
-                    if(npc.combatForm()==CombatForm.TERAS_KASI)target.knockback(.7,self.getX()-target.getX(),self.getZ()-target.getZ());
-                    else self.level().playSound(null,target.blockPosition(),item.sounds().hit().get(),SoundSource.PLAYERS,.7F,1F);
-                }
-                if(npc.strike()>0&&LightsaberItem.activeBladeCount(stack)==2&&npc.combatForm()==CombatForm.STAFF)
-                    for(var other:self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(2.6),
-                        t->t!=target&&FactionCombatant.enemy(self,t)&&self.distanceTo(t)<=2.8&&self.hasLineOfSight(t)))
-                        other.hurt(self.damageSources().mobAttack(self),3.5F);
-            }
+            strikeImpact(self,npc,target,item,stack,distance,visible);
         }
         if(finishAt>=0){if(age<finishAt){strafe(self,visible?DuelChoreography.attackStep(age-attackStart,npc.combatForm().impact(cut),npc.combatForm().duration(cut),distance,orbit):DuelChoreography.Step.STOP);return;}finishAt=-1;npc.signalCut(0);}
         if(guardUntil>age){self.getNavigation().stop();
@@ -154,8 +178,8 @@ final class FactionDuel {
         if(target instanceof FactionCombatant opponent&&opponent.strike()>0&&opponent.attackEvent()!=lastThreat
                 &&distance<3.25&&visible&&!riposte&&npc.stamina()>15&&age<nextAction){
             lastThreat=opponent.attackEvent();
-            if(self.getRandom().nextFloat()<.72F){
-                npc.setCombatForm(sidious?CombatForm.VAAPAD:maul?(LightsaberItem.activeBladeCount(stack)==2?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
+            if(self.getRandom().nextFloat()<style.guardChance(true)){
+                npc.setCombatForm(style.guard(LightsaberItem.activeBladeCount(stack)==2));
                 self.startUsingItem(InteractionHand.MAIN_HAND);guardUntil=age+npc.combatForm().guardTicks();nextAction=guardUntil;return;
             }
         }
@@ -190,7 +214,7 @@ final class FactionDuel {
         }
         if(distance>2.9){
             if(!sidious&&!maul&&distance>=3.7&&distance<=5.2&&npc.stamina()>=35&&self.getRandom().nextFloat()<.06F
-                    &&CombatTechnique.npc(self,TechniqueRules.LEAP,CombatForm.ATARU)){
+                    &&CombatTechnique.npc(self,self.getRandom().nextFloat()<.25F?TechniqueRules.FLIP:TechniqueRules.LEAP,CombatForm.ATARU)){
                 npc.setCombatForm(CombatForm.ATARU);resetStep();nextAction=age+TechniqueRules.duration(TechniqueRules.LEAP);return;
             }
             if(distance<=3.7)strafe(self,DuelChoreography.footwork(distance,npc.stamina(),orbit,false));
@@ -200,9 +224,9 @@ final class FactionDuel {
         self.getNavigation().stop();
         boolean incoming=target instanceof FactionCombatant opponent&&opponent.strike()>0&&opponent.attackEvent()!=lastThreat;
         if(incoming)lastThreat=((FactionCombatant)target).attackEvent();
-        if(!riposte&&npc.stamina()>15&&(chainCount>=npc.combatForm().burst()||self.getRandom().nextFloat()<(incoming?.78F:maul?.23F:.32F))){
+        if(!riposte&&npc.stamina()>15&&(chainCount>=npc.combatForm().burst()||self.getRandom().nextFloat()<style.guardChance(incoming))){
             chainCount=0;
-            npc.setCombatForm(sidious?CombatForm.VAAPAD:maul?(rear?CombatForm.STAFF:CombatForm.JUYO):CombatForm.SHIEN);
+            npc.setCombatForm(style.guard(rear));
             self.startUsingItem(InteractionHand.MAIN_HAND);guardUntil=age+npc.combatForm().guardTicks();nextAction=guardUntil;
             return;
         }
@@ -210,8 +234,7 @@ final class FactionDuel {
             int kind=self.getRandom().nextBoolean()?TechniqueRules.FEINT:orbit>0?TechniqueRules.RIGHT:TechniqueRules.LEFT;
             if(CombatTechnique.npc(self,kind,npc.combatForm())){nextAction=age+TechniqueRules.duration(kind);return;}
         }
-        CombatForm form=sidious?CombatForm.VAAPAD:maul?(distance<2.1&&self.getRandom().nextFloat()<.24F?CombatForm.TERAS_KASI:
-                rear?CombatForm.STAFF:CombatForm.JUYO):(self.getRandom().nextFloat()<.32F?CombatForm.SHIEN:CombatForm.DJEM_SO);
+        CombatForm form=style.attack(rear,distance,self.getRandom().nextFloat());
         npc.setCombatForm(form);
         boolean counter=riposte;
         cut=DuelChoreography.nextCut(form,cut,chain++,riposte);riposte=false;chainCount++;

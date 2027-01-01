@@ -43,6 +43,23 @@ public final class TechniqueRulesTest{
    assert DualBladeRules.drive(cut,DualBladeRules.offhandLeads(cut))==1;
    assert DualBladeRules.drive(cut,!DualBladeRules.offhandLeads(cut))==(DualBladeRules.cross(cut)?1:.36F);
   }
+  assert TechniqueRules.valid(TechniqueRules.FLIP)&&TechniqueRules.isLeap(TechniqueRules.FLIP);
+  assert TechniqueRules.cost(TechniqueRules.FLIP)>TechniqueRules.cost(TechniqueRules.LEAP);
+  float oldAngle=0;
+  for(float t=0;t<=18;t+=.25F){
+   float angle=TechniqueRules.flipAngle(t);
+   assert angle>=oldAngle&&angle<=360&&angle-oldAngle<14;
+   oldAngle=angle;
+  }
+  assert TechniqueRules.flipAngle(0)==0&&TechniqueRules.flipAngle(18)==360;
+  for(int i=0;i<18;i++){
+   assert TechniqueRules.aerialWindow(TechniqueRules.LEAP,i)==(i>=3&&i<=10);
+   assert !TechniqueRules.aerialWindow(TechniqueRules.FLIP,i);
+  }
+  var aerial=new StrikeClock();
+  assert aerial.beginAerial(100)==3&&aerial.beginAerial(101)==0;
+  assert !aerial.consume(100)&&aerial.consume(100+CombatForm.ATARU.impact(3));
+  assert !aerial.consume(110);
   var clock=new StrikeClock();assert clock.begin(100,CombatForm.SHII_CHO)>0;
   assert clock.bladeContact(102)&&!clock.bladeContact(120);clock.cancel();assert !clock.bladeContact(102);
   System.out.println("Technique bounds, dual lead/cross rules and strike contact clock OK");
