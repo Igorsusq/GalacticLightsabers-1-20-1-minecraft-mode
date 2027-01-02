@@ -19,7 +19,7 @@ import java.util.WeakHashMap;
 
 @Mod.EventBusSubscriber(modid=GalacticLightsabers.MOD_ID,value=Dist.CLIENT)
 public final class ForceClient {
-    public static int side,ability,energy=100;
+    public static int side,ability,energy=200;
     public static void selection(int alignment,int selected){
         side=ForceSelection.side(alignment);
         ability=ForceSelection.resolve(side,selected);
@@ -31,9 +31,9 @@ public final class ForceClient {
         int x=event.getWindow().getGuiScaledWidth()/2-91;
         int y=event.getWindow().getGuiScaledHeight()-(mc.player.isCreative()?34:61);
         g.fill(x,y,x+182,y+6,0xda07121e);
-        int color=energy==0?0xffff5454:energy<=25?0xffefac46:0xff56e6ce;
+        int color=energy==0?0xffff5454:energy<=50?0xffefac46:0xff56e6ce;
         if(energy==0)g.fill(x+1,y+1,x+181,y+5,0xff882733);
-        else g.fill(x+1,y+1,x+1+180*energy/100,y+5,color);
+        else g.fill(x+1,y+1,x+1+180*Math.min(200,energy)/200,y+5,color);
         for(int i=1;i<=3;i++)g.fill(x+i*45,y+1,x+i*45+1,y+5,0xff102132);
         if(mc.level!=null)for(var entity:mc.level.entitiesForRendering()){
             if(!(entity instanceof com.igorsusq.galacticlightsabers.entity.PloKoon trainer)
@@ -97,7 +97,7 @@ public final class ForceClient {
         }
     }
     static void tick(Minecraft mc){
-        if(mc.player==null||mc.level==null){down=false;energy=100;side=0;ability=0;ready=0;beams.clear();throwsUntil.clear();return;}
+        if(mc.player==null||mc.level==null){down=false;energy=200;side=0;ability=0;ready=0;beams.clear();throwsUntil.clear();return;}
         long time=mc.level.getGameTime();
         throwsUntil.entrySet().removeIf(e->e.getKey().level()!=mc.level||e.getValue()<=time);
         beams.entrySet().removeIf(e->e.getKey().level()!=mc.level || time-e.getValue().time>6);
