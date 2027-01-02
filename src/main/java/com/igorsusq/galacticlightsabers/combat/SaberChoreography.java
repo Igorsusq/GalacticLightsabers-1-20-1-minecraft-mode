@@ -8,12 +8,13 @@ import yesman.epicfight.gameasset.Armatures;
 
 public final class SaberChoreography {
     private SaberChoreography(){}
-    public static AnimationAccessor<BasicAttackAnimation> LEFT,RIGHT,THRUST,RETREAT,STAFF_SWEEP,DUAL_CUT;
+    public static AnimationAccessor<BasicAttackAnimation> LEFT,RIGHT,THRUST,RETREAT,STAFF_SWEEP,DUAL_CUT,OVERHEAD,RISING,DIAGONAL,RIPOSTE;
     public static AnimationAccessor<GuardAnimation> DEFLECT,BIND;
     public static void register(AnimationManager.AnimationRegistryEvent e){e.newBuilder("galacticlightsabers",SaberChoreography::build);}
     private static void build(AnimationManager.AnimationBuilder b){
         LEFT=cut(b,"left");RIGHT=cut(b,"right");THRUST=cut(b,"thrust");RETREAT=cut(b,"retreat");
         STAFF_SWEEP=cut(b,"staff_sweep");DUAL_CUT=cut(b,"dual_cut");
+        OVERHEAD=cut(b,"overhead");RISING=cut(b,"rising");DIAGONAL=cut(b,"diagonal");RIPOSTE=cut(b,"riposte");
         BIND=b.nextAccessor("saber/bind",a->new GuardAnimation(.08F,a,Armatures.BIPED));
         DEFLECT=b.nextAccessor("saber/deflect",a->new GuardAnimation(.08F,a,Armatures.BIPED));
     }

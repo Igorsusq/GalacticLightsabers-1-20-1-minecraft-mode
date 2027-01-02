@@ -16,7 +16,7 @@ import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
 
-/** Opt-in prototype: all regular gameplay continues to use the established renderer by default. */
+/** Plo Koon with hand and belt attachments. */
 final class PloGeoRenderer extends GeoEntityRenderer<PloKoon> {
     PloGeoRenderer(EntityRendererProvider.Context context){
         super(context,new Model());shadowRadius=.5F;
@@ -56,6 +56,7 @@ final class PloGeoRenderer extends GeoEntityRenderer<PloKoon> {
                 b.setRotX((float)Math.toRadians(Math.max(-55,Math.min(55,head.headPitch()))));
                 b.setRotY((float)Math.toRadians(Math.max(-65,Math.min(65,head.netHeadYaw()))));
             });
+            ForcePose.applyGeo(npc,this,Minecraft.getInstance().getFrameTime());
         }
         @Override public ResourceLocation getModelResource(PloKoon npc){return id("geo/plo_koon.geo.json");}
         @Override public ResourceLocation getTextureResource(PloKoon npc){return id("textures/entity/plo_koon.png");}

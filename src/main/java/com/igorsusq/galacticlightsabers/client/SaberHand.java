@@ -45,7 +45,8 @@ public final class SaberHand implements IClientItemExtensions {
         double y=-.29-.041*hand.y()-.12*equip+.07*guard-.065*state.recoil(partial)
                 +.075F*tuck-.105F*land;
         double z=-.40+.035*hand.z()-.095F*action-.12F*tuck+.045F*land;
-        double yaw=Math.atan2(axis.x(),-axis.z())*.90;
+        // Scaling the wrapped angle made the hilt jump 36 degrees at the +/-pi seam.
+        double yaw=Math.atan2(axis.x()*.90,-axis.z());
         double elevation=Math.asin(Math.max(-1,Math.min(1,-axis.y())));
         yaw+=Math.atan2(x,1.65+z)*(.38+.62*focus)-focus*Math.atan2(-hand.x(),29+hand.z())*.85;
         yaw+=Math.toRadians(body.yaw())*.34;

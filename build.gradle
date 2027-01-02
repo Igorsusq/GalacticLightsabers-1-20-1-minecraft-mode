@@ -94,7 +94,7 @@ tasks.register('verifySaberAssets') {
         assert ploGeometry.bones.every { !it.parent || ploBones.contains(it.parent) }
         assert ['right_hand_item','left_hand_item','right_belt','left_belt','head'].every { ploBones.contains(it) }
         def ploAnimations = readJson('animations/plo_koon.animation.json').animations
-        def expectedClips = ['idle','walk','ready','ready_walk','guard','push'] + (1..12).collect { "cut_${it}" }
+        def expectedClips = ['idle','walk','ready','ready_walk','guard','guard_walk','airborne','stagger','push'] + (1..12).collect { "cut_${it}" }
         assert expectedClips.every { ploAnimations.containsKey("animation.plo_koon.${it}".toString()) }
         ploAnimations.each { name, animation ->
             assert animation.animation_length > 0 && ploBones.containsAll(animation.bones.keySet())
@@ -375,7 +375,7 @@ tasks.register('verifyEpicFightCapabilities') {
         assert forms.size() >= 12 && forms.toSet() == combos.keySet()
         assert combos.values().toSet().size() == forms.size() : "Duplicate ground combo"
         def animationRoot = new File(processResources.destinationDir, 'assets/galacticlightsabers/animmodels/animations/saber')
-        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect','bind'].each { name ->
+        ['left','right','thrust','retreat','staff_sweep','dual_cut','deflect','bind','overhead','rising','diagonal','riposte'].each { name ->
             def clip = new groovy.json.JsonSlurper().parse(new File(animationRoot,name+'.json'))
             assert clip.animation.size()==20
             clip.animation.each { joint ->
@@ -393,10 +393,36 @@ tasks.register('verifyEpicFightCapabilities') {
             assert (0..2).every { i -> el.from[i]>=0 && el.to[i]<=16 && el.from[i]<el.to[i] }
             assert el.faces.size()==6
         }
-        logger.lifecycle("Verified clone skin and blaster geometry.")
-        logger.lifecycle("Verified 8 authored saber animation tracks.")
+        def rifle = new groovy.json.JsonSlurper().parse(new File(assets,'models/item/e11_blaster.json'))
+        assert rifle.parent == 'galacticlightsabers:item/blaster_base'
+        assert rifle.elements.size()==72
+        assert rifle.textures.atlas=='galacticlightsabers:item/blasters/e11_197'
+        def atlas=javax.imageio.ImageIO.read(new File(assets,'textures/item/blasters/e11_197.png'))
+        assert atlas.width==128 && atlas.height==128
+        rifle.elements.each { el ->
+            assert (0..2).every { i -> el.from[i]>=-16 && el.to[i]<=32 && el.from[i]<el.to[i] }
+            assert el.faces.size()==6
+            assert el.faces.values().every { face ->
+                face.texture=='#atlas' && face.uv.size()==4 && face.uv[0]!=face.uv[2] && face.uv[1]!=face.uv[3]
+            }
+        }
+        logger.lifecycle("Verified clone skin, both blasters and E-11 UVs.")
+        logger.lifecycle("Verified 12 authored saber animation tracks.")
         logger.lifecycle("Verified ${forms.size()} distinct Epic Fight ground combos plus dash and aerial slots.")
         logger.lifecycle("Verified Epic Fight capabilities for all five lightsabers.")
     }
 }
 tasks.named('check') { dependsOn 'verifyEpicFightCapabilities' }
+
+// Isolated magazine regression also runs as part of the Forge build.
+sourceSets.test.java {
+    srcDir 'checks'
+    include 'BlasterCycleTest.java'
+}
+tasks.register('verifyBlasterCycle', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.main.output
+    mainClass = 'com.igorsusq.galacticlightsabers.entity.BlasterCycleTest'
+    enableAssertions = true
+}
+tasks.named('check') { dependsOn 'verifyBlasterCycle' }

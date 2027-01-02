@@ -62,7 +62,7 @@ final class SaberAnimations {
         @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0 || saberThrow || SaberHolster.reach(drawBefore)>0 || SaberHolster.reach(drawNow)>0; }
         @Override public void setupAnim(float partial) {
             frame = pose == null ? null : pose.frame(partial, age+partial,
-                    yawBefore + partial*(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
+                    yawBefore + partial*net.minecraft.util.Mth.wrapDegrees(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
         }
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
             boolean primaryArm=name.equals(left?"leftArm":"rightArm");
