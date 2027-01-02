@@ -8,6 +8,7 @@
     "BladeLightMixin",
     "ForceModelMixin",
     "BladeRenderMixin",
+    "SaberTrailMixin",
     "SaberPlayerModelMixin",
     "ArticulatedPartMixin",
     "OculusHeldLightMixin"

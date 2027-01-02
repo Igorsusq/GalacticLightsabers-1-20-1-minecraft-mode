@@ -23,6 +23,7 @@ public final class ModCreativeTabs {
                 output.accept(ModItems.DARK_CLOAK.get());
                 output.accept(ModItems.GREY_CLOAK.get());
                 output.accept(ModItems.BLASTER.get());
+                output.accept(ModItems.E11_BLASTER.get());
                 output.accept(ModItems.CLONE_EGG.get());
                 output.accept(ModItems.PLO_EGG.get());
                 output.accept(ModItems.MAUL_EGG.get());

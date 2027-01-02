@@ -13,10 +13,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class CloneTrooper extends PathfinderMob {
+    private static final EntityDataAccessor<Long> LAST_SHOT=
+            SynchedEntityData.defineId(CloneTrooper.class,EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Boolean> RELOADING=
             SynchedEntityData.defineId(CloneTrooper.class,EntityDataSerializers.BOOLEAN);
-    private static final int MAGAZINE_SIZE=15,RELOAD_TICKS=36;
-    private int shootDelay,burst,ammo=MAGAZINE_SIZE,reloadTicks;
+    private final BlasterCycle cycle=new BlasterCycle();
+    private int unseen;
+    private float oldAim,aim;
 
     public CloneTrooper(EntityType<? extends CloneTrooper> type,Level level){
         super(type,level);setPersistenceRequired();
@@ -26,8 +29,12 @@ public final class CloneTrooper extends PathfinderMob {
     @Override protected void defineSynchedData(){
         super.defineSynchedData();
         entityData.define(RELOADING,false);
+        entityData.define(LAST_SHOT,-100L);
     }
     public boolean isReloading(){return entityData.get(RELOADING);}
+    public float shotAge(float partial){return (level().getGameTime()-entityData.get(LAST_SHOT))+partial;}
+    public float aim(float partial){return oldAim+(aim-oldAim)*partial;}
+    @Override public HumanoidArm getMainArm(){return HumanoidArm.RIGHT;}
     public static AttributeSupplier.Builder attributes(){
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.MOVEMENT_SPEED,.29)
             .add(Attributes.FOLLOW_RANGE,32).add(Attributes.ATTACK_DAMAGE,2);
@@ -42,6 +49,7 @@ public final class CloneTrooper extends PathfinderMob {
      * FactionCombatant.enemy intentionally treats faction 0 as neutral globally;
      * applying that rule here made freshly joined players invisible to clone AI. */
     private boolean isEnemy(LivingEntity target){
+        if(!target.isAlive()||target.isRemoved()||target.level()!=level()||isAlliedTo(target))return false;
         if(target instanceof Player player){
             return !player.isCreative()&&!player.isSpectator()
                     &&FactionCombatant.factionOf(player)!=1;
@@ -49,41 +57,48 @@ public final class CloneTrooper extends PathfinderMob {
         return FactionCombatant.enemy(this,target);
     }
     @Override public void aiStep(){
+        if(!level().isClientSide&&isAlive()){
+            // Migrate old saves whose HandItems tag overwrote constructor equipment.
+            if(!(getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem))
+                setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(ModItems.E11_BLASTER.get()));
+            cycle.tick();
+            if(!cycle.reloading()&&isReloading())entityData.set(RELOADING,false);
+            LivingEntity current=getTarget();
+            if(current!=null&&(!isEnemy(current)||distanceToSqr(current)>40*40))setTarget(null);
+            if(getTarget()==null||hasLineOfSight(getTarget()))unseen=0;
+            else if(++unseen>=60)setTarget(null);
+            if(tickCount%5==0&&(getTarget()==null||unseen>=5||tickCount%20==0)){
+                var list=level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(32),
+                        t->isEnemy(t)&&distanceToSqr(t)<=32*32&&hasLineOfSight(t));
+                var best=list.stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+                if(best!=null&&(getTarget()==null||unseen>=5||distanceToSqr(best)<distanceToSqr(getTarget())*.55)){
+                    setTarget(best);
+                    unseen=0;
+                }
+            }
+        }
         super.aiStep();
-        if(level().isClientSide||!isAlive())return;
-        if(getTarget()!=null&&(!isEnemy(getTarget())||distanceToSqr(getTarget())>40*40))setTarget(null);
-        if(getTarget()==null&&tickCount%6==0){
-            var list=level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(32),
-                t->isEnemy(t)&&hasLineOfSight(t));
-            setTarget(list.stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null));
+        if(level().isClientSide){
+            oldAim=aim;
+            aim=Math.max(0,Math.min(1,aim+(isAggressive()?.25F:-.2F)));
         }
     }
     private final class RangedGoal extends Goal{
         RangedGoal(){setFlags(java.util.EnumSet.of(Flag.MOVE,Flag.LOOK));}
-        @Override public boolean canUse(){return getTarget()!=null&&getTarget().isAlive();}
-        @Override public void stop(){getNavigation().stop();setAggressive(false);burst=0;}
+        @Override public boolean canUse(){return getTarget()!=null&&isEnemy(getTarget())&&!com.igorsusq.galacticlightsabers.combat.ForceEffects.restrained(CloneTrooper.this);}
+        @Override public void stop(){getNavigation().stop();setAggressive(false);}
         @Override public boolean requiresUpdateEveryTick(){return true;}
         @Override public void tick(){
             LivingEntity target=getTarget();if(target==null)return;
-            if(reloadTicks>0){
-                reloadTicks--;
-                setAggressive(false);
-                getNavigation().stop();
-                if(reloadTicks==0)entityData.set(RELOADING,false);
-                return;
-            }
-            if(ammo<=0){
-                reloadTicks=RELOAD_TICKS;
-                entityData.set(RELOADING,true);
-                setAggressive(false);
-                getNavigation().stop();
-                return;
-            }
-            setAggressive(true);getLookControl().setLookAt(target,30,30);
+            if(!canUse())return;
+            getLookControl().setLookAt(target,40,30);
+            lookAt(target,35,25);
             double distance=distanceTo(target);
             boolean visible=hasLineOfSight(target);
+            setAggressive(visible&&!cycle.reloading());
             if(tickCount%5==0){
-                if(distance<6){
+                if(!visible||distance>17)getNavigation().moveTo(target,1.08);
+                else if(distance<(cycle.reloading()?10:6)){
                     Vec3 away=position().subtract(target.position()).multiply(1,0,1);
                     if(away.lengthSqr()<1.0e-5)away=getLookAngle().multiply(-1,0,-1);
                     away=away.normalize();
@@ -92,19 +107,22 @@ public final class CloneTrooper extends PathfinderMob {
                         Vec3 flank=position().add(away.yRot(.9F).scale(3));
                         getNavigation().moveTo(flank.x,flank.y,flank.z,1.15);
                     }
-                }else if(distance>17||!visible)getNavigation().moveTo(target,1.0);
-                else getNavigation().stop();
+                }else getNavigation().stop();
             }
-            if(shootDelay>0)shootDelay--;
-            if(visible&&distance<22&&distance>1.3&&shootDelay==0){
-                Vec3 origin=getEyePosition().add(0,-.23,0);
-                Vec3 aim=target.getEyePosition().add(target.getDeltaMovement().scale(Math.min(8,distance/2.2))).subtract(origin);
-                origin=origin.add(aim.normalize().scale(.6));
-                if(BlasterBolt.fire(CloneTrooper.this,origin,aim)){
-                    ammo--;
-                    swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                    burst++;shootDelay=burst>=3?28:6;if(burst>=3)burst=0;
-                }
+            if(!visible||distance>22||!cycle.ready())return;
+            Vec3 origin=getEyePosition().add(0,-.23,0);
+            Vec3 velocity=target.getDeltaMovement().multiply(1,0,1);
+            Vec3 chest=target.position().add(0,target.getBbHeight()*.64,0);
+            Vec3 aim=chest.add(velocity.scale(Math.min(7,distance/BlasterBolt.SPEED))).subtract(origin);
+            if(getLookAngle().dot(aim.normalize())<.78)return;
+            // Do not spawn a bolt beyond cover or past a point-blank target.
+            if(level().clip(new net.minecraft.world.level.ClipContext(origin,origin.add(aim),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    CloneTrooper.this)).getType()!=net.minecraft.world.phys.HitResult.Type.MISS)return;
+            if(BlasterBolt.fire(CloneTrooper.this,origin,aim)){
+                cycle.fired();
+                entityData.set(LAST_SHOT,level().getGameTime());
+                entityData.set(RELOADING,cycle.reloading());
             }
         }
     }

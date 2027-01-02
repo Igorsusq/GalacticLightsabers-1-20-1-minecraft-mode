@@ -29,6 +29,11 @@ public final class SaberVanillaPose {
             return;
         }
         if(ForceClient.active(player)&&!ForceClient.telekinetic(player))return;
+        if(player.getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem
+                &&!player.isUsingItem()&&!player.isSwimming()&&!player.isFallFlying()&&!player.swinging){
+            BlasterPose.player(model,player,age);
+            return;
+        }
         float drawPartial=Math.max(0,Math.min(1,age-player.tickCount));
         if(SaberHolster.reach(SaberHolster.phase(player,drawPartial))>0){if(!ClientModEvents.animationsEnabled)SaberHolster.arm(model,player,drawPartial);return;}
         var state=ClientForgeEvents.pose(player);
