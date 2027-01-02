@@ -87,5 +87,6 @@
   "key.galacticlightsabers.flip": "Сальто Атару",
   "key.galacticlightsabers.evade": "Боевой уворот / прыжок Атару",
   "key.galacticlightsabers.offhand": "Второй меч: включить / выключить",
-  "subtitles.galacticlightsabers.blaster_shot": "Выстрел бластера"
+  "subtitles.galacticlightsabers.blaster_shot": "Выстрел бластера",
+  "item.galacticlightsabers.e11_blaster": "Бластерная винтовка E-11"
 }
