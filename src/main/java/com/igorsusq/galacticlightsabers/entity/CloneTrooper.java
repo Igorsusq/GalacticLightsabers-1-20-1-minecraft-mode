@@ -43,7 +43,7 @@ public final class CloneTrooper extends PathfinderMob {
      * applying that rule here made freshly joined players invisible to clone AI. */
     private boolean isEnemy(LivingEntity target){
         if(target instanceof Player player){
-            return player!=this&&!player.isCreative()&&!player.isSpectator()
+            return !player.isCreative()&&!player.isSpectator()
                     &&FactionCombatant.factionOf(player)!=1;
         }
         return FactionCombatant.enemy(this,target);
