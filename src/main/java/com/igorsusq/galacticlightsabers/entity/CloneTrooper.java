@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.Mth;
 
 public final class CloneTrooper extends PathfinderMob {
     private static final EntityDataAccessor<Long> LAST_SHOT=
@@ -59,7 +60,7 @@ public final class CloneTrooper extends PathfinderMob {
     @Override public void aiStep(){
         if(!level().isClientSide&&isAlive()){
             // Migrate old saves whose HandItems tag overwrote constructor equipment.
-            if(!(getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem))
+            if(getMainHandItem().isEmpty())
                 setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(ModItems.E11_BLASTER.get()));
             cycle.tick();
             if(!cycle.reloading()&&isReloading())entityData.set(RELOADING,false);
@@ -96,9 +97,15 @@ public final class CloneTrooper extends PathfinderMob {
             double distance=distanceTo(target);
             boolean visible=hasLineOfSight(target);
             setAggressive(visible&&!cycle.reloading());
-            if(tickCount%5==0){
+            boolean withdraw=visible&&distance<(cycle.reloading()?10:6);
+            if(withdraw&&onGround()&&distance>1.0){
+                // A navigation path behind the trooper turns his back to the target.
+                // Strafe while sighted, only seek a path if obstructed.
+                getNavigation().stop();
+                getMoveControl().strafe(-.86F,((tickCount/36+getId())&1)==0?.36F:-.36F);
+            }else if(tickCount%5==0){
                 if(!visible||distance>17)getNavigation().moveTo(target,1.08);
-                else if(distance<(cycle.reloading()?10:6)){
+                else if(withdraw){
                     Vec3 away=position().subtract(target.position()).multiply(1,0,1);
                     if(away.lengthSqr()<1.0e-5)away=getLookAngle().multiply(-1,0,-1);
                     away=away.normalize();
@@ -108,6 +115,9 @@ public final class CloneTrooper extends PathfinderMob {
                         getNavigation().moveTo(flank.x,flank.y,flank.z,1.15);
                     }
                 }else getNavigation().stop();
+            }
+            if(visible&&distance<=17){
+                setYBodyRot(yBodyRot+Mth.clamp(Mth.wrapDegrees(getYRot()-yBodyRot),-26F,26F));
             }
             if(!visible||distance>22||!cycle.ready())return;
             Vec3 origin=getEyePosition().add(0,-.23,0);

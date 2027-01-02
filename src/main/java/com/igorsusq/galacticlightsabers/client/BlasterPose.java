@@ -3,6 +3,11 @@ package com.igorsusq.galacticlightsabers.client;
 import com.igorsusq.galacticlightsabers.entity.BlasterCycle;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraftforge.client.event.RenderHandEvent;
+import org.joml.Vector3f;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.HumanoidArm;
@@ -39,7 +44,15 @@ public final class BlasterPose implements IClientItemExtensions {
         float pitch=Math.max(-1.1F,Math.min(1.1F,m.head.xRot));
         float yaw=Math.max(-.68F,Math.min(.68F,m.head.yRot));
         float sight=smooth(aim)*(1-load);
-        m.body.yRot=.17F*yaw*sight-.14F*s*load;
+        // Turn the shoulders around the spine to put the support wrist under the barrel.
+        // Leave the opposite hand free for a shield or another item.
+        float turn=(support?.43F*s:0)+.17F*yaw*sight-.14F*s*load;
+        m.body.yRot=turn;
+        if(!m.crouching){
+            float x=5*(float)Math.cos(turn),z=5*(float)Math.sin(turn);
+            m.rightArm.x=-x;m.rightArm.z=z;
+            m.leftArm.x=x;m.leftArm.z=-z;
+        }
         m.body.xRot=.02F+.065F*sight-.055F*kick+.045F*load;
         m.body.zRot=.016F*step+.006F*breath;
         main.setRotation(-.82F+sight*(-.61F+pitch)-.15F*kick+.019F*breath+.055F*step-.18F*load,
@@ -55,6 +68,32 @@ public final class BlasterPose implements IClientItemExtensions {
     @Override public boolean applyForgeHandTransform(PoseStack pose,LocalPlayer player,HumanoidArm arm,
             ItemStack stack,float partial,float equip,float swing){
         if(arm!=player.getMainArm()||swing>0)return false;
+        transform(pose,player,arm,stack,partial,equip);
+        return true;
+    }
+    static void arms(RenderHandEvent event,PlayerRenderer renderer,LocalPlayer player,HumanoidArm arm,ItemStack stack){
+        int side=arm==HumanoidArm.RIGHT?1:-1;
+        PoseStack local=new PoseStack();
+        transform(local,player,arm,stack,event.getPartialTick(),event.getEquipProgress());
+        var display=side>0?ItemDisplayContext.FIRST_PERSON_RIGHT_HAND:ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+        var model=Minecraft.getInstance().getItemRenderer().getModel(stack,player.level(),player,player.getId());
+        model.getTransforms().getTransform(display).apply(side<0,local);
+        var matrix=local.last().pose();
+        boolean rifle=stack.is(com.igorsusq.galacticlightsabers.registry.ModItems.E11_BLASTER.get());
+        Vector3f grip=rifle?new Vector3f(.1F,-2.4F,3.1F):new Vector3f(-1.5F,-4,0);
+        SaberHand.drawArm(event,renderer,player,side,matrix.transformPosition(grip.div(16)),side*7);
+        if(!player.getOffhandItem().isEmpty())return;
+        Vector3f front=rifle?new Vector3f(.1F,-1.7F,-2.1F):new Vector3f(2.4F,-3.6F,0);
+        float t=age(stack,player,event.getPartialTick());
+        if(loading(stack,t)){
+            float reach=smooth((t-5)/6)*(1-smooth((t-18)/6));
+            float rack=smooth((t-21)/3)*(1-smooth((t-24)/4));
+            front.lerp(rifle?new Vector3f(-2,-3,1):new Vector3f(1,-5,1),reach);
+            front.y+=rack*2;
+        }
+        SaberHand.drawArm(event,renderer,player,-side,matrix.transformPosition(front.div(16)),-side*24);
+    }
+    private static void transform(PoseStack pose,LocalPlayer player,HumanoidArm arm,ItemStack stack,float partial,float equip){
         int s=arm==HumanoidArm.RIGHT?1:-1;
         float t=age(stack,player,partial),kick=recoil(t),load=loading(stack,t)?reload(t):0;
         float bob=(float)Math.sin((player.tickCount+partial)*.14F);
@@ -62,6 +101,5 @@ public final class BlasterPose implements IClientItemExtensions {
         pose.mulPose(Axis.XP.rotationDegrees(6*kick-12*load));
         pose.mulPose(Axis.YP.rotationDegrees(s*17*load));
         pose.mulPose(Axis.ZP.rotationDegrees(s*(34*load+1.6F*kick)));
-        return true;
     }
 }

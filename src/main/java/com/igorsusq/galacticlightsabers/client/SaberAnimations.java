@@ -30,6 +30,12 @@ final class SaberAnimations {
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private float drawBefore,drawNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
+            if(player.getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem){
+                // Do not carry the saber draw or its last rotating item frame onto a newly equipped rifle.
+                pose=null;frame=null;before=weight=cast=oldCast=drawBefore=drawNow=0;
+                saberThrow=telekinetic=pushing=false;
+                return;
+            }
             oldCast=cast;
             drawBefore=SaberHolster.phase(player,0);drawNow=SaberHolster.phase(player,1);
             saberThrow=ForceClient.saberThrow(player);saberThrowAge=ForceClient.saberThrowAge(player);

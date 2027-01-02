@@ -23,6 +23,13 @@ import com.igorsusq.galacticlightsabers.entity.FactionCombatant;
 
 @Mod.EventBusSubscriber(modid = GalacticLightsabers.MOD_ID, value = Dist.CLIENT)
 public class ClientForgeEvents {
+    // Use the same posed arms and item layer in both Epic modes when carrying a rifle.
+    @SubscribeEvent
+    public static void blasterRenderer(yesman.epicfight.api.client.forgeevent.RenderEpicFightPlayerEvent event){
+        var patch=event.getPlayerPatch();
+        if(patch.getOriginal().getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem
+                &&!patch.getEntityState().inaction())event.setShouldRender(false);
+    }
     private static int lastDirection=-1;
     private static final com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput EVADE_INPUT =
             new com.igorsusq.galacticlightsabers.combat.TechniqueRules.EvadeInput();

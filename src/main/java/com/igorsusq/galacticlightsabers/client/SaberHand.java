@@ -90,6 +90,12 @@ public final class SaberHand implements IClientItemExtensions {
         boolean main=event.getHand()==InteractionHand.MAIN_HAND;
         HumanoidArm arm=main?player.getMainArm():player.getMainArm().getOpposite();
         ItemStack stack=event.getItemStack();
+        if(main&&stack.getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem){
+            if(!player.isInvisible()&&event.getSwingProgress()==0&&!player.isUsingItem()
+                    &&mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)
+                BlasterPose.arms(event,renderer,player,arm,stack);
+            return;
+        }
         var state=ClientForgeEvents.pose(player);
         if(main&&ForceClient.saberThrow(player)){
             if(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer){
@@ -175,7 +181,7 @@ public final class SaberHand implements IClientItemExtensions {
         }finally{pose.popPose();}
     }
 
-    private static void drawArm(RenderHandEvent event,PlayerRenderer renderer,LocalPlayer player,int side,
+    static void drawArm(RenderHandEvent event,PlayerRenderer renderer,LocalPlayer player,int side,
                                 Vector3f grip,float roll){
         var model=renderer.getModel();
         ModelPart arm=side==1?model.rightArm:model.leftArm;
