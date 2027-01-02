@@ -23,7 +23,7 @@ public class ClientModEvents {
     @SubscribeEvent public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e){
         e.registerEntityRenderer(ModEntities.CLONE.get(),CloneRenderer::new);
         e.registerEntityRenderer(ModEntities.BLASTER_BOLT.get(),BlasterBoltRenderer::new);
-        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.PloKoon>::new);
+        e.registerEntityRenderer(ModEntities.PLO_KOON.get(),PloGeoRenderer::new);
         e.registerEntityRenderer(ModEntities.DARTH_MAUL.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthMaul>::new);
         e.registerEntityRenderer(ModEntities.DARTH_SIDIOUS.get(),PloRenderer<com.igorsusq.galacticlightsabers.entity.DarthSidious>::new);
         e.registerEntityRenderer(ModEntities.TELEKINETIC_MASS.get(),TelekineticRenderer::new);
