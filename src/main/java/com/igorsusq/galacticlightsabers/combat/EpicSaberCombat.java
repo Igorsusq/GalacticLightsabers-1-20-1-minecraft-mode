@@ -2,6 +2,9 @@ package com.igorsusq.galacticlightsabers.combat;
 
 import com.igorsusq.galacticlightsabers.item.LightsaberItem;
 import net.minecraft.resources.ResourceLocation;
+import java.util.List;
+import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
+import yesman.epicfight.api.animation.types.AttackAnimation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import yesman.epicfight.api.animation.LivingMotions;
@@ -75,15 +78,25 @@ public final class EpicSaberCombat {
                             || ForceEffects.restrained(p) || ForcePower.casting(p)
                             || TerasKasi.guarding(p) || p.isUsingItem()) {
                         attack.setCanceled(true);
-                    } else if(LightsaberItem.heldActive(p.getMainHandItem())&&controls(p)&&patch.getEntityState().canBasicAttack()){
-                        int direction=DIRECTION.getOrDefault(p,0);
-                        CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
-                        if(direction!=0&&p.onGround()&&!p.isSprinting()){
-                            patch.playAnimationSynchronized(SaberChoreography.directional(form,direction),0);
-                            attack.setCanceled(true);
-                        }
                     }
                 });
+    }
+
+    public static List<AnimationAccessor<? extends AttackAnimation>> directionalCombo(PlayerPatch<?> patch,
+            List<AnimationAccessor<? extends AttackAnimation>> original){
+        if(!(patch.getOriginal() instanceof ServerPlayer p)||!patch.isEpicFightMode()
+                ||!LightsaberItem.heldActive(p.getMainHandItem())||!p.onGround()||p.isSprinting())return original;
+        int direction=DIRECTION.getOrDefault(p,0);
+        if(direction==0)return original;
+        CombatForm form=LightsaberItem.effective(p,CombatForm.fromName(p.getPersistentData().getString(CombatForm.TAG)));
+        var opening=SaberChoreography.directional(form,direction);
+        if(opening==null||opening==original.get(0))return original;
+        // Never mutate the shared weapon preset. Keep sprint and aerial slots intact.
+        var chain=new java.util.ArrayList<>(original);
+        int index=original.subList(0,5).indexOf(opening);
+        if(index>0)chain.set(index,original.get(0));
+        chain.set(0,opening);
+        return chain;
     }
 
     static boolean bladeContact(ServerPlayer player) {
@@ -137,13 +150,13 @@ public final class EpicSaberCombat {
         // Epic Fight reserves the final two entries for sprint and aerial attacks.
         // Equal ground lengths keep the combo index valid across equipment changes.
         builder.newStyleCombo(CapabilityItem.Styles.COMMON, FIST_AUTO1, FIST_AUTO2, FIST_AUTO3, FIST_AUTO2, FIST_AUTO3, FIST_DASH, FIST_AIR_SLASH);
-        builder.newStyleCombo(GL_SHII_CHO, SaberChoreography.RIGHT, SWORD_AUTO2, SWORD_AUTO3, LONGSWORD_AUTO2, TACHI_AUTO3, SWORD_DASH, SWORD_AIR_SLASH);
-        builder.newStyleCombo(GL_MAKASHI, SaberChoreography.THRUST, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, SWORD_AUTO1, SPEAR_ONEHAND_AUTO, SPEAR_DASH, SPEAR_ONEHAND_AIR_SLASH);
-        builder.newStyleCombo(GL_SORESU, LONGSWORD_LIECHTENAUER_AUTO1, LONGSWORD_LIECHTENAUER_AUTO2, SWORD_AUTO3, SWORD_AUTO1, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_SHII_CHO, SaberChoreography.RIGHT, SaberChoreography.RISING, SaberChoreography.OVERHEAD, LONGSWORD_AUTO2, TACHI_AUTO3, SWORD_DASH, SWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_MAKASHI, SaberChoreography.THRUST, SaberChoreography.DIAGONAL, LONGSWORD_LIECHTENAUER_AUTO3, SWORD_AUTO1, SPEAR_ONEHAND_AUTO, SPEAR_DASH, SPEAR_ONEHAND_AIR_SLASH);
+        builder.newStyleCombo(GL_SORESU, SaberChoreography.RIPOSTE, LONGSWORD_LIECHTENAUER_AUTO2, SWORD_AUTO3, SWORD_AUTO1, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
         builder.newStyleCombo(GL_ATARU, UCHIGATANA_AUTO1, TACHI_AUTO2, UCHIGATANA_AUTO3, TACHI_AUTO1, TACHI_AUTO3, TACHI_DASH, UCHIGATANA_AIR_SLASH);
-        builder.newStyleCombo(GL_SHIEN, TACHI_AUTO1, SWORD_AUTO2, TACHI_AUTO3, LONGSWORD_AUTO2, UCHIGATANA_AUTO3, UCHIGATANA_DASH, SWORD_AIR_SLASH);
-        builder.newStyleCombo(GL_DJEM_SO, GREATSWORD_AUTO1, GREATSWORD_AUTO2, LONGSWORD_AUTO3, TACHI_AUTO2, GREATSWORD_AUTO1, GREATSWORD_DASH, GREATSWORD_AIR_SLASH);
-        builder.newStyleCombo(GL_NIMAN, LONGSWORD_AUTO1, LONGSWORD_AUTO2, LONGSWORD_AUTO3, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_SHIEN, SaberChoreography.RISING, SaberChoreography.LEFT, TACHI_AUTO3, LONGSWORD_AUTO2, UCHIGATANA_AUTO3, UCHIGATANA_DASH, SWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_DJEM_SO, SaberChoreography.OVERHEAD, GREATSWORD_AUTO2, LONGSWORD_AUTO3, TACHI_AUTO2, GREATSWORD_AUTO1, GREATSWORD_DASH, GREATSWORD_AIR_SLASH);
+        builder.newStyleCombo(GL_NIMAN, SaberChoreography.DIAGONAL, SaberChoreography.THRUST, LONGSWORD_AUTO3, SWORD_AUTO2, LONGSWORD_LIECHTENAUER_AUTO3, LONGSWORD_DASH, LONGSWORD_AIR_SLASH);
         builder.newStyleCombo(GL_JUYO, UCHIGATANA_AUTO1, UCHIGATANA_AUTO2, UCHIGATANA_AUTO3, SWORD_AUTO2, TACHI_AUTO3, UCHIGATANA_DASH, UCHIGATANA_AIR_SLASH);
         builder.newStyleCombo(GL_VAAPAD, TACHI_AUTO1, UCHIGATANA_AUTO2, TACHI_AUTO3, UCHIGATANA_AUTO1, UCHIGATANA_AUTO3, TACHI_DASH, LONGSWORD_AIR_SLASH);
         builder.newStyleCombo(GL_JAR_KAI, SaberChoreography.DUAL_CUT, SWORD_DUAL_AUTO2, SWORD_DUAL_AUTO3, DAGGER_DUAL_AUTO3, DAGGER_DUAL_AUTO4, SWORD_DUAL_DASH, SWORD_DUAL_AIR_SLASH);

@@ -112,7 +112,6 @@ public final class CombatTechnique {
                 ||LightsaberItem.staff(off)||LightsaberItem.inFlight(off)||SaberStrikes.busy(p)||active(p)||ForcePower.casting(p))return;
         boolean on=!LightsaberItem.frontActive(off);
         LightsaberItem.setActive(off,on,p.level().getGameTime());
-        p.level().playSound(null,p.blockPosition(),(on?item.sounds().ignite():item.sounds().retract()).get(),SoundSource.PLAYERS,.7F,1F);
         p.getInventory().setChanged();
     }
 }

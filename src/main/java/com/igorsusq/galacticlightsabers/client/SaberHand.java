@@ -33,15 +33,28 @@ public final class SaberHand implements IClientItemExtensions {
         var hand=frame.hand();
         var axis=frame.axis();
         double focus=state.arc(partial).focus(), guard=state.guard(partial);
-        double x=.16-.060*hand.x()-.12*axis.x()-.11*focus-.04*guard;
-        double y=-.29-.041*hand.y()-.12*equip+.07*guard-.065*state.recoil(partial);
-        double z=-.40+.035*hand.z();
-        double yaw=Math.atan2(axis.x(),-axis.z())*.90;
+        float action=state.techniqueWeight(partial);
+        int kind=state.techniqueKind();
+        int dodgeSide=com.igorsusq.galacticlightsabers.combat.TechniqueRules.side(kind);
+        float tuck=state.leapTuckWeight(partial),land=state.leapLandingWeight(partial);
+        var body=state.body(partial,frame);
+        // Keep the first-person hilt attached to the animated shoulder through evasions,
+        // rather than leaving the weapon fixed while the third-person body rolls.
+        double x=.16-.060*hand.x()-.12*axis.x()-.11*focus-.04*guard
+                +dodgeSide*.115F*action-.055F*tuck*dodgeSide;
+        double y=-.29-.041*hand.y()-.12*equip+.07*guard-.065*state.recoil(partial)
+                +.075F*tuck-.105F*land;
+        double z=-.40+.035*hand.z()-.095F*action-.12F*tuck+.045F*land;
+        // Scaling the wrapped angle made the hilt jump 36 degrees at the +/-pi seam.
+        double yaw=Math.atan2(axis.x()*.90,-axis.z());
         double elevation=Math.asin(Math.max(-1,Math.min(1,-axis.y())));
         yaw+=Math.atan2(x,1.65+z)*(.38+.62*focus)-focus*Math.atan2(-hand.x(),29+hand.z())*.85;
+        yaw+=Math.toRadians(body.yaw())*.34;
         elevation=elevation*(1-focus)+focus*Math.atan2(-y,Math.hypot(x,1.65+z));
+        elevation+=Math.toRadians(body.pitch())*.24+Math.toRadians(18*tuck-11*land);
+        float roll=frame.main().roll()+body.roll()*.42F+dodgeSide*18*action;
         return new View((float)(side*x),(float)y,(float)z,(float)(yaw*side),(float)elevation,
-                side*frame.main().roll(),frame.grip());
+                side*roll,frame.grip());
     }
 
     private static void transform(PoseStack pose,View v,int side,boolean staff){
@@ -77,6 +90,12 @@ public final class SaberHand implements IClientItemExtensions {
         boolean main=event.getHand()==InteractionHand.MAIN_HAND;
         HumanoidArm arm=main?player.getMainArm():player.getMainArm().getOpposite();
         ItemStack stack=event.getItemStack();
+        if(main&&stack.getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem){
+            if(!player.isInvisible()&&event.getSwingProgress()==0&&!player.isUsingItem()
+                    &&mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)
+                BlasterPose.arms(event,renderer,player,arm,stack);
+            return;
+        }
         var state=ClientForgeEvents.pose(player);
         if(main&&ForceClient.saberThrow(player)){
             if(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer){
@@ -162,7 +181,7 @@ public final class SaberHand implements IClientItemExtensions {
         }finally{pose.popPose();}
     }
 
-    private static void drawArm(RenderHandEvent event,PlayerRenderer renderer,LocalPlayer player,int side,
+    static void drawArm(RenderHandEvent event,PlayerRenderer renderer,LocalPlayer player,int side,
                                 Vector3f grip,float roll){
         var model=renderer.getModel();
         ModelPart arm=side==1?model.rightArm:model.leftArm;

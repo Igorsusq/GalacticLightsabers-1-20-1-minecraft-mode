@@ -111,6 +111,14 @@ public class LightsaberItem extends SwordItem {
 
     public ModSounds.Set sounds() { return color == Color.RED ? ModSounds.SITH : ModSounds.JEDI; }
 
+    public static long transitionTick(ItemStack stack,boolean rear){
+        var tag=stack.getTag();String key=rear?REAR_TOGGLED:TOGGLED_TAG;
+        return tag!=null&&tag.contains(key)?tag.getLong(key):Long.MIN_VALUE;
+    }
+    public static void swingSound(LivingEntity e,ItemStack stack){
+        if(!e.level().isClientSide&&heldActive(stack)&&stack.getItem() instanceof LightsaberItem saber)
+            play(e,saber.sounds().swing().get(),.72F);
+    }
     public static boolean frontActive(ItemStack stack) {
         CompoundTag tag=stack.getTag();return tag!=null&&tag.getBoolean(ACTIVE_TAG);
     }
@@ -142,7 +150,7 @@ public class LightsaberItem extends SwordItem {
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     public static void setRearActive(ItemStack stack,boolean active,long gameTime){
-        if(!staff(stack))return;
+        if(!staff(stack)||rearActive(stack)==active)return;
         float start=getRearProgress(stack,gameTime,0);
         stack.getOrCreateTag().putFloat(REAR_START,start);
         stack.getOrCreateTag().putBoolean(REAR_ACTIVE,active);
@@ -158,6 +166,7 @@ public class LightsaberItem extends SwordItem {
     }
 
     public static void setActive(ItemStack stack, boolean active, long gameTime) {
+        if(frontActive(stack)==active)return;
         float start = getBladeProgress(stack, gameTime, 0);
         stack.getOrCreateTag().putFloat(START_TAG, start);
         stack.getOrCreateTag().putBoolean(ACTIVE_TAG, active);
@@ -196,7 +205,7 @@ public class LightsaberItem extends SwordItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (isActive(stack)) play(target, sounds().hit().get(), 0.8F);
+
         return super.hurtEnemy(stack, target, attacker);
     }
 

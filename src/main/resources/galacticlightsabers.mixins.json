@@ -3,11 +3,12 @@
   "minVersion": "0.8.5",
   "package": "com.igorsusq.galacticlightsabers.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["SaberFootworkMixin"],
+  "mixins": ["SaberFootworkMixin","SaberComboMixin","SaberAttackSoundMixin"],
   "client": [
     "BladeLightMixin",
     "ForceModelMixin",
     "BladeRenderMixin",
+    "SaberTrailMixin",
     "SaberPlayerModelMixin",
     "ArticulatedPartMixin",
     "OculusHeldLightMixin"

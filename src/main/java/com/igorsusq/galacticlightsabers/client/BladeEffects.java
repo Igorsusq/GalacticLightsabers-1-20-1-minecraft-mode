@@ -26,18 +26,19 @@ public final class BladeEffects {
     private static final RenderType GLOW=RenderType.entityTranslucentEmissive(
             new ResourceLocation(GalacticLightsabers.MOD_ID,"textures/effect/blade_bloom.png"));
     private static final int GUARD=0, CLASH=1, HIT=2, SURFACE=3;
-    private static final double TRAIL_LIFE=3.8;
-    private record Sample(Vec3 root,Vec3 tip,double time,ItemDisplayContext view){}
     record WorldBlade(Vec3 root,Vec3 tip,double time){}
     private record Spark(Vec3 velocity,double life,double width,double tail,int color){}
     private record Burst(Vec3 point,double time,int kind,List<Spark> sparks){}
     private record PendingContact(Vec3 point,double time,int kind,int attacker,int defender){}
-    private static final class Track {
-        final Deque<Sample> samples=new ArrayDeque<>();
-        final BladeHeat.Trace heat=new BladeHeat.Trace();
-        void reset(){samples.clear();heat.reset();}
+    private static final Map<ItemStack,BladeHeat.Trace> history=new WeakHashMap<>(),rearHistory=new WeakHashMap<>();
+    // Entity identity survives item-stack NBT sync. The four channels separate hands and staff emitters.
+    private static final Map<net.minecraft.world.entity.Entity,Ribbon[]> ribbons=new WeakHashMap<>();
+    private static final class Ribbon {
+        final TrailHistory history=new TrailHistory();
+        ItemDisplayContext view;
+        net.minecraft.world.item.Item item;
+        int slot=-1;
     }
-    private static final Map<ItemStack,Track> history=new WeakHashMap<>(),rearHistory=new WeakHashMap<>();
     private static net.minecraft.world.entity.Entity flying;
     static void flying(net.minecraft.world.entity.Entity entity){flying=entity;}
     private static final Map<Integer,WorldBlade> blades=new HashMap<>(),rearBlades=new HashMap<>(),offBlades=new HashMap<>();
@@ -49,7 +50,7 @@ public final class BladeEffects {
     private static double clock(Minecraft mc){
         if(world.get()!=mc.level){
             world=new java.lang.ref.WeakReference<>(mc.level);
-            history.clear();rearHistory.clear();blades.clear();rearBlades.clear();offBlades.clear();bursts.clear();contacts.clear();worldView=null;viewWorld=null;
+            history.clear();rearHistory.clear();ribbons.clear();blades.clear();rearBlades.clear();offBlades.clear();bursts.clear();contacts.clear();worldView=null;viewWorld=null;
         }
         return mc.level.getGameTime()+(double)mc.getFrameTime();
     }
@@ -78,20 +79,65 @@ public final class BladeEffects {
     private static void ellipse(VertexConsumer out,Vec3 p,double x,double y,int rgb,int a){
         strip(out,p.add(0,-y,0),p.add(0,y,0),new Vec3(x,0,0),rgb,a,0);
     }
-    private static void ribbon(VertexConsumer out,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int rgb,int head,int tail){
-        double[] edges={0,.28,.76,1};
-        double[] opacity={.025,.34,.86,1};
+    private static void ribbon(VertexConsumer out,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int rgb,int head,int tail,TrailStyle style){
+        double[] edges={0,style.inner,style.edge,1};
+        double[] opacity=style==TrailStyle.RAZOR?new double[]{0,0,.60,1}:new double[]{.025,.34,.86,1};
         for(int i=0;i<3;i++){
             vertex(out,a.lerp(b,edges[i]),rgb,(int)(head*opacity[i]),.5f,.5f);
             vertex(out,a.lerp(b,edges[i+1]),rgb,(int)(head*opacity[i+1]),.5f,.5f);
             vertex(out,c.lerp(d,edges[i+1]),rgb,(int)(tail*opacity[i+1]),.5f,.5f);
             vertex(out,c.lerp(d,edges[i]),rgb,(int)(tail*opacity[i]),.5f,.5f);
         }
-        // Thin luminous rim follows the tip of the blade throughout a cut.
-        vertex(out,a.lerp(b,.96),0xfff5df,head/3,.5f,.5f);
+        double rim=style==TrailStyle.RAZOR?.975:.96;
+        vertex(out,a.lerp(b,rim),0xfff5df,head/3,.5f,.5f);
         vertex(out,b,0xffffff,head/2,.5f,.5f);
         vertex(out,d,0xffffff,tail/2,.5f,.5f);
-        vertex(out,c.lerp(d,.96),0xfff5df,tail/3,.5f,.5f);
+        vertex(out,c.lerp(d,rim),0xfff5df,tail/3,.5f,.5f);
+    }
+    private static Ribbon channel(net.minecraft.world.entity.Entity owner,boolean left,boolean rear){
+        Ribbon[] channels=ribbons.computeIfAbsent(owner,k->new Ribbon[4]);
+        int index=(left?2:0)+(rear?1:0);
+        if(channels[index]==null)channels[index]=new Ribbon();
+        return channels[index];
+    }
+    private static boolean nativeTrail(net.minecraft.world.entity.player.Player player){
+        if(!com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(player))return false;
+        var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(player,
+                yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch.class);
+        if(patch==null)return false;
+        var animation=patch.getAnimator().getPlayerFor(null);
+        return animation!=null&&animation.getAnimation()!=null
+                &&animation.getAnimation().get().getProperty(
+                yesman.epicfight.api.client.animation.property.ClientAnimationProperties.TRAIL_EFFECT)
+                .map(trails->!trails.isEmpty()).orElse(false);
+    }
+    private static void drawTrail(net.minecraft.world.entity.Entity source,ItemStack stack,ItemDisplayContext view,
+            boolean left,boolean rear,float length,double now,Vec3 a,Vec3 b,Vec3 root,Vec3 tip,
+            Vec3 camera,VertexConsumer out,int rgb,boolean paused){
+        if(source==null)return; // No trails for static inventory, ground or belt displays.
+        var channel=channel(source,left,rear);
+        var style=TrailSettings.style();
+        boolean nativePlayer=style.nativeEpic()&&source instanceof net.minecraft.world.entity.player.Player player
+                &&nativeTrail(player);
+        if(length<.98F||style==TrailStyle.OFF||nativePlayer||!LightsaberItem.isActive(stack)){
+            channel.history.clear();return;
+        }
+        int slot=source instanceof net.minecraft.world.entity.player.Player p?p.getInventory().selected:-1;
+        if(channel.view!=view||channel.item!=stack.getItem()||channel.slot!=slot){
+            channel.history.clear();channel.view=view;channel.item=stack.getItem();channel.slot=slot;
+        }
+        boolean worldSpace=!view.firstPerson()&&root!=null;
+        if(!view.firstPerson()&&!worldSpace){channel.history.clear();return;}
+        var current=new TrailHistory.Sample(point(worldSpace?root:a),point(worldSpace?tip:b),now);
+        for(var segment:channel.history.update(style,current,paused)){
+            var recent=segment.recent();var old=segment.older();
+            Vec3 r=vec(recent.root()),t=vec(recent.tip()),or=vec(old.root()),ot=vec(old.tip());
+            if(worldSpace){
+                r=transform(worldView,r.subtract(camera));t=transform(worldView,t.subtract(camera));
+                or=transform(worldView,or.subtract(camera));ot=transform(worldView,ot.subtract(camera));
+            }
+            ribbon(out,r,t,or,ot,rgb,segment.head(),segment.tail(),style);
+        }
     }
     public static void draw(ItemStack stack,LightsaberItem saber,ItemDisplayContext view,Matrix4f pose,
                             MultiBufferSource buffers,LivingEntity owner,boolean left){
@@ -111,7 +157,9 @@ public final class BladeEffects {
         net.minecraft.world.entity.Entity source=owner!=null?owner:flying;
         if(length<.05f){
             (rear?rearHistory:history).remove(stack);
-            if(source!=null)worldBlades.remove(source.getId());
+            if(source!=null){
+                worldBlades.remove(source.getId());channel(source,left,rear).history.clear();
+            }
             return;
         }
         int rgb=switch(saber.getColor()){
@@ -132,13 +180,7 @@ public final class BladeEffects {
         Vec3 camera=mc.gameRenderer.getMainCamera().getPosition();
         Vec3 worldRoot=viewWorld==null?null:transform(viewWorld,a).add(camera);
         Vec3 worldTip=viewWorld==null?null:transform(viewWorld,b).add(camera);
-        boolean worldSpace=!first&&worldRoot!=null;
-        Sample current=new Sample(worldSpace?worldRoot:a,worldSpace?worldTip:b,now,view);
-        var track=(rear?rearHistory:history).computeIfAbsent(stack,k->new Track());
-        var samples=track.samples;
-        Sample last=samples.peekFirst();
-        if(last!=null&&(last.view!=view||!BladeFxMath.fresh(now-last.time,last.root.distanceToSqr(current.root))))track.reset();
-
+        var heat=(rear?rearHistory:history).computeIfAbsent(stack,k->new BladeHeat.Trace());
         // Use the rendered blade, rather than a ray cast from the player's crosshair.
         if(source!=null&&worldRoot!=null&&source.level()==mc.level&&!source.isRemoved()
                 &&worldRoot.distanceToSqr(source.position())<12.25&&!mc.isPaused())
@@ -147,28 +189,11 @@ public final class BladeEffects {
                 &&worldRoot.distanceToSqr(owner.position())<12.25;
         boolean dropped=view==ItemDisplayContext.GROUND&&worldRoot!=null&&mc.player!=null&&worldRoot.distanceToSqr(camera)<64*64;
         if(LightsaberItem.isActive(stack)&&(physical||dropped)){
-            BladeHeat.sweep(mc,physical?owner:mc.player,track.heat,worldRoot,worldTip,now,physical);
-        }else track.heat.reset();
-        if(length<.98f||view==ItemDisplayContext.GROUND&&flying==null){samples.clear();return;}
-        while(!samples.isEmpty()&&now-samples.getLast().time>TRAIL_LIFE)samples.removeLast();
-        Vec3 root=a,tip=b;
-        double time=now;
-        if(!mc.isPaused())for(var s:samples){
-            Vec3 r=worldSpace?transform(worldView,s.root.subtract(camera)):s.root;
-            Vec3 t=worldSpace?transform(worldView,s.tip.subtract(camera)):s.tip;
-            double dt=time-s.time;
-            if(dt<.012)continue;
-            double speed=tip.subtract(root).subtract(t.subtract(r)).length()/dt;
-            double power=BladeFxMath.sweep(speed);
-            int head=(int)(178*power*BladeFxMath.fade(now-time,TRAIL_LIFE));
-            int tail=(int)(178*power*BladeFxMath.fade(now-s.time,TRAIL_LIFE));
-            if(head>2)ribbon(out,root,tip,r,t,rgb,head,tail);
-            root=r;tip=t;time=s.time;
-        }
-        if(!mc.isPaused()&&(samples.isEmpty()||now-samples.getFirst().time>=.075)){
-            samples.addFirst(current);
-            while(samples.size()>38)samples.removeLast();
-        }
+            BladeHeat.sweep(mc,physical?owner:mc.player,heat,worldRoot,worldTip,now,physical);
+        }else heat.reset();
+        if(view!=ItemDisplayContext.GROUND||flying!=null)
+            drawTrail(source,stack,view,left,rear,length,now,a,b,worldRoot,worldTip,camera,out,rgb,mc.isPaused());
+        else if(source!=null)channel(source,left,rear).history.clear();
     }
 
     static void surfaceSpark(Vec3 p,Vec3 n,double now){emit(p.add(n.scale(.025)),now,SURFACE,n);}

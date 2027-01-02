@@ -19,6 +19,9 @@ final class CombatPose {
     private int technique,techniqueAge;
     void technique(int kind,int age){technique=kind;techniqueAge=age;}
     float techniqueWeight(float partial){return com.igorsusq.galacticlightsabers.combat.TechniqueRules.motion(technique,techniqueAge+partial);}
+    int techniqueKind(){return technique;}
+    float leapTuckWeight(float partial){return leapTuck(partial);}
+    float leapLandingWeight(float partial){return leapLanding(partial);}
     private float leapTuck(float partial){
         return com.igorsusq.galacticlightsabers.combat.TechniqueRules.isLeap(technique)?com.igorsusq.galacticlightsabers.combat.TechniqueRules.leapTuck(techniqueAge+partial):0;
     }

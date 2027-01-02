@@ -30,6 +30,12 @@ final class SaberAnimations {
         private float yawBefore,yawNow,pitchBefore,pitchNow;
         private float drawBefore,drawNow;
         private void track(AbstractClientPlayer player, CombatPose next) {
+            if(player.getMainHandItem().getItem() instanceof com.igorsusq.galacticlightsabers.item.BlasterItem){
+                // Do not carry the saber draw or its last rotating item frame onto a newly equipped rifle.
+                pose=null;frame=null;before=weight=cast=oldCast=drawBefore=drawNow=0;
+                saberThrow=telekinetic=pushing=false;
+                return;
+            }
             oldCast=cast;
             drawBefore=SaberHolster.phase(player,0);drawNow=SaberHolster.phase(player,1);
             saberThrow=ForceClient.saberThrow(player);saberThrowAge=ForceClient.saberThrowAge(player);
@@ -62,7 +68,7 @@ final class SaberAnimations {
         @Override public boolean isActive() { return pose != null || cast>0 || oldCast>0 || saberThrow || SaberHolster.reach(drawBefore)>0 || SaberHolster.reach(drawNow)>0; }
         @Override public void setupAnim(float partial) {
             frame = pose == null ? null : pose.frame(partial, age+partial,
-                    yawBefore + partial*(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
+                    yawBefore + partial*net.minecraft.util.Mth.wrapDegrees(yawNow-yawBefore), pitchBefore + partial*(pitchNow-pitchBefore));
         }
         @Override public Vec3f get3DTransform(String name, TransformType type, float partial, Vec3f base) {
             boolean primaryArm=name.equals(left?"leftArm":"rightArm");

@@ -229,6 +229,10 @@ public final class SaberGuard {
         // A guarded strike already emitted its blade contact, including partial blocks.
         if(raised(defender)&&threat(defender,source)!=null)return;
         BladeBind.cancel(defender);
+        if(!(attacker instanceof Player player&&EpicSaberCombat.controls(player))
+                &&attacker.getMainHandItem().getItem() instanceof LightsaberItem saber)
+            defender.level().playSound(null,defender.getX(),defender.getEyeY()-.3,defender.getZ(),saber.sounds().hit().get(),
+                    SoundSource.PLAYERS,.8F,1F);
         com.igorsusq.galacticlightsabers.network.ModNetwork.hit(defender,attacker);
     }
 

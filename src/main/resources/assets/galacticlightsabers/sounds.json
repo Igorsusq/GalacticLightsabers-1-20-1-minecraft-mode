@@ -145,5 +145,13 @@
     "sounds": [
       "galacticlightsabers:force_push"
     ]
+  },
+  "blaster_shot": {
+    "subtitle": "subtitles.galacticlightsabers.blaster_shot",
+    "sounds": [
+      "galacticlightsabers:blaster_shot",
+      "galacticlightsabers:blaster_shot_2",
+      "galacticlightsabers:blaster_shot_3"
+    ]
   }
 }

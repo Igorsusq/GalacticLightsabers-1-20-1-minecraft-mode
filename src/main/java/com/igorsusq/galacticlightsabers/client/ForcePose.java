@@ -12,6 +12,7 @@ public final class ForcePose {
         final long start;
         final int kind;
         PartPose[] frozen;
+        final java.util.Map<String,float[]> geoFrozen=new java.util.HashMap<>();
         State(long start,int kind){this.start=start;this.kind=kind;}
     }
     private static final WeakHashMap<LivingEntity,State> states=new WeakHashMap<>();
@@ -29,6 +30,42 @@ public final class ForcePose {
             return e.isRemoved()||!e.isAlive()||e.level()!=Minecraft.getInstance().level||now-s.start>=(s.kind==PUSH?5:60);
         });
         states.forEach((e,s)->{if(s.kind==STASIS||s.kind==CHOKE)draw.accept(e,s.kind==STASIS);});
+    }
+    // Gecko renderers bypass LivingEntityRenderer and the humanoid pose hook.
+    static void applyGeo(LivingEntity e,software.bernie.geckolib.model.GeoModel<?> model,float partial){
+        State state=states.get(e);
+        if(state==null)return;
+        float age=e.level().getGameTime()-state.start+partial;
+        if(age<0||age>=60)return;
+        if(state.kind==STASIS){
+            for(String name:GEO_PARTS)model.getBone(name).ifPresent(b->{
+                float[] a=state.geoFrozen.computeIfAbsent(name,k->new float[]{b.getRotX(),b.getRotY(),b.getRotZ(),
+                        b.getPosX(),b.getPosY(),b.getPosZ()});
+                b.setRotX(a[0]);b.setRotY(a[1]);b.setRotZ(a[2]);
+                b.setPosX(a[3]);b.setPosY(a[4]);b.setPosZ(a[5]);
+            });
+        }else if(state.kind==CHOKE){
+            float lift=Math.min(1,Math.min(age/6,(CHOKE_TICKS-age)/5)),sway=(float)Math.sin(age*.36);
+            turn(model,"head",.51F,.13F*sway,.06F*sway,lift);
+            turn(model,"torso",.16F,.04F*sway,.055F*sway,lift);
+            turn(model,"left_arm",1.17F,-.61F,.18F,lift);
+            turn(model,"left_forearm",1.57F+.10F*sway,0,0,lift);
+            turn(model,"right_arm",.24F,.22F,-.24F,lift);
+            turn(model,"right_forearm",.28F,0,0,lift);
+            turn(model,"right_leg",.21F+.19F*sway,0,-.09F,lift);
+            turn(model,"left_leg",.11F-.19F*sway,0,.09F,lift);
+            turn(model,"right_shin",-.41F-.15F*sway,0,0,lift);
+            turn(model,"left_shin",-.32F+.15F*sway,0,0,lift);
+        }
+    }
+    private static final String[] GEO_PARTS={"head","torso","hips","right_arm","left_arm","right_forearm",
+            "left_forearm","right_leg","left_leg","right_shin","left_shin"};
+    private static void turn(software.bernie.geckolib.model.GeoModel<?> model,String name,float x,float y,float z,float w){
+        model.getBone(name).ifPresent(b->{
+            b.setRotX(b.getRotX()*(1-w)+x*w);
+            b.setRotY(b.getRotY()*(1-w)+y*w);
+            b.setRotZ(b.getRotZ()*(1-w)+z*w);
+        });
     }
     public static void apply(LivingEntity e,EntityModel<?> model,float partial){
         State s=states.get(e);
