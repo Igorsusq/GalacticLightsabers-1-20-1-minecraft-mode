@@ -87,5 +87,6 @@
   "key.galacticlightsabers.flip": "Ataru forward flip",
   "key.galacticlightsabers.evade": "Combat evade / Ataru leap",
   "key.galacticlightsabers.offhand": "Toggle offhand saber",
-  "subtitles.galacticlightsabers.blaster_shot": "Blaster fires"
+  "subtitles.galacticlightsabers.blaster_shot": "Blaster fires",
+  "item.galacticlightsabers.e11_blaster": "E-11 Blaster Rifle"
 }
