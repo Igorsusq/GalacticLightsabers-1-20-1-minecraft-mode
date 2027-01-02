@@ -2,6 +2,7 @@ package com.igorsusq.galacticlightsabers.entity;
 
 import com.igorsusq.galacticlightsabers.combat.SaberGuard;
 import com.igorsusq.galacticlightsabers.registry.ModEntities;
+import com.igorsusq.galacticlightsabers.registry.ModSounds;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.level.ServerLevel;
