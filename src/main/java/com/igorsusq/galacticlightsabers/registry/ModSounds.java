@@ -18,6 +18,7 @@ public final class ModSounds {
     public static final Set JEDI = set("jedi");
     public static final Set SITH = set("sith");
     public static final RegistryObject<SoundEvent> FORCE_PUSH = sound("force_push");
+    public static final RegistryObject<SoundEvent> BLASTER_SHOT = sound("blaster_shot");
     public static final RegistryObject<SoundEvent> MENU_THEME = sound("menu_theme");
     private static final java.util.Map<String,RegistryObject<SoundEvent>> MENU = java.util.Map.of(
             "menu_theme", MENU_THEME,
