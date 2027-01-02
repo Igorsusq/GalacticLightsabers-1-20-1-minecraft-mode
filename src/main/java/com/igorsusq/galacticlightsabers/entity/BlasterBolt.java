@@ -28,7 +28,10 @@ public final class BlasterBolt extends ThrowableProjectile {
         BlasterBolt bolt=new BlasterBolt(ModEntities.BLASTER_BOLT.get(),level);
         bolt.setOwner(shooter);bolt.setPos(origin.x,origin.y,origin.z);
         bolt.shoot(direction.x,direction.y,direction.z,SPEED,.25F);
-        return level.addFreshEntity(bolt);
+        boolean added=level.addFreshEntity(bolt);
+        if(added)level.playSound(null,shooter.blockPosition(),ModSounds.BLASTER_SHOT.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS,.9F,.96F+shooter.getRandom().nextFloat()*.08F);
+        return added;
     }
     @Override public void tick(){
         super.tick();
