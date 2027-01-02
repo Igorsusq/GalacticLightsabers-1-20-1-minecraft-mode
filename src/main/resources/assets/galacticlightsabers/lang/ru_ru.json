@@ -86,5 +86,6 @@
   "combat.galacticlightsabers.bind": "Сцепление клинков • Нажми %s один раз",
   "key.galacticlightsabers.flip": "Сальто Атару",
   "key.galacticlightsabers.evade": "Боевой уворот / прыжок Атару",
-  "key.galacticlightsabers.offhand": "Второй меч: включить / выключить"
+  "key.galacticlightsabers.offhand": "Второй меч: включить / выключить",
+  "subtitles.galacticlightsabers.blaster_shot": "Выстрел бластера"
 }
