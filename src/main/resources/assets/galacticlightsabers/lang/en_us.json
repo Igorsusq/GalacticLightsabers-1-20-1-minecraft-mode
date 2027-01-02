@@ -86,5 +86,6 @@
   "combat.galacticlightsabers.bind": "Blade bind • Press %s once",
   "key.galacticlightsabers.flip": "Ataru forward flip",
   "key.galacticlightsabers.evade": "Combat evade / Ataru leap",
-  "key.galacticlightsabers.offhand": "Toggle offhand saber"
+  "key.galacticlightsabers.offhand": "Toggle offhand saber",
+  "subtitles.galacticlightsabers.blaster_shot": "Blaster fires"
 }
