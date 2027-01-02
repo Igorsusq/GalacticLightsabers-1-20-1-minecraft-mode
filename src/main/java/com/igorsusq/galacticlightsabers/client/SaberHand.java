@@ -48,7 +48,7 @@ public final class SaberHand implements IClientItemExtensions {
         double yaw=Math.atan2(axis.x(),-axis.z())*.90;
         double elevation=Math.asin(Math.max(-1,Math.min(1,-axis.y())));
         yaw+=Math.atan2(x,1.65+z)*(.38+.62*focus)-focus*Math.atan2(-hand.x(),29+hand.z())*.85;
-        yaw+=Math.toRadians(body.turn())*.34;
+        yaw+=Math.toRadians(body.yaw())*.34;
         elevation=elevation*(1-focus)+focus*Math.atan2(-y,Math.hypot(x,1.65+z));
         elevation+=Math.toRadians(body.pitch())*.24+Math.toRadians(18*tuck-11*land);
         float roll=frame.main().roll()+body.roll()*.42F+dodgeSide*18*action;
