@@ -53,16 +53,16 @@ public final class SaberGuard {
     private static final WeakHashMap<LivingEntity,Integer> ENERGY=new WeakHashMap<>();
     // Fixed-point regeneration: 8/5 stamina per tick = 1.6 stamina/tick.
     private static final WeakHashMap<LivingEntity,Integer> RECOVERY_PROGRESS=new WeakHashMap<>();
-    static int energy(LivingEntity e){return ENERGY.getOrDefault(e,100);}
+    static int energy(LivingEntity e){return ENERGY.getOrDefault(e,200);}
     public static void resetStamina(PloKoon trainer){
         ENERGY.remove(trainer);
         RECOVERY_PROGRESS.remove(trainer);
         LAST_PARRY.remove(trainer);
-        trainer.syncStamina(100);
+        trainer.syncStamina(200);
     }
     private static void set(LivingEntity e,int value){
         if(value==energy(e))return;
-        if(value==100){ENERGY.remove(e);RECOVERY_PROGRESS.remove(e);}else ENERGY.put(e,value);
+        if(value==200){ENERGY.remove(e);RECOVERY_PROGRESS.remove(e);}else ENERGY.put(e,value);
         if(e instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant trainer)trainer.syncStamina(value);
         if(e instanceof ServerPlayer player)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(player,value);
     }
@@ -93,7 +93,7 @@ public final class SaberGuard {
         int progress=RECOVERY_PROGRESS.getOrDefault(e,0)+8;
         int gain=progress/5;
         RECOVERY_PROGRESS.put(e,progress%5);
-        if(gain>0)set(e,Math.min(100,energy(e)+gain));
+        if(gain>0)set(e,Math.min(200,energy(e)+gain));
     }
     @SubscribeEvent public static void respawn(net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent event){
         if(event.getEntity() instanceof ServerPlayer p)com.igorsusq.galacticlightsabers.network.ModNetwork.energy(p,energy(p));
@@ -274,7 +274,7 @@ public final class SaberGuard {
         if(!contact&&defender instanceof com.igorsusq.galacticlightsabers.entity.FactionCombatant
                 &&defender.getRandom().nextFloat()<.65F)contact=true;
         if(!contact||energy(defender)<12||!bolt.reflect(defender,false))return false;
-        spendGuard(defender,12);feedback(defender,true,true);
+        spendGuard(defender,3);feedback(defender,true,true);
         if(defender instanceof ServerPlayer p&&EpicSaberCombat.controls(p)){
             var patch=yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(p,yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
             if(patch!=null&&!broken(defender))patch.playAnimationSynchronized(SaberChoreography.DEFLECT,0);
