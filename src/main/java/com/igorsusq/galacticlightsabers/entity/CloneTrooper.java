@@ -38,12 +38,23 @@ public final class CloneTrooper extends PathfinderMob {
         goalSelector.addGoal(5,new WaterAvoidingRandomStrollGoal(this,.75));
         goalSelector.addGoal(6,new LookAtPlayerGoal(this,Player.class,8));
     }
+    /** Clones treat unaffiliated survival/adventure players as hostile rebels.
+     * FactionCombatant.enemy intentionally treats faction 0 as neutral globally;
+     * applying that rule here made freshly joined players invisible to clone AI. */
+    private boolean isEnemy(LivingEntity target){
+        if(target instanceof Player player){
+            return player!=this&&!player.isCreative()&&!player.isSpectator()
+                    &&FactionCombatant.factionOf(player)!=1;
+        }
+        return FactionCombatant.enemy(this,target);
+    }
     @Override public void aiStep(){
-        super.aiStep();if(level().isClientSide||!isAlive())return;
-        if(getTarget()!=null&&(!FactionCombatant.enemy(this,getTarget())||distanceToSqr(getTarget())>36*36))setTarget(null);
-        if(getTarget()==null&&tickCount%10==0){
-            var list=level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(28),
-                t->FactionCombatant.enemy(this,t)&&hasLineOfSight(t));
+        super.aiStep();
+        if(level().isClientSide||!isAlive())return;
+        if(getTarget()!=null&&(!isEnemy(getTarget())||distanceToSqr(getTarget())>40*40))setTarget(null);
+        if(getTarget()==null&&tickCount%6==0){
+            var list=level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(32),
+                t->isEnemy(t)&&hasLineOfSight(t));
             setTarget(list.stream().min(java.util.Comparator.comparingDouble(this::distanceToSqr)).orElse(null));
         }
     }
@@ -73,7 +84,9 @@ public final class CloneTrooper extends PathfinderMob {
             boolean visible=hasLineOfSight(target);
             if(tickCount%5==0){
                 if(distance<6){
-                    Vec3 away=position().subtract(target.position()).multiply(1,0,1).normalize();
+                    Vec3 away=position().subtract(target.position()).multiply(1,0,1);
+                    if(away.lengthSqr()<1.0e-5)away=getLookAngle().multiply(-1,0,-1);
+                    away=away.normalize();
                     Vec3 retreat=position().add(away.scale(5));
                     if(!getNavigation().moveTo(retreat.x,retreat.y,retreat.z,1.25)){
                         Vec3 flank=position().add(away.yRot(.9F).scale(3));
