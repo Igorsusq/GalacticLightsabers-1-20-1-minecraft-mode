@@ -10,7 +10,8 @@ public final class TrailSettings {
     private static Path file(){return FMLPaths.CONFIGDIR.get().resolve("galacticlightsabers-trail.txt");}
     public static TrailStyle style(){
         if(current==null){
-            current=TrailStyle.CLASSIC;
+            // Cinematic is the first-run default; an explicit user preference is preserved.
+            current=TrailStyle.CINEMATIC;
             try{
                 if(Files.isRegularFile(file()))current=TrailStyle.valueOf(Files.readString(file()).strip().toUpperCase(Locale.ROOT));
             }catch(java.io.IOException|IllegalArgumentException ignored){}
