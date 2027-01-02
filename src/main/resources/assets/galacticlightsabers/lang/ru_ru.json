@@ -88,5 +88,12 @@
   "key.galacticlightsabers.evade": "Боевой уворот / прыжок Атару",
   "key.galacticlightsabers.offhand": "Второй меч: включить / выключить",
   "subtitles.galacticlightsabers.blaster_shot": "Выстрел бластера",
-  "item.galacticlightsabers.e11_blaster": "Бластерная винтовка E-11"
+  "item.galacticlightsabers.e11_blaster": "Бластерная винтовка E-11",
+  "key.galacticlightsabers.trail": "След светового меча",
+  "visual.galacticlightsabers.trail": "След клинка: %s",
+  "visual.galacticlightsabers.trail.classic": "Классический",
+  "visual.galacticlightsabers.trail.epic": "Epic Fight",
+  "visual.galacticlightsabers.trail.razor": "Тонкая кромка",
+  "visual.galacticlightsabers.trail.cinematic": "Кинематографический",
+  "visual.galacticlightsabers.trail.off": "Выкл."
 }

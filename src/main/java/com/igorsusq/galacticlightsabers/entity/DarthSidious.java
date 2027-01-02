@@ -70,6 +70,7 @@ public final class DarthSidious extends PathfinderMob implements FactionCombatan
     public int attackEvent(){return entityData.get(STRIKE);}
     public int strike(){return attackEvent()&15;}
     public void signalCut(int cut){
+        if(cut>0)LightsaberItem.swingSound(this,getMainHandItem());
         if(cut>0)entityData.set(STRIKE_START,level().getGameTime());entityData.set(STRIKE,((attackEvent()+16)&~15)|cut);}
     public int stamina(){return entityData.get(STAMINA);}
     public void syncStamina(int n){entityData.set(STAMINA,n);}

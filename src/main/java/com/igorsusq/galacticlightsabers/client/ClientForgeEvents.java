@@ -109,7 +109,7 @@ public class ClientForgeEvents {
         if (state.event != event) {
             cut = npc.strike() == 0 ? -1 : npc.strike();
             state.event = event;
-            if (active && cut > 0 && npc.strikeAge()<=2) playSwing(trainer);
+
         }
         state.pose.setForm(npc.combatForm());
         state.pose.setStaff(LightsaberItem.staff(trainer.getMainHandItem()));
@@ -178,18 +178,10 @@ public class ClientForgeEvents {
         return held == null ? null : held.pose();
     }
 
-    private static void playSwing(LivingEntity wielder) {
-        if (!(wielder.getMainHandItem().getItem() instanceof LightsaberItem saber)) return;
-        var level = Minecraft.getInstance().level;
-        if (level != null) level.playLocalSound(wielder.getX(),wielder.getEyeY(),wielder.getZ(),
-                saber.sounds().swing().get(),net.minecraft.sounds.SoundSource.PLAYERS,.368F,
-                .95F + wielder.getRandom().nextFloat()*.1F,false);
-    }
-
     private static void animate(AbstractClientPlayer player, boolean active) {
         if (com.igorsusq.galacticlightsabers.combat.EpicSaberCombat.controls(player)) active = false;
         Cue cue = CUES.remove(player);
-        if (active && cue != null && cue.cut() > 0) playSwing(player);
+
         boolean guarding = active && (SaberGuard.raised(player)||com.igorsusq.galacticlightsabers.combat.TerasKasi.clientGuarding(player));
         if (!active || (player.isUsingItem() && !guarding) || player.isSwimming() || player.isFallFlying()) {
             POSES.remove(player);
@@ -220,9 +212,17 @@ public class ClientForgeEvents {
         KasiClient.tick(minecraft);
         BladeMotionSound.update(minecraft);
 
+        while(ClientModEvents.TRAIL.consumeClick()){
+            if(minecraft.player!=null&&minecraft.level!=null&&minecraft.screen==null&&!minecraft.isPaused()){
+                var style=TrailSettings.cycle();
+                minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                        "visual.galacticlightsabers.trail",
+                        net.minecraft.network.chat.Component.translatable("visual.galacticlightsabers.trail."+style.name().toLowerCase(java.util.Locale.ROOT))),true);
+            }
+        }
         if (minecraft.player == null || minecraft.level == null) {
             HUMS.values().forEach(minecraft.getSoundManager()::stop);
-            HUMS.clear();
+            HUMS.clear();SaberAudio.clear();
             POSES.clear();
             CUES.clear();
             TRAINERS.clear();
@@ -293,6 +293,7 @@ public class ClientForgeEvents {
         for (var entity : minecraft.level.entitiesForRendering())
             if (entity instanceof LivingEntity trainer && trainer instanceof FactionCombatant && !trainer.isRemoved()) wielders.add(trainer);
         for (var player : wielders) {
+            SaberAudio.update(minecraft,player);
             SaberHolster.tick(player);
             NpcClothLayer.tick(player);
             var stack = player.getMainHandItem();
@@ -302,13 +303,16 @@ public class ClientForgeEvents {
             else if (player instanceof FactionCombatant) animateTrainer(player, active);
             if(player instanceof AbstractClientPlayer client)TechniqueClient.apply(player,pose(client));
             else if(player instanceof FactionCombatant)TechniqueClient.apply(player,trainerPose(player));
+            var humStack=HumSound.stack(player);
             if (!active) {
                 if(!(player instanceof AbstractClientPlayer client&&com.igorsusq.galacticlightsabers.combat.TerasKasi.selected(client)))IMPACTS.remove(player);
+            }
+            if(humStack.isEmpty()){
                 HumSound old = HUMS.remove(player.getUUID());
                 if (old != null) manager.stop(old);
                 continue;
             }
-            LightsaberItem saber = (LightsaberItem) stack.getItem();
+            LightsaberItem saber = (LightsaberItem) humStack.getItem();
             HumSound hum = HUMS.get(player.getUUID());
             if (hum == null || hum.isStopped() || !hum.matches(player, saber)) {
                 if (hum != null) manager.stop(hum);

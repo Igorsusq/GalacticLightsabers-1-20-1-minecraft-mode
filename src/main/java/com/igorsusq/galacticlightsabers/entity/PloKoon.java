@@ -99,6 +99,7 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant, so
     public int strike() { return attackEvent() & 15; }
     public CombatForm combatForm() { return CombatForm.safe(entityData.get(FORM)); }
     public void signalCut(int cut) {
+        if(cut>0)LightsaberItem.swingSound(this,getMainHandItem());
         if(cut>0)entityData.set(STRIKE_START,level().getGameTime());
         entityData.set(STRIKE, ((attackEvent() + 16) & ~15) | cut);
     }
@@ -113,7 +114,6 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant, so
         if (ignited || !(saberStack().getItem() instanceof LightsaberItem saber)) return;
         LightsaberItem.setActive(saberStack(), true, level().getGameTime());
         if(getOffhandItem().getItem() instanceof LightsaberItem)LightsaberItem.setActive(getOffhandItem(),true,level().getGameTime());
-        level().playSound(null, blockPosition(), saber.sounds().ignite().get(), SoundSource.PLAYERS, .8F, 1F);
         ignited = true;
     }
     private void retract() {
@@ -121,7 +121,6 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant, so
         boolean wasActive=LightsaberItem.isActive(saberStack());
         if (wasActive) {
             LightsaberItem.setActive(saberStack(), false, level().getGameTime());
-            level().playSound(null, blockPosition(), saber.sounds().retract().get(), SoundSource.PLAYERS, .8F, 1F);
         }
         if(getOffhandItem().getItem() instanceof LightsaberItem)LightsaberItem.setActive(getOffhandItem(),false,level().getGameTime());
         ignited=false;
@@ -208,7 +207,6 @@ public final class PloKoon extends PathfinderMob implements FactionCombatant, so
                 var target=student;
                 if(target.hurt(damageSources().mobAttack(this),Math.min(4F,target.getHealth()-2F))){
                     var saber=(LightsaberItem)ModItems.BLUE_LIGHTSABER.get();
-                    level().playSound(null,target.blockPosition(),saber.sounds().hit().get(),SoundSource.PLAYERS,.48F,1);
                     if(target.getHealth()<=4&&student!=null)finish();
                 }
             }

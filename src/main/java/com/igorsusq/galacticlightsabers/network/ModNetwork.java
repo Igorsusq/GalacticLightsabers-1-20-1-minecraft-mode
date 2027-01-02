@@ -212,6 +212,8 @@ public final class ModNetwork {
             ItemStack stack=player.getMainHandItem();
             if(!(stack.getItem() instanceof LightsaberItem saber)||LightsaberItem.inFlight(stack))return;
             if(p.rear&&!saber.isStaff())return;
+            long previous=LightsaberItem.transitionTick(stack,p.rear);
+            if(previous!=Long.MIN_VALUE&&player.level().getGameTime()-previous<2)return;
             boolean active=p.rear?!LightsaberItem.rearActive(stack):!LightsaberItem.frontActive(stack);
             boolean guarding=com.igorsusq.galacticlightsabers.combat.SaberGuard.raised(player);
             if (!active||saber.isStaff()) com.igorsusq.galacticlightsabers.combat.SaberStrikes.interrupt(player);
@@ -221,9 +223,8 @@ public final class ModNetwork {
             ItemStack off=player.getOffhandItem();
             if(off.getItem() instanceof LightsaberItem&&!LightsaberItem.staff(stack)&&!LightsaberItem.staff(off))
                 LightsaberItem.setActive(off,active,player.level().getGameTime());
-            player.level().playSound(null,player.blockPosition(),active?saber.sounds().ignite().get():saber.sounds().retract().get(),
-                    net.minecraft.sounds.SoundSource.PLAYERS,.8F,1F);
             player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
         }
     }
     public static class SetCombatFormPacket{

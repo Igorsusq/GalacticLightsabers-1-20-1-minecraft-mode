@@ -54,7 +54,6 @@ final class FactionDuel {
         if(stack.getItem() instanceof LightsaberItem item&&LightsaberItem.isActive(stack)){
             long now=self.level().getGameTime();
             LightsaberItem.setActive(stack,false,now);LightsaberItem.setRearActive(stack,false,now);
-            self.level().playSound(null,self.blockPosition(),item.sounds().retract().get(),SoundSource.PLAYERS,.8F,1F);
         }
     }
     private void strikeImpact(PathfinderMob self,FactionCombatant npc,LivingEntity target,LightsaberItem item,
@@ -63,7 +62,6 @@ final class FactionDuel {
                 float damage=npc.combatForm()==CombatForm.DJEM_SO?7:npc.combatForm()==CombatForm.TERAS_KASI?4:6;
                 if(target.hurt(self.damageSources().mobAttack(self),damage)){
                     if(npc.combatForm()==CombatForm.TERAS_KASI)target.knockback(.7,self.getX()-target.getX(),self.getZ()-target.getZ());
-                    else self.level().playSound(null,target.blockPosition(),item.sounds().hit().get(),SoundSource.PLAYERS,.7F,1F);
                 }
                 if(npc.strike()>0&&LightsaberItem.activeBladeCount(stack)==2&&npc.combatForm()==CombatForm.STAFF)
                     for(var other:self.level().getEntitiesOfClass(LivingEntity.class,self.getBoundingBox().inflate(2.6),
@@ -152,12 +150,10 @@ final class FactionDuel {
         if(age<drawAt){self.getNavigation().stop();return;}
         if(!LightsaberItem.frontActive(stack)){
             LightsaberItem.setActive(stack,true,now);
-            self.level().playSound(null,self.blockPosition(),item.sounds().ignite().get(),SoundSource.PLAYERS,.8F,1F);
         }
         boolean rear=maul&&item.isStaff()&&(LightsaberItem.rearActive(stack)||count>1||distance<=6);
         if(LightsaberItem.rearActive(stack)!=rear&&hitAt<0&&finishAt<0&&forceAt==0&&guardUntil<=age){
             LightsaberItem.setRearActive(stack,rear,now);
-            self.level().playSound(null,self.blockPosition(),(rear?item.sounds().ignite():item.sounds().retract()).get(),SoundSource.PLAYERS,.7F,1F);
         }
         if(LightsaberItem.getBladeProgress(stack,now,0)<1
                 ||LightsaberItem.rearActive(stack)&&LightsaberItem.getRearProgress(stack,now,0)<1)return;

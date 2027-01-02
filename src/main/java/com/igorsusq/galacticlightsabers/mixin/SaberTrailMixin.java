@@ -19,8 +19,9 @@ abstract class SaberTrailMixin {
     @Inject(method={"createParticle"+SIGNATURE,"m_6966_"+SIGNATURE},at=@At("HEAD"),cancellable=true,require=0,remap=false)
     private void galacticlightsabers$skipRibbon(SimpleParticleType type,ClientLevel level,double id,
             double y,double z,double vx,double vy,double vz,CallbackInfoReturnable<Particle> callback){
+        if(com.igorsusq.galacticlightsabers.client.TrailSettings.style().nativeEpic())return;
         if(level.getEntity((int)Double.doubleToRawLongBits(id)) instanceof LivingEntity owner
-                && owner.getMainHandItem().getItem() instanceof LightsaberItem)
+                && (owner.getMainHandItem().getItem() instanceof LightsaberItem||owner.getOffhandItem().getItem() instanceof LightsaberItem))
             callback.setReturnValue(null);
     }
 }

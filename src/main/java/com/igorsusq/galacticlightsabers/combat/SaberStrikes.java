@@ -90,6 +90,7 @@ public final class SaberStrikes {
         s.target=victim==null?-1:victim.getId();
         s.uuid=victim==null?null:victim.getUUID();
         p.swing(form==CombatForm.JAR_KAI&&DualBladeRules.offhandLeads(cut)?net.minecraft.world.InteractionHand.OFF_HAND:net.minecraft.world.InteractionHand.MAIN_HAND,true);
+        LightsaberItem.swingSound(p,form==CombatForm.JAR_KAI&&DualBladeRules.offhandLeads(cut)?p.getOffhandItem():p.getMainHandItem());
         ModNetwork.strike(p,form,cut);
     }
 

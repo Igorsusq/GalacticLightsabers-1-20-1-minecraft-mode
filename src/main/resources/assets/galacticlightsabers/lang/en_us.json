@@ -88,5 +88,12 @@
   "key.galacticlightsabers.evade": "Combat evade / Ataru leap",
   "key.galacticlightsabers.offhand": "Toggle offhand saber",
   "subtitles.galacticlightsabers.blaster_shot": "Blaster fires",
-  "item.galacticlightsabers.e11_blaster": "E-11 Blaster Rifle"
+  "item.galacticlightsabers.e11_blaster": "E-11 Blaster Rifle",
+  "key.galacticlightsabers.trail": "Lightsaber trail",
+  "visual.galacticlightsabers.trail": "Blade trail: %s",
+  "visual.galacticlightsabers.trail.classic": "Classic",
+  "visual.galacticlightsabers.trail.epic": "Epic Fight",
+  "visual.galacticlightsabers.trail.razor": "Razor edge",
+  "visual.galacticlightsabers.trail.cinematic": "Cinematic",
+  "visual.galacticlightsabers.trail.off": "Off"
 }
