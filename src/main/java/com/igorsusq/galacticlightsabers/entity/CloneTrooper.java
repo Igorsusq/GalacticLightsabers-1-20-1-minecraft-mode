@@ -20,7 +20,7 @@ public final class CloneTrooper extends PathfinderMob {
 
     public CloneTrooper(EntityType<? extends CloneTrooper> type,Level level){
         super(type,level);setPersistenceRequired();
-        setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(ModItems.BLASTER.get()));
+        setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(ModItems.E11_BLASTER.get()));
         setDropChance(EquipmentSlot.MAINHAND,0);
     }
     @Override protected void defineSynchedData(){
