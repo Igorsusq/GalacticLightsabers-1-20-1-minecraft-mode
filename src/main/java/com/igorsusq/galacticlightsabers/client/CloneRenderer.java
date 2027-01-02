@@ -13,7 +13,16 @@ final class CloneRenderer extends HumanoidMobRenderer<CloneTrooper,PlayerModel<C
         super(c,new PlayerModel<CloneTrooper>(c.bakeLayer(ModelLayers.PLAYER),false){
             @Override public void setupAnim(CloneTrooper e,float limb,float amount,float age,float yaw,float pitch){
                 super.setupAnim(e,limb,amount,age,yaw,pitch);
-                if(e.isAggressive()){
+                if(e.isReloading()){
+                    // Brief chest-level magazine/charging-handle motion.
+                    float cycle=(float)Math.sin(age*.42F);
+                    rightArm.xRot=-.72F+cycle*.12F;
+                    rightArm.yRot=-.48F;
+                    rightArm.zRot=-.16F;
+                    leftArm.xRot=-.38F-cycle*.10F;
+                    leftArm.yRot=.66F;
+                    leftArm.zRot=.24F;
+                }else if(e.isAggressive()){
                     // Keep the rifle aligned with the gaze while retaining subtle
                     // breathing/weight shifts, rather than freezing both arms.
                     float sway=(float)Math.sin(age*.105F)*.025F;
